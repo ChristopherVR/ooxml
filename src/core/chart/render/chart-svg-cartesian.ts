@@ -3,7 +3,9 @@ import {
 	categoryLevelColumns,
 	categoryLevelColumnsSvg,
 	categoryLevelsSvg,
+	categoryParentRoom,
 	drawnCategoryLevels,
+	fitCategoryLevels,
 } from './chart-svg-category-levels';
 import { chartTableMetrics } from './chart-svg-data-table';
 import { chartDateAxis, chartDateScale, dateLabelsAbove } from './chart-svg-date-axis';
@@ -24,7 +26,7 @@ import {
 	horizontalValueAxisAtTop,
 	valueLabelsAtCategoryHighEnd,
 } from './chart-view-axes';
-import { fit, n, text, textWidth, type Rect } from './chart-svg-util';
+import { CHART_INSET_PX, fit, n, text, textWidth, type Rect } from './chart-svg-util';
 import { extentOf } from '../extent';
 import { calcDrawingCoordinate } from '../../drawingml/print-font-size';
 import { categoryTotals, type ChartViewModel } from './chart-view';
@@ -65,6 +67,8 @@ export interface Frame {
 	band: (i: number) => number;
 	bandSize: number;
 	powerpointPrint?: boolean;
+	/** The category levels in the header of the data table, leaf first. */
+	tableLevels?: string[][];
 	/** Value to pixel along the secondary value axis of a combination chart. */
 	secondary?: (v: number) => number;
 }
@@ -99,13 +103,8 @@ export function cartesianAxes(
 		!table &&
 		chartAxisLabels(model.axes?.category) &&
 		model.appearance?.categoryAxis?.labelsVisible !== false;
-	const levels = drawnCategoryLevels(
-		model,
-		categoryLabels,
-		{ width: area.w, height: area.h, fontSize: categorySize },
-		options,
-	);
-	const levelRows = levels ? (levels.length - 1) * categoryLevelRow(categorySize) : 0;
+	const levels = categoryLabels || table ? drawnCategoryLevels(model) : undefined;
+	const leaves = levels ? model.categories.map((_, i) => levels[0]?.[i] ?? '') : model.categories;
 	const turnLabels = !options?.calcPrint && !options?.powerpointPrint;
 	const highValueLabels =
 		!options?.calcPrint && valueLabelsAtCategoryHighEnd(model.axes, model.horizontal);
@@ -126,7 +125,7 @@ export function cartesianAxes(
 		turnLabels && categoryLabels
 			? turnedTickLabels(
 					model.axes?.category,
-					dateScale?.labels.map((label) => label ?? '') ?? levels?.[0] ?? model.categories,
+					dateScale?.labels.map((label) => label ?? '') ?? leaves,
 					model.horizontal ? 'l' : dateScale && dateLabelsAbove(dateScale.axis) ? 't' : 'b',
 					(model.horizontal ? area.w : area.h) * TURNED_LABEL_SHARE,
 					categoryAttrs,
@@ -181,14 +180,8 @@ export function cartesianAxes(
 		? turnedCategory.depth + 6
 		: Math.min(
 				area.w * 0.3,
-				Math.max(
-					extentOf((levels?.[0] ?? model.categories).map((c) => textWidth(c, categorySize))).max,
-					8,
-				) + 6,
+				Math.max(extentOf(leaves.map((c) => textWidth(c, categorySize))).max, 8) + 6,
 			);
-	const levelColumns =
-		levels && horizontal ? categoryLevelColumns(levels, area.w, categorySize) : [];
-	const catW = levelColumns.reduce((sum, width) => sum + width, leafW);
 	const second = horizontal ? undefined : model.secondaryAxis;
 	const secondLabels =
 		second?.ticks.map((t) => axisTickText(t, model.axes?.secondary, second.percent)) ?? [];
@@ -235,10 +228,7 @@ export function cartesianAxes(
 			columnEdge -
 			(histogram ? 0.5 + CSS_PX_PER_HUNDREDTH_MM : stock ? 0.5 : 0) -
 			(waterfall && categoryLabels
-				? Math.max(
-						0,
-						chartTextWidth(model.categories.at(-1) ?? '', categoryAttrs, options) / 2 - 1.4,
-					)
+				? Math.max(0, chartTextWidth(leaves.at(-1) ?? '', categoryAttrs, options) / 2 - 1.4)
 				: 0)
 		: area.x + area.w - (highValueLabels ? labelW : 4) - secondW;
 	const valueBand =
@@ -248,16 +238,16 @@ export function cartesianAxes(
 		: Math.max(20, categorySize * 1.5);
 	const auto: Rect = horizontal
 		? {
-				x: area.x + catW,
+				x: area.x + leafW,
 				y: area.y + (highValueLabels ? valueBand : 0),
-				w: Math.max(1, area.w - catW - 4),
+				w: Math.max(1, area.w - leafW - 4),
 				h: Math.max(1, area.h - valueBand),
 			}
 		: {
 				x: left,
 				y: area.y + 4 + calcTop,
 				w: Math.max(1, right - left),
-				h: Math.max(1, area.h - categoryBand - levelRows - calcBottom - calcTop),
+				h: Math.max(1, area.h - categoryBand - calcBottom - calcTop),
 			};
 	const printOptions = options?.powerpointPrint && {
 		...options,
@@ -274,8 +264,13 @@ export function cartesianAxes(
 				(model.axes?.value?.source.crossBetween === 'midCat' ||
 					(!!printOptions && model.type === 'area' && !model.axes?.value?.source.crossBetween))));
 	const reverseCategories = model.axes?.category?.range.reverseOrder;
-	const rightCategory = model.categories[reverseCategories ? 0 : cats - 1] ?? '';
+	const rightCategory = leaves[reverseCategories ? 0 : cats - 1] ?? '';
 	const categoryPrintGap = categorySize * 0.86;
+	const printedLeafW =
+		printOptions && horizontal && categoryLabels
+			? Math.max(0, ...leaves.map((label) => chartTextWidth(label, categoryAttrs, printOptions))) +
+				categoryPrintGap
+			: 0;
 	const reverseValues = model.axes?.value?.range.reverseOrder;
 	const printPlot =
 		printOptions &&
@@ -291,14 +286,7 @@ export function cartesianAxes(
 			categoryLabels,
 			...(horizontal && {
 				horizontalLabels: {
-					categoryWidth: categoryLabels
-						? Math.max(
-								0,
-								...model.categories.map((label) =>
-									chartTextWidth(label, categoryAttrs, printOptions),
-								),
-							) + categoryPrintGap
-						: 0,
+					categoryWidth: printedLeafW,
 					leftValueHalfWidth: valueLabels
 						? chartTextWidth(
 								(reverseValues ? labels.at(-1) : labels[0]) ?? '',
@@ -343,6 +331,28 @@ export function cartesianAxes(
 				categoryTitleReserve,
 				turnedCategory?.depth,
 			);
+	// The parents take their rows from under the plot, or their columns from beside horizontal bars.
+	const reserved = printPlot || wordPlot?.plot || auto;
+	const levelsBeside = horizontal && !table;
+	const levelRow = table?.rowH ?? categoryLevelRow(categorySize);
+	const levelWidth = (label: string) =>
+		printOptions
+			? chartTextWidth(label, categoryAttrs, printOptions)
+			: textWidth(label, categorySize);
+	let shownLevels = levels;
+	let levelColumns: number[] = [];
+	if (shownLevels) {
+		const room = levelsBeside
+			? categoryParentRoom(area.w, reserved.w)
+			: categoryParentRoom(area.h, reserved.h);
+		shownLevels = fitCategoryLevels(shownLevels, room, levelRow);
+		if (levelsBeside) {
+			levelColumns = categoryLevelColumns(shownLevels, room, levelRow, levelWidth);
+			const width = levelColumns.reduce((sum, column) => sum + column, 0);
+			reserved.x += width;
+			reserved.w -= width;
+		} else reserved.h -= (shownLevels.length - 1) * levelRow;
+	}
 	const initialPlot = printPlot || wordPlot?.plot || chartPlotRect(model, auto, area, size);
 	const dateMarkup: string[] = [];
 	const dateLabelBounds =
@@ -372,8 +382,13 @@ export function cartesianAxes(
 		turnedCategory,
 	);
 	const plot = dates?.plot ?? initialPlot;
-	// A plot area placed by hand can leave the parents no room beside horizontal bars.
-	const drawnLevels = levels && horizontal && plot.x < catW ? undefined : levels;
+	const leafExtent = printPlot ? printedLeafW : leafW;
+	// A plot area placed by hand can leave the parents less room beside horizontal bars.
+	if (shownLevels && levelsBeside && hasManualLayoutFields(model.plotLayout)) {
+		const room = plot.x - leafExtent;
+		shownLevels = fitCategoryLevels(shownLevels, room, levelRow);
+		levelColumns = categoryLevelColumns(shownLevels, room, levelRow, levelWidth);
+	}
 	const value = horizontal
 		? (v: number): number => plot.x + chartAxisRatio(v, scale, model.axes?.value) * plot.w
 		: (v: number): number => plot.y + plot.h - chartAxisRatio(v, scale, model.axes?.value) * plot.h;
@@ -609,20 +624,20 @@ export function cartesianAxes(
 	const categoryLabelBaseline = turnedCategory
 		? turnedEdge + turnedCategory.depth - categorySize * 0.3
 		: (columnLabelBaseline ?? categoryBaseline);
-	model.categories.forEach((c, i) => {
-		const span = sparseSpans?.get(i);
-		if (dates || !categoryLabels || (sparseSpans ? span === undefined : i % step !== 0)) return;
-		const p = band(i);
-		if (turnedCategory) {
-			out.push(
-				turnedCategory.draw(p, turnedEdge, drawnLevels?.[0] ? (drawnLevels[0][i] ?? '') : c),
-			);
-			return;
-		}
-		const label =
-			printPlot && printOptions
-				? fitChartText(c, bandSize * (span ?? step), categoryAttrs, printOptions)
-				: fit(drawnLevels?.[0] ? (drawnLevels[0][i] ?? '') : c, bandSize * step, categorySize);
+	// So can one placed close to the bottom of the chart, for the rows.
+	if (shownLevels && !levelsBeside && hasManualLayoutFields(model.plotLayout))
+		shownLevels = fitCategoryLevels(
+			shownLevels,
+			area.y +
+				area.h -
+				(table ? plot.y + plot.h : categoryLabelBaseline + categorySize / 4 - CHART_INSET_PX),
+			levelRow,
+		);
+	const fitCategory = (label: string, width: number) =>
+		printPlot && printOptions
+			? fitChartText(label, width, categoryAttrs, printOptions)
+			: fit(label, width, categorySize);
+	const categoryText = (p: number, y: number, label: string) => {
 		const deviceLength =
 			categoryDevice && options
 				? (categoryGrid ? calcDrawingCoordinate : calcChartTickPosition)(
@@ -634,66 +649,81 @@ export function cartesianAxes(
 				? (calcChartTickPosition(p / categoryDevice.x) - calcChartTickPosition(deviceLength / 2)) *
 					categoryDevice.x
 				: undefined;
+		return text(
+			histogramStart ??
+				(categoryGrid
+					? calcDrawingCoordinate(p / categoryGrid.x) * categoryGrid.x
+					: categoryDevice
+						? calcChartTickPosition(p / categoryDevice.x) * categoryDevice.x
+						: p),
+			y,
+			label,
+			{
+				anchor: histogramStart === undefined ? 'middle' : 'start',
+				...categoryAttrs,
+				...(columnMargin && { size: calcChartFontSize(categorySize), precisePosition: true }),
+				...(categoryDevice &&
+					options && {
+						...calcChartDeviceText(
+							categorySize,
+							Math.round(categorySize),
+							categoryDevice,
+							!!(extendedDevice || stock),
+						),
+						length: deviceLength * categoryDevice.x,
+					}),
+			},
+		);
+	};
+	leaves.forEach((c, i) => {
+		const span = sparseSpans?.get(i);
+		if (dates || !categoryLabels || (sparseSpans ? span === undefined : i % step !== 0)) return;
+		const p = band(i);
+		if (turnedCategory) {
+			out.push(turnedCategory.draw(p, turnedEdge, c));
+			return;
+		}
 		if (horizontal)
 			out.push(
 				text(
 					plot.x - (printPlot ? categoryPrintGap : 4),
 					p + categorySize * 0.3,
-					printPlot && printOptions
-						? fitChartText(c, plot.x - categoryPrintGap, categoryAttrs, printOptions)
-						: drawnLevels
-							? fit(drawnLevels[0]?.[i] ?? '', leafW - 6, categorySize)
-							: fit(c, catW - 6, categorySize),
-					{
-						anchor: 'end',
-						...categoryAttrs,
-					},
+					fitCategory(
+						c,
+						printPlot
+							? plot.x - categoryPrintGap
+							: levels
+								? Math.min(leafW - 6, plot.x - 4)
+								: leafW - 6,
+					),
+					{ anchor: 'end', ...categoryAttrs },
 				),
 			);
 		else
 			out.push(
-				text(
-					histogramStart ??
-						(categoryGrid
-							? calcDrawingCoordinate(p / categoryGrid.x) * categoryGrid.x
-							: categoryDevice
-								? calcChartTickPosition(p / categoryDevice.x) * categoryDevice.x
-								: p),
+				categoryText(
+					p,
 					categoryLabelBaseline,
-					label,
-					{
-						anchor: histogramStart === undefined ? 'middle' : 'start',
-						...categoryAttrs,
-						...(columnMargin && { size: calcChartFontSize(categorySize), precisePosition: true }),
-						...(categoryDevice &&
-							options && {
-								...calcChartDeviceText(
-									categorySize,
-									Math.round(categorySize),
-									categoryDevice,
-									!!(extendedDevice || stock),
-								),
-								length: deviceLength * categoryDevice.x,
-							}),
-					},
+					fitCategory(c, bandSize * ((printPlot && span) || step)),
 				),
 			);
 	});
-	if (drawnLevels && !dates)
+	if (shownLevels && !table)
 		out.push(
 			horizontal
 				? categoryLevelColumnsSvg(
-						drawnLevels,
+						shownLevels,
 						levelColumns,
-						{ count: cats, band, bandSize, right: plot.x - leafW },
+						{ count: cats, band, bandSize, right: plot.x - leafExtent },
 						categorySize,
-						categoryAttrs,
+						(x, y, label, width) =>
+							text(x, y, fitCategory(label, width), { anchor: 'middle', ...categoryAttrs }),
 					)
 				: categoryLevelsSvg(
-						drawnLevels,
+						shownLevels,
 						{ count: cats, band, bandSize, baseline: categoryLabelBaseline },
 						categorySize,
-						categoryAttrs,
+						(x, y, label, width) => categoryText(x, y, fitCategory(label, width)),
 					),
 		);
 	if (options?.calcPrint) out.push(...valueText);
@@ -704,6 +734,7 @@ export function cartesianAxes(
 		bandSize,
 		...(printOptions ? { powerpointPrint: true } : {}),
 		...(dates ? { order: dates.order } : {}),
+		...(table && shownLevels ? { tableLevels: shownLevels } : {}),
 	};
 	if (second) {
 		frame.secondary = (v) =>

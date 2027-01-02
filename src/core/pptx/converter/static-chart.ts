@@ -16,6 +16,7 @@ import {
 	type ChartStylePart,
 	type ChartTextProperties,
 } from 'ooxml-core/chart';
+import { MAX_CATEGORY_LEVELS } from '../../chart/category-levels';
 import { parseXml, type XmlElement } from 'ooxml-core/xml';
 import type {
 	ChartPptxElement,
@@ -231,6 +232,14 @@ export function renderStaticChart(
 	const { chartSpace } = parseChartSpace(root);
 	const formatting = staticChartFormatting(chartData, readChartFormatting(root));
 	const summary = chartSummaryFromSpace(chartSpace, { formatting });
+	// The slide model repeats a parent over its run; the painter reads it where the run starts.
+	const categoryAxis = chartData.axes?.find((axis) => axis.axisType === 'catAx');
+	if (!categoryAxis?.noMultiLevelLabels && chartData.categoryLevels?.[1])
+		summary.categoryLevels = chartData.categoryLevels
+			.slice(0, MAX_CATEGORY_LEVELS)
+			.map((level, depth) =>
+				depth ? level.map((label, i) => (label === level[i - 1] ? '' : label)) : level,
+			);
 	return renderChartSvg(
 		chartSummaryView(summary, palette, { powerpointPlotHeight: height }),
 		width,

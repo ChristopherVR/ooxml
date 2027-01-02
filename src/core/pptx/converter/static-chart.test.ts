@@ -29,3 +29,19 @@ it('draws axes and labels for a plain column chart', () => {
 	expect(svg).toContain('France');
 	expect(svg).toContain('Germany');
 });
+
+it.each([false, true])('draws the parents of a multi-level axis (switched off: %s)', (off) => {
+	const element = chart('bar');
+	Object.assign(element.chartData!, {
+		categories: ['2025', '2026', '2026'],
+		categoryLevels: [
+			['2025', '2026', '2026'],
+			['North', 'North', 'South'],
+		],
+		axes: [{ axisType: 'catAx', noMultiLevelLabels: off }],
+		series: [{ name: 'Sales', values: [3, 5, 6] }],
+	});
+	const svg = renderStaticChart(element, undefined) ?? '';
+	expect(svg.match(/>2026</g)).toHaveLength(2);
+	expect(svg.match(/>North</g) ?? []).toHaveLength(off ? 0 : 1);
+});

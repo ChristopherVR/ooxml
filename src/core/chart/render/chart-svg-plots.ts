@@ -76,7 +76,7 @@ export function cartesianSvg(
 		options?.calcPrint && model.type === 'waterfall' ? calcWaterfallAxes(model) : model;
 	const frame = cartesianAxes(plotModel, area, out, size, options, categoryTitleReserve);
 	if (!frame) return '';
-	out.push(chartDataTableSvg(model, frame.plot));
+	out.push(chartDataTableSvg(model, frame.plot, frame.tableLevels));
 	if (model.type === 'boxWhisker') {
 		boxWhiskerSvg(model, frame, out);
 		return out.join('');

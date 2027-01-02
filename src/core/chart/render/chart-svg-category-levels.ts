@@ -1,36 +1,32 @@
 // The parents of a multi-level category axis: one row per outer level under the leaf labels, or one
 // column to their left beside horizontal bars, each parent centred over the run of categories it
-// covers. The text stays upright, and the distances are ours, not measured from Office. A parent is cached only where its run
-// starts, so a repeated parent under another ancestor starts a run of its own.
-import type { ChartSvgOptions } from './chart-svg-text-metrics';
-import { fit, text, textWidth } from './chart-svg-util';
+// covers. A data table shows the same rows in its header. The text stays upright, and the distances
+// are ours, not measured from Office. A parent is cached only where its run starts, so a repeated
+// parent under another ancestor starts a run of its own.
 import type { ChartViewModel } from './chart-view';
 
+type DrawLabel = (x: number, y: number, label: string, width: number) => string;
+
 /**
- * The levels to draw, leaf first, or `undefined` to label each category with its joined path: on a
- * date axis, with a data table, in the print layouts, and when the axis switches multi-level labels
- * off (`c:noMultiLvlLbl`). So are more rows than a third of the `room` holds, or columns beside
- * horizontal bars, which would leave the plot no space.
+ * The levels to draw, leaf first, or `undefined` to label each category with its joined path, when
+ * the axis switches multi-level labels off (`c:noMultiLvlLbl`) or there is only one level.
  */
-export function drawnCategoryLevels(
-	model: ChartViewModel,
-	labelled: boolean,
-	room: { width: number; height: number; fontSize: number },
-	options?: ChartSvgOptions,
-): string[][] | undefined {
-	const axis = model.axes?.category?.source;
-	const rows = (model.categoryLevels?.length ?? 0) - 1;
-	return labelled &&
-		rows > 0 &&
-		rows * categoryLevelRow(room.fontSize) <= (model.horizontal ? room.width : room.height) / 3 &&
-		!options?.calcPrint &&
-		!options?.powerpointPrint &&
-		!options?.wordAxisTitleLayout &&
-		axis?.kind !== 'date' &&
-		axis?.noMultiLevelLabels !== true
+export const drawnCategoryLevels = (model: ChartViewModel): string[][] | undefined =>
+	model.axes?.category?.source.noMultiLevelLabels !== true &&
+	(model.categoryLevels?.length ?? 0) > 1
 		? model.categoryLevels
 		: undefined;
-}
+
+/**
+ * What the parents may take of `free`, the extent of the plot without them: at most a third of the
+ * chart area's `room`, and never so much that the plot keeps less than a quarter of it.
+ */
+export const categoryParentRoom = (room: number, free: number): number =>
+	Math.min(room / 3, free - room / 4);
+
+/** The leaves and the parents nearest them that fit `room`; the outermost levels go first. */
+export const fitCategoryLevels = (levels: string[][], room: number, row: number): string[][] =>
+	levels.slice(0, 1 + Math.max(0, Math.floor(room / row)));
 
 /** The height of one parent row, and the least width of a column. */
 export const categoryLevelRow = (fontSize: number): number => fontSize * 1.5;
@@ -55,7 +51,7 @@ export function categoryLevelsSvg(
 	levels: readonly (readonly string[])[],
 	axis: { count: number; band: (i: number) => number; bandSize: number; baseline: number },
 	fontSize: number,
-	attrs: NonNullable<Parameters<typeof text>[3]>,
+	draw: DrawLabel,
 ): string {
 	const out: string[] = [];
 	levels.slice(1).forEach((level, row) => {
@@ -64,11 +60,11 @@ export function categoryLevelsSvg(
 			// A run too narrow for a letter is left out, as a crowded leaf label is.
 			if (width < fontSize) continue;
 			out.push(
-				text(
+				draw(
 					(axis.band(start) + axis.band(end)) / 2,
 					axis.baseline + (row + 1) * categoryLevelRow(fontSize),
-					fit(label, width, fontSize),
-					{ anchor: 'middle', ...attrs },
+					label,
+					width,
 				),
 			);
 		}
@@ -76,18 +72,18 @@ export function categoryLevelsSvg(
 	return out.join('');
 }
 
-/** The widths of the parent columns, nearest the leaves first, within a third of `room`. */
+/** The widths of the parent columns, nearest the leaves first, within `room`. */
 export function categoryLevelColumns(
 	levels: readonly (readonly string[])[],
 	room: number,
-	fontSize: number,
+	least: number,
+	measure: (label: string) => number,
 ): number[] {
 	const parents = levels.slice(1);
-	const most = room / 3 / Math.max(1, parents.length);
 	return parents.map((level) => {
-		let width = categoryLevelRow(fontSize);
-		for (const label of level) width = Math.max(width, textWidth(label, fontSize) + 6);
-		return Math.min(most, width);
+		let width = least;
+		for (const label of level) if (label) width = Math.max(width, measure(label) + 6);
+		return Math.min(room / parents.length, width);
 	});
 }
 
@@ -97,7 +93,7 @@ export function categoryLevelColumnsSvg(
 	widths: readonly number[],
 	axis: { count: number; band: (i: number) => number; bandSize: number; right: number },
 	fontSize: number,
-	attrs: NonNullable<Parameters<typeof text>[3]>,
+	draw: DrawLabel,
 ): string {
 	const out: string[] = [];
 	let { right } = axis;
@@ -106,11 +102,11 @@ export function categoryLevelColumnsSvg(
 		for (const { label, start, end } of categoryLevelRuns(level, axis.count)) {
 			if (axis.bandSize * (end - start + 1) < fontSize) continue;
 			out.push(
-				text(
+				draw(
 					right - width / 2,
 					(axis.band(start) + axis.band(end)) / 2 + fontSize * 0.3,
-					fit(label, width - 4, fontSize),
-					{ anchor: 'middle', ...attrs },
+					label,
+					width - 4,
 				),
 			);
 		}

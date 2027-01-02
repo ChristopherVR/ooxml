@@ -7,7 +7,6 @@ import { writeChartSpace } from '../write-space';
 import { chartSummaryFromSpace } from './summary-from-space';
 import { chartSummaryView } from './chart-view';
 import { renderChartSvg } from './chart-svg';
-import { drawnCategoryLevels } from './chart-svg-category-levels';
 import { docxChartPaint } from '../../docx/chart-paint';
 import { chartObjectFromSpace } from '../../xlsx/read/chart';
 import { chartView } from '../../xlsx/layout/chart-view';
@@ -36,7 +35,7 @@ function space(rows = levels) {
 
 const text = (svg: string) => [...svg.matchAll(/<text[^>]*>([^<]*)</g)].map((m) => m[1]);
 
-it('retains the sparse worksheet cache while ordinary charts show each parent and print full paths', () => {
+it('retains the sparse worksheet cache while charts show each parent on screen, in Word and in print', () => {
 	const chart = space();
 	const before = writeChartSpace(chart);
 	const summary = chartSummaryFromSpace(chart);
@@ -50,23 +49,24 @@ it('retains the sparse worksheet cache while ordinary charts show each parent an
 		{ ...chart, pivotSource: { name: 'Preview', formatId: 0 } },
 		{ anchor },
 	);
-	expect(text(word.svg!)).toEqual(expect.arrayContaining(labels));
+	const shown = ['North', 'South', '2025', '2026'];
+	expect(text(word.svg!)).toEqual(expect.arrayContaining(shown));
+	expect(text(word.svg!)).not.toContain(labels[0]);
 	for (const obj of [summary, excel, pivot]) {
 		expect(obj.series[0]!.categories).toEqual(labels);
 		expect(obj.series[0]!.categoriesRef).toContain('$A$2:$B$4');
 		expect(obj.categoryLevels).toEqual(levels);
 		const model = chartSummaryView(obj, theme);
-		expect(text(renderChartSvg(model, 550, 350))).toEqual(
-			expect.arrayContaining(['North', 'South', '2025', '2026']),
-		);
 		for (const options of [
+			{},
 			{ calcPrint: true },
 			{ powerpointPrint: {} },
 			{ wordAxisTitleLayout: true },
-		] as const)
-			expect(text(renderChartSvg(model, 550, 350, options))).toEqual(
-				expect.arrayContaining(labels),
-			);
+		] as const) {
+			const drawn = text(renderChartSvg(model, 550, 350, options));
+			expect(drawn).toEqual(expect.arrayContaining(shown));
+			expect(drawn).not.toContain(labels[0]);
+		}
 	}
 	expect(
 		chart.plotArea.groups[0]!.series[0]!.categories!.levels![1]!.points.map((p) => p.index),
@@ -273,22 +273,33 @@ it('joins sparse parent runs without filling missing leaves or folding repeated 
 	expect(obj.categoryLevels?.[1]).toEqual(['A', '', 'A']);
 });
 
-it('uses joined labels on dates, suppressed levels and plots without room for the rows', () => {
-	for (const mode of ['date', 'hidden', 'small'] as const) {
+it('draws the levels on a date axis as text and joins them where the axis switches them off', () => {
+	for (const mode of ['date', 'hidden'] as const) {
 		const chart = space();
 		const axis = chart.plotArea.axes.find((a) => a.kind === 'cat')!;
 		if (mode === 'date') axis.kind = 'date';
 		if (mode === 'hidden') axis.noMultiLevelLabels = true;
 		const model = chartSummaryView(chartSummaryFromSpace(chart), theme);
 		expect(model.categories).toEqual(labels);
-		expect(
-			drawnCategoryLevels(model, true, {
-				width: 600,
-				height: mode === 'small' ? 32 : 400,
-				fontSize: 12,
-			}),
-		).toBeUndefined();
+		expect(model.dateCategories).toBeUndefined();
+		for (const options of [{}, { wordAxisTitleLayout: true }, { powerpointPrint: {} }] as const) {
+			const drawn = text(renderChartSvg(model, 550, 350, options));
+			expect(drawn.includes('North')).toBe(mode === 'date');
+			expect(drawn.includes(labels[0])).toBe(mode === 'hidden');
+		}
 	}
+});
+
+it('does not put a date leaf on a calendar scale when its first categories have no parent', () => {
+	const chart = space([
+		['45000', '45031', '45062'],
+		['', '', 'South'],
+	]);
+	chart.plotArea.axes.find((a) => a.kind === 'cat')!.kind = 'date';
+	const model = chartSummaryView(chartSummaryFromSpace(chart), theme);
+	expect(text(renderChartSvg(model, 550, 350))).toEqual(
+		expect.arrayContaining(['45000', '45031', '45062', 'South']),
+	);
 });
 
 it('limits expansion to the chart view and keeps over-budget caches sparse', () => {

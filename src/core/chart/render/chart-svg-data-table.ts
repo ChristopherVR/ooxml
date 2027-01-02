@@ -5,6 +5,7 @@ import { strokeAttributes } from './chart-svg-analysis';
 import { formatChartNumber } from '../number-format';
 import { formatAxisValue } from './chart-scale';
 import { text, rect, fit, n, type Rect } from './chart-svg-util';
+import { categoryLevelRuns } from './chart-svg-category-levels';
 import type { ChartViewModel } from './chart-view';
 
 const rows = (model: ChartViewModel) => [
@@ -21,13 +22,22 @@ export function chartTableMetrics(model: ChartViewModel) {
 	);
 }
 
-/** Table columns occupy the same category bands as the plot, with keys hanging to its left. */
-export function chartDataTableSvg(model: ChartViewModel, plot: Rect): string {
+/**
+ * Table columns occupy the same category bands as the plot, with keys hanging to its left. Each
+ * parent of `levels` (leaf first) adds a header row whose cells span the categories they cover.
+ */
+export function chartDataTableSvg(
+	model: ChartViewModel,
+	plot: Rect,
+	levels?: readonly (readonly string[])[],
+): string {
 	const table = model.dataTable;
 	const metrics = chartTableMetrics(model);
 	if (!table || !metrics) return '';
 	const { source } = table;
-	const { rowH, keyW, height, fontSize } = metrics;
+	const { rowH, keyW, fontSize } = metrics;
+	const header = rowH * (levels?.length ?? 1);
+	const height = metrics.height + header - rowH;
 	const series = rows(model);
 	const top = plot.y + plot.h;
 	const left = plot.x - keyW;
@@ -56,18 +66,37 @@ export function chartDataTableSvg(model: ChartViewModel, plot: Rect): string {
 		border(plot.x, top, right, top);
 		border(right, top, right, bottom);
 		border(right, bottom, left, bottom);
-		border(left, bottom, left, top + rowH);
-		border(left, top + rowH, plot.x, top + rowH);
-		border(plot.x, top, plot.x, top + rowH);
+		border(left, bottom, left, top + header);
+		border(left, top + header, plot.x, top + header);
+		border(plot.x, top, plot.x, top + header);
 	}
 	model.categories.forEach((category, i) => {
-		label(plot.x + (i + 0.5) * cellW, top + rowH / 2, category, cellW - 4);
-		if (source.showVerticalBorder !== false && i > 0)
-			border(plot.x + i * cellW, top, plot.x + i * cellW, bottom);
+		const x = plot.x + i * cellW;
+		label(
+			plot.x + (i + 0.5) * cellW,
+			top + rowH / 2,
+			levels ? (levels[0]?.[i] ?? '') : category,
+			cellW - 4,
+		);
+		if (source.showVerticalBorder === false || i === 0) return;
+		if (header > rowH) border(x, top, x, top + rowH);
+		border(x, header > rowH ? top + header : top, x, bottom);
+	});
+	levels?.slice(1).forEach((level, row) => {
+		const rowTop = top + rowH * (row + 1);
+		if (source.showHorizontalBorder !== false) border(plot.x, rowTop, right, rowTop);
+		for (const { label: parent, start, end } of categoryLevelRuns(level, model.categories.length)) {
+			const width = cellW * (end - start + 1);
+			if (source.showVerticalBorder !== false && start > 0)
+				border(plot.x + start * cellW, rowTop, plot.x + start * cellW, rowTop + rowH);
+			// A run too narrow for a letter is left out, as it is beside an axis.
+			if (width >= fontSize)
+				label(plot.x + start * cellW + width / 2, rowTop + rowH / 2, parent, width - 4);
+		}
 	});
 	if (source.showVerticalBorder !== false) border(plot.x, top, plot.x, bottom);
 	series.forEach((s, i) => {
-		const rowTop = top + rowH * (i + 1);
+		const rowTop = top + header + rowH * i;
 		const cy = rowTop + rowH / 2;
 		if (source.showHorizontalBorder !== false) border(left, rowTop, right, rowTop);
 		if (source.showKeys !== false) {

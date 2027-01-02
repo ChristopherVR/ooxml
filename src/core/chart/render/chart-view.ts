@@ -317,7 +317,9 @@ export function chartSummaryView<S extends ChartSummarySeries>(
 	const table = chartDataTableView(chart, theme, ctx.drawingColor);
 	if (table) model.dataTable = table;
 	if (chart.date1904 !== undefined) model.date1904 = chart.date1904;
-	if (chart.axes?.some((a) => a.kind === 'date')) model.dateCategories = firstCats.map(toNumber);
+	// Several levels are text (`c:multiLvlStrRef`), which has no place on a calendar scale.
+	if (!model.categoryLevels && chart.axes?.some((a) => a.kind === 'date'))
+		model.dateCategories = firstCats.map(toNumber);
 	if (chart.plotLayout) model.plotLayout = chart.plotLayout;
 	if (type === 'boxWhisker')
 		model.categories = [...new Set(model.series.flatMap((s) => s.boxCategories ?? []))];
