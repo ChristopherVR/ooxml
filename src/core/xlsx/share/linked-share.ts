@@ -185,7 +185,8 @@ export function linkedShare(tools: LateTools) {
 				if (!sameJson({ ...before, id: 0 }, { ...now, id: 0 })) return;
 				// The frame is the same, so the rest of this peer's markup stays with it.
 				const root = parseXml(local.sourceXml).documentElement;
-				const identity = nonVisual(drawingContent(root));
+				const picture = drawingContent(root);
+				const identity = picture && nonVisual(picture);
 				if (!identity || !graft(identity, 'cNvPr', now.id)) return;
 				const xml = sameJson(before.id, now.id) ? local.sourceXml : buildXml(root);
 				const { hidden: _hidden, ...next } = shownBy(now.url, xml, decoded.anchor);

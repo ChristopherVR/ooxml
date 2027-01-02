@@ -47,10 +47,7 @@ const charts = (p: Peer) =>
 		d.kind === 'unsupported' && d.chartExSpace ? [{ ...d, space: d.chartExSpace, index }] : [],
 	);
 const entries = (p: Peer) => sharedWorkbook(p.doc).parts.chartex;
-const plain = ({
-	namespaceDeclarations: _,
-	...space
-}: object & { namespaceDeclarations?: unknown }) => space;
+const plain = (space: object) => ({ ...space, namespaceDeclarations: undefined });
 
 it('sends extended charts as checked data, and each editor saves its own parts', async () => {
 	const a = peer(await extended(), undefined, 1);
