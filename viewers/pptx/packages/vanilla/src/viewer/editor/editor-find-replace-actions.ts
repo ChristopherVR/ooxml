@@ -10,6 +10,7 @@ import type {
 	FindReplaceMode,
 	FindReplaceOptions,
 	FindReplaceStatus,
+	ProgressiveDeckController,
 } from 'ooxml-ui/pptx';
 
 import type { Store, ViewerState } from '../state';
@@ -53,7 +54,10 @@ export interface FindReplaceActions {
 		includeChartTitles?: boolean,
 		includeChartData?: boolean,
 	): number;
-	/** Replace every match of `query`; returns the number replaced. */
+	/**
+	 * Replace every match of `query`; returns the number replaced. While slides are still loading it
+	 * returns 0 and waits for them (`bar`'s session says so); called again it takes that back.
+	 */
 	replaceAll(
 		query: string,
 		replacement: string,
@@ -76,12 +80,16 @@ export interface FindReplaceActions {
 	 */
 	bar?: Pick<FindReplaceController, 'getSnapshot' | 'setOpen'> & {
 		toggle(mode?: FindReplaceMode): void;
+		/** Called after every change of the session, as when slides arrive. */
+		subscribe?: FindReplaceController['subscribe'];
 	};
 }
 
 export interface FindReplaceActionsDeps {
 	store: Store<ViewerState>;
 	ops: EditorOps;
+	/** The deck on screen when it opened before all of it had parsed: Replace All waits for it. */
+	progressiveDeck?: (() => ProgressiveDeckController | null) | undefined;
 }
 
 const scopes = (
@@ -114,6 +122,14 @@ export function createFindReplaceActions(deps: FindReplaceActionsDeps): FindRepl
 			}
 			ops.select(elementId);
 		},
+		progressiveDeck: () => deps.progressiveDeck?.(),
+		canReplace: () => store.get().editable,
+	});
+	// The slides of a deck that still parses join the matches as they arrive.
+	store.subscribe((state, previous) => {
+		if (state.slides !== previous.slides) {
+			actions.slidesChanged();
+		}
 	});
 	const current = () => actions.getSnapshot().session;
 	// The canvas marks the matches in the text (see `ViewerState.findMatches`).
@@ -137,6 +153,14 @@ export function createFindReplaceActions(deps: FindReplaceActionsDeps): FindRepl
 		}
 		actions.setReplacement(replacement);
 		return true;
+	};
+
+	const pressReplaceAll = (): number => {
+		if (current().replaceAllWaiting) {
+			actions.cancelReplaceAll();
+			return 0;
+		}
+		return actions.replaceAll();
 	};
 
 	return {
@@ -166,7 +190,7 @@ export function createFindReplaceActions(deps: FindReplaceActionsDeps): FindRepl
 		},
 		replaceAll(query, replacement, matchCase, includeNotes, includeChartTitles, includeChartData) {
 			const options = scopes(matchCase, includeNotes, includeChartTitles, includeChartData);
-			return prepare(query, replacement, options) ? actions.replaceAll() : 0;
+			return prepare(query, replacement, options) ? pressReplaceAll() : 0;
 		},
 		next: actions.next,
 		previous: actions.previous,

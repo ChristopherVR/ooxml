@@ -1,5 +1,11 @@
 import { createFindReplaceController } from 'ooxml-ui/pptx';
-import type { FindReplaceMode, FindReplaceOptions, FindResult } from 'ooxml-ui/pptx';
+import type {
+	FindReplaceMode,
+	FindReplaceOptions,
+	FindReplaceProgress,
+	FindResult,
+	ProgressiveDeckController,
+} from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import type { ComputedRef, Ref, WritableComputedRef } from 'vue';
 import { computed, watch } from 'vue';
@@ -22,6 +28,10 @@ export interface UseFindReplaceInput {
 	showMatch: (slideIndex: number, ids: string[]) => void;
 	/** Snapshot the current document onto the undo/redo history stack. */
 	pushHistory: () => void;
+	/** The deck on screen when it opened before all of it had parsed: Replace All waits for it. */
+	progressiveDeck?: () => ProgressiveDeckController | null;
+	/** Whether the deck may be changed, asked when a waiting Replace All runs. */
+	canEdit?: () => boolean;
 	/**
 	 * A host-owned open flag to follow (closing it drops the matches, opening it searches
 	 * again). Without it the bar's open state is {@link UseFindReplaceResult.open} alone.
@@ -44,9 +54,12 @@ export interface UseFindReplaceResult {
 	matchCount: ComputedRef<number>;
 	/** Zero-based current match; -1 when there is none. */
 	currentMatch: ComputedRef<number>;
+	/** What the search has not covered yet, and whether Replace All waits for it. */
+	progress: ComputedRef<FindReplaceProgress>;
 	next: () => void;
 	prev: () => void;
 	replaceCurrent: () => void;
+	/** The Replace All button: replace, or take back the Replace All that waits. */
 	replaceAll: () => void;
 }
 
@@ -60,6 +73,8 @@ export function useFindReplace({
 	slides,
 	showMatch,
 	pushHistory,
+	progressiveDeck,
+	canEdit,
 	open: hostOpen,
 }: UseFindReplaceInput): UseFindReplaceResult {
 	const controller = createFindReplaceController({
@@ -69,7 +84,11 @@ export function useFindReplace({
 			slides.value = next as PptxSlide[];
 		},
 		navigate: ({ slideIndex, elementId }) => showMatch(slideIndex, elementId ? [elementId] : []),
+		progressiveDeck: () => progressiveDeck?.(),
+		canReplace: () => canEdit?.() ?? true,
 	});
+	// The slides of a deck that still parses join the matches as they arrive.
+	watch(slides, () => controller.slidesChanged());
 	const state = useController(controller);
 	const session = computed(() => state.value.session);
 
@@ -113,13 +132,12 @@ export function useFindReplace({
 		matches: computed(() => session.value.matches),
 		matchCount: computed(() => session.value.matches.length),
 		currentMatch: computed(() => session.value.current),
+		progress: session,
 		next: controller.next,
 		prev: controller.previous,
 		replaceCurrent: () => {
 			controller.replaceCurrent();
 		},
-		replaceAll: () => {
-			controller.replaceAll();
-		},
+		replaceAll: controller.pressReplaceAll,
 	};
 }

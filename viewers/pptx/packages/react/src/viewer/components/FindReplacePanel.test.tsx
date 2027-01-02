@@ -11,6 +11,8 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { FindReplacePanelProps } from './FindReplacePanel';
+
 vi.mock(import('../i18n/use-translation'), () => ({
 	useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -31,7 +33,7 @@ afterEach(() => {
 	container.remove();
 });
 
-function renderFindPanel(onClose: () => void): React.ReactElement {
+function renderFindPanel(onClose: () => void): React.ReactElement<FindReplacePanelProps> {
 	return (
 		<FindReplacePanel
 			findQuery=''
@@ -104,4 +106,30 @@ describe('find and replace panel', () => {
 			expect(onEditorKeyDown).not.toHaveBeenCalled();
 		},
 	);
+});
+
+describe('find and replace panel while slides are still loading', () => {
+	it('says so, and turns Replace All into its own cancel', () => {
+		const onReplaceAll = vi.fn();
+		const render = (replaceAllWaiting: boolean) =>
+			act(() =>
+				root.render(
+					React.cloneElement(renderFindPanel(vi.fn()), {
+						findProgress: {
+							partial: { slides: [], waiting: 3, missing: false },
+							replaceAllWaiting,
+						},
+						onReplaceAll,
+					}),
+				),
+			);
+		const button = (key: string) => container.querySelector<HTMLButtonElement>(`[title="${key}"]`);
+		render(false);
+		expect(container.textContent).toContain('pptx.findReplace.slidesLoading');
+		act(() => button('pptx.findReplace.replaceAllMatches')!.click());
+		render(true);
+		expect(container.textContent).toContain('pptx.findReplace.replaceAllWaiting');
+		act(() => button('pptx.findReplace.cancelReplaceAll')!.click());
+		expect(onReplaceAll).toHaveBeenCalledTimes(2);
+	});
 });

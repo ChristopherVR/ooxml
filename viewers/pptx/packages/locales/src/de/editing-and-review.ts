@@ -25,6 +25,13 @@ export const translations = {
 	'pptx.findReplace.replace': 'Ersetzen',
 	'pptx.findReplace.replaceAllMatches': 'Alle Ergebnisse ersetzen',
 	'pptx.findReplace.replaceAll': 'Alle ersetzen',
+	'pptx.findReplace.cancelReplaceAll': 'Alle ersetzen abbrechen',
+	'pptx.findReplace.replaceAllWaiting':
+		'„Alle ersetzen“ wird ausgeführt, sobald alle Folien geladen sind und kein Text bearbeitet wird.',
+	'pptx.findReplace.slidesLoading':
+		'Folien werden noch geladen. Es können weitere Ergebnisse folgen.',
+	'pptx.findReplace.slidesMissing':
+		'Einige Folien wurden nicht geladen und daher nicht durchsucht.',
 	'pptx.findReplace.matchCount': '{{current}} von {{total}}',
 	'pptx.findReplace.noMatches': 'Keine Ergebnisse',
 	'pptx.compare.closePanel': 'Vergleichsfeld schließen',

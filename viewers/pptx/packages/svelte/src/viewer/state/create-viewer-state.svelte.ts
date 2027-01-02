@@ -146,6 +146,7 @@ export function createViewerState(options: CreateViewerStateOptions): ViewerStat
 	const editor = new EditorState({
 		acceptSlides: (current, next) => loader.acceptSlides(current, next),
 		whenDeckLoaded: () => loader.whenDeckLoaded(),
+		progressiveDeck: () => loader.progressiveDeck(),
 		getCurrent: () => viewer.current,
 		showSlide: (index) => viewer.goToWithSelection(index),
 		enterInlineEdit: (id) => editorUi.controller.enterInlineEdit(id),

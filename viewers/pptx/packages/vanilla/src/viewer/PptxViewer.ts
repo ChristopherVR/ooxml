@@ -788,6 +788,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			getHandler: () => this.loading.getHandler(),
 			isSharedSession: () => this.sessions.getCollaborationState().active,
 			whenDeckLoaded: () => this.whenWhole(),
+			progressiveDeck: () => this.loading.progressiveDeck(),
 			getRoomSlidesForSave: () => readHostSlidesForSave(this.sessions?.getExternalSessionDoc()),
 			setHandler: (handler, keepPrevious) => this.loading.setHandler(handler, keepPrevious),
 			commentRead: this.commentRead,

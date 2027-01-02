@@ -70,3 +70,26 @@ describe('findReplaceBar', () => {
 		expect(wrapper.findAll('.pptx-vue-fr-text')[0].attributes('disabled')).toBeDefined();
 	});
 });
+
+describe('findReplaceBar while slides are still loading', () => {
+	it('says so, and turns Replace All into its own cancel', async () => {
+		const progress = (replaceAllWaiting: boolean) => ({
+			partial: { slides: [], waiting: 3, missing: false },
+			replaceAllWaiting,
+		});
+		const wrapper = mount(FindReplaceBar, {
+			props: { matchCount: 0, currentIndex: -1, progress: progress(false) },
+		});
+		const status = () => wrapper.find('[role="status"].text-muted-foreground').text();
+		const replaceAll = () => wrapper.findAll<HTMLButtonElement>('.pptx-vue-fr-text')[1]!;
+		const before = { note: status(), label: replaceAll().text() };
+		expect(before.note).not.toBe('');
+		expect(replaceAll().element.disabled).toBeFalsy();
+		await replaceAll().trigger('click');
+		await wrapper.setProps({ progress: progress(true) });
+		expect(status()).not.toBe(before.note);
+		expect(replaceAll().text()).not.toBe(before.label);
+		await replaceAll().trigger('click');
+		expect(wrapper.emitted('replace-all')).toHaveLength(2);
+	});
+});

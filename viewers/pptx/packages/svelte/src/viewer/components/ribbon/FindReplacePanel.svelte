@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { findReplacementAvailability } from 'ooxml-ui/pptx';
+	import { findReplaceBarView } from 'ooxml-ui/pptx';
 
 	/**
 	 * FindReplacePanel: a docked Find & Replace panel under the ribbon
@@ -13,8 +13,8 @@
 
 	const { findReplace, editable }: { findReplace: FindReplaceState; editable: boolean } = $props();
 	const t = useTranslator();
-	const availability = $derived(
-		findReplacementAvailability(findReplace.results, findReplace.index),
+	const view = $derived(
+		findReplaceBarView(findReplace.results, findReplace.index, findReplace.progress),
 	);
 
 	function onQueryInput(value: string): void {
@@ -141,7 +141,7 @@
 		/>
 		<button
 			type="button"
-			disabled={!editable || !availability.current}
+			disabled={!editable || !view.replaceCurrent}
 			aria-label={t('pptx.findReplace.replaceCurrent')}
 			onclick={() => findReplace.replaceCurrent()}
 		>
@@ -149,13 +149,16 @@
 		</button>
 		<button
 			type="button"
-			disabled={!editable || !availability.all}
-			aria-label={t('pptx.findReplace.replaceAllMatches')}
+			disabled={!editable || !view.replaceAll}
+			aria-label={t(view.replaceAllLabelKey)}
 			onclick={() => findReplace.replaceAll()}
 		>
-			{t('pptx.findReplace.replaceAll')}
+			{t(view.replaceAllKey)}
 		</button>
-		{#if availability.hasReadOnly}
+		{#if view.noteKey}
+			<p role="status">{t(view.noteKey)}</p>
+		{/if}
+		{#if view.hasReadOnly}
 			<p role="status">
 				{t(
 					findReplace.includeChartData

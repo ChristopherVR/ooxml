@@ -1249,6 +1249,7 @@ const noopClose = (): void => undefined;
 					[matchCount]="findReplace.results().length"
 					[matchIndex]="findReplace.activeIndex()"
 					[matches]="findReplace.results()"
+					[progress]="findReplace.session()"
 					(find)="findReplace.onFind($event)"
 					(replacementChange)="findReplace.onReplacementChange($event)"
 					(navigate)="findReplace.onNavigate($event)"
@@ -2952,6 +2953,10 @@ export class PowerPointViewerComponent
 			this.layoutSwitch.slideIndex.set(this.canEdit() ? this.activeSlideIndex() : undefined);
 		});
 		effect(() => {
+			this.editor.slides();
+			untracked(() => this.findReplace.slidesChanged());
+		});
+		effect(() => {
 			if (this.loader.isEncrypted()) {
 				this.dialogs.showEncrypted.set(true);
 			}
@@ -3593,7 +3598,10 @@ export class PowerPointViewerComponent
 
 		// Hand the find/replace controller a slide-navigation callback so a match
 		// can scroll its slide into view.
-		this.findReplace.bind((index) => this.goTo(index));
+		this.findReplace.bind(
+			(index) => this.goTo(index),
+			() => this.canEdit(),
+		);
 		// New Slide shows the slide it adds, from every place that offers it.
 		this.editor.bindSlideNavigation((index) => this.goTo(index));
 		this.editor.bindPasteHost({

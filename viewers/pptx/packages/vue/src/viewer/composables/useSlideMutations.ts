@@ -1,5 +1,10 @@
-import { applyMotionPathPreset, mergeSlidePatch, notesSlideIndex } from 'ooxml-ui/pptx';
-import type { AnimationApplyGroup } from 'ooxml-ui/pptx';
+import {
+	applyMotionPathPreset,
+	mergeSlidePatch,
+	notesSlideIndex,
+	runDeckCommand,
+} from 'ooxml-ui/pptx';
+import type { AnimationApplyGroup, ProgressiveDeckController } from 'ooxml-ui/pptx';
 import type {
 	PptxAnimationPreset,
 	PptxElement,
@@ -19,6 +24,12 @@ export interface UseSlideMutationsInput {
 	activeSlide: ComputedRef<PptxSlide | undefined>;
 	pushHistory: () => void;
 	selectedElements: ComputedRef<PptxElement[]>;
+	/** The deck on screen when it opened before all of it had parsed: Apply To All waits for it. */
+	progressiveDeck?: () => ProgressiveDeckController | null;
+	/** Whether the deck may be changed, asked when a waiting command runs. */
+	canEdit?: () => boolean;
+	/** The name of Apply To All, shown while it waits. */
+	applyToAllLabel?: () => string;
 	/** The host's `notes-update` event: called with the new notes text after the edit lands. */
 	onNotesChanged?: (notes: string) => void;
 }
@@ -109,7 +120,16 @@ export function useSlideMutations(input: UseSlideMutationsInput) {
 	/** Copy the active slide's transition onto every slide (Apply To All). */
 	function onApplyTransitionToAll(): void {
 		const transition = activeSlide.value?.transition;
-		commit(slides.value.map((slide) => ({ ...slide, transition })));
+		runDeckCommand(
+			input.progressiveDeck?.(),
+			'transitions.timing.applyToAll',
+			input.applyToAllLabel?.() ?? '',
+			() => {
+				if (input.canEdit?.() !== false) {
+					commit(slides.value.map((slide) => ({ ...slide, transition })));
+				}
+			},
+		);
 	}
 
 	/** Replace the active slide's animation list (history-aware). */

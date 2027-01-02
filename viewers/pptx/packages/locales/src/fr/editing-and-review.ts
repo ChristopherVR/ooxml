@@ -26,6 +26,13 @@ export const translations = {
 	'pptx.findReplace.replace': 'Remplacer',
 	'pptx.findReplace.replaceAllMatches': 'Remplacer toutes les occurrences',
 	'pptx.findReplace.replaceAll': 'Tout remplacer',
+	'pptx.findReplace.cancelReplaceAll': 'Annuler Tout remplacer',
+	'pptx.findReplace.replaceAllWaiting':
+		'Tout remplacer s’exécutera une fois toutes les diapositives chargées et quand aucun texte ne sera en cours de modification.',
+	'pptx.findReplace.slidesLoading':
+		'Des diapositives sont encore en cours de chargement. D’autres occurrences peuvent suivre.',
+	'pptx.findReplace.slidesMissing':
+		'Certaines diapositives n’ont pas été chargées, elles n’ont donc pas été parcourues.',
 	'pptx.findReplace.matchCount': '{{current}} sur {{total}}',
 	'pptx.findReplace.noMatches': 'Aucune occurrence',
 	'pptx.compare.closePanel': 'Fermer le panneau de comparaison',

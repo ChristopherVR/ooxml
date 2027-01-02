@@ -121,6 +121,9 @@ export const translations = {
 	'pptx.viewer.loading': '프레젠테이션을 로드하는 중…',
 	'pptx.viewer.loadingSlides': '슬라이드를 로드하는 중 ({{loaded}}/{{total}})…',
 	'pptx.viewer.loadingSlidesQueued': '모든 슬라이드가 로드되면 실행됩니다.',
+	'pptx.viewer.loadingSlidesAsked':
+		'{{commands}}: 모든 슬라이드가 로드되고 텍스트를 편집하고 있지 않을 때 실행됩니다.',
+	'pptx.viewer.loadingSlidesUnavailable': '모든 슬라이드가 로드되면 사용할 수 있습니다.',
 	'pptx.viewer.deckIncomplete':
 		'이 프레젠테이션을 끝까지 로드하지 못했습니다. 슬라이드 {{total}}개 중 {{loaded}}개가 있습니다. 편집 내용은 유지되지만 원본 파일에 덮어쓸 수 없습니다.',
 	'pptx.viewer.deckIncompleteCopy': '로드된 슬라이드를 복사본으로 저장',

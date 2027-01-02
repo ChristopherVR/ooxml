@@ -25,6 +25,13 @@ export const translations = {
 	'pptx.findReplace.replace': 'Reemplazar',
 	'pptx.findReplace.replaceAllMatches': 'Reemplazar todas las coincidencias',
 	'pptx.findReplace.replaceAll': 'Reemplazar todo',
+	'pptx.findReplace.cancelReplaceAll': 'Cancelar Reemplazar todo',
+	'pptx.findReplace.replaceAllWaiting':
+		'Reemplazar todo se ejecutará cuando se hayan cargado todas las diapositivas y no se esté editando texto.',
+	'pptx.findReplace.slidesLoading':
+		'Aún se están cargando diapositivas. Puede haber más coincidencias.',
+	'pptx.findReplace.slidesMissing':
+		'Algunas diapositivas no se cargaron, así que no se buscó en ellas.',
 	'pptx.findReplace.matchCount': '{{current}} de {{total}}',
 	'pptx.findReplace.noMatches': 'Sin coincidencias',
 	'pptx.compare.closePanel': 'Cerrar panel de comparación',

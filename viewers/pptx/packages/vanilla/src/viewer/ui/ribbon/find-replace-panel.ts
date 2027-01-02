@@ -1,3 +1,4 @@
+import { findReplaceBarView } from 'ooxml-ui/pptx';
 import type { FindReplaceMode } from 'ooxml-ui/pptx';
 
 import type { FindReplaceActions } from '../../editor/editor-find-replace-actions';
@@ -5,6 +6,18 @@ import type { Translator } from '../../i18n';
 import { createEl } from '../../render';
 import { makeButton } from '../controls';
 import { createInspectorCheckbox } from '../inspector/controls-extra';
+
+function setButtonText(button: HTMLButtonElement, text: string, label: string): void {
+	const face = button.querySelector('.pptxv-btn-label') ?? button;
+	if (button.getAttribute('aria-label') === label && face.textContent === text) {
+		return;
+	}
+	face.textContent = text;
+	button.setAttribute('aria-label', label);
+	if (button.title) {
+		button.title = label;
+	}
+}
 
 export interface FindReplacePanel {
 	el: HTMLElement;
@@ -67,8 +80,12 @@ export function createFindReplacePanel(
 	status.setAttribute('aria-live', 'polite');
 	const hint = createEl(doc, 'p');
 	hint.setAttribute('role', 'status');
+	/** Says that the search is not complete yet, or that Replace All waits for the other slides. */
+	const note = createEl(doc, 'p');
+	note.setAttribute('role', 'status');
 	let canEdit = true;
 	let open = false;
+	let unsubscribe: (() => void) | undefined;
 	/** The last search's count, for a host whose actions have no `status`. */
 	let lastCount = 0;
 
@@ -89,7 +106,22 @@ export function createFindReplacePanel(
 		prevBtn.setDisabled(matchStatus.total === 0);
 		nextBtn.setDisabled(matchStatus.total === 0);
 		replaceBtn.setDisabled(!canEdit || !(availability?.current ?? matchStatus.total > 0));
-		replaceAllBtn.setDisabled(!canEdit || !(availability?.all ?? matchStatus.total > 0));
+		// A host without the shared session has no deck that is still loading.
+		const session = actions.bar?.getSnapshot?.()?.session;
+		const view = session && findReplaceBarView(session.matches, session.current, session);
+		const progress = session?.partial || session?.replaceAllWaiting ? view : undefined;
+		replaceAllBtn.setDisabled(
+			!canEdit || !(progress?.replaceAll ?? availability?.all ?? matchStatus.total > 0),
+		);
+		setButtonText(
+			replaceAllBtn.btn,
+			t(progress?.replaceAllKey ?? 'pptx.findReplace.replaceAll'),
+			t(progress?.replaceAllLabelKey ?? 'pptx.findReplace.replaceAllMatches'),
+		);
+		const noteText = open && progress?.noteKey ? t(progress.noteKey) : '';
+		if (note.textContent !== noteText) {
+			note.textContent = noteText;
+		}
 		hint.textContent = availability?.hasReadOnly
 			? t(
 					dataInput.checked
@@ -214,7 +246,7 @@ export function createFindReplacePanel(
 		replaceAllBtn.btn,
 		closeBtn.btn,
 	);
-	el.append(row, status, hint);
+	el.append(row, status, note, hint);
 
 	/** Paint the open flag (focus, visibility, status) the bar now has. */
 	const show = (next: boolean): void => {
@@ -225,6 +257,9 @@ export function createFindReplacePanel(
 			return;
 		}
 		open = next;
+		// Slides that arrive change the matches with no command of this panel.
+		unsubscribe?.();
+		unsubscribe = open ? actions.bar?.subscribe?.(render) : undefined;
 		const hadFocus = el.contains(doc.activeElement);
 		el.hidden = !open;
 		if (!open) {

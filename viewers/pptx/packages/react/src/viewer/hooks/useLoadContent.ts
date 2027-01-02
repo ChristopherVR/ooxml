@@ -325,8 +325,10 @@ export function useLoadContent({
 				return;
 			}
 			progressiveDeckRef.current = null;
-			if (!deck.getSnapshot().complete) {
-				deck.drop();
+			const whole = deck.getSnapshot().complete;
+			// A whole deck may still hold a command that waits for the user's typing to end.
+			deck.drop();
+			if (!whole) {
 				setSlides([]);
 				setTemplateElementsBySlideId({});
 				clearSelection();

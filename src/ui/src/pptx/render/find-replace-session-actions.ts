@@ -7,6 +7,7 @@
 import type { PptxSlide } from 'ooxml-core/pptx';
 
 import { isPendingSlide } from './controller/progressive-deck-controller';
+import type { ProgressiveDeckController } from './controller/progressive-deck-controller';
 import { applyFindReplacements } from './find-replace';
 import {
 	findReplaceTarget,
@@ -35,6 +36,13 @@ export interface FindReplaceSessionHost {
 	commit(slides: readonly PptxSlide[], scope: FindReplaceScope): void;
 	/** Show a match: go to its slide and select its element (or nothing, for `null`). */
 	navigate(target: FindReplaceTarget): void;
+	/**
+	 * The controller of a deck that opened before all of it had parsed. Replace All waits for it;
+	 * without it, Replace All is refused until every slide is there.
+	 */
+	progressiveDeck?(): Pick<ProgressiveDeckController, 'whenComplete'> | null | undefined;
+	/** Whether the deck may be changed when a waiting Replace All runs. Yes without it. */
+	canReplace?(): boolean;
 }
 
 /** A host's bar actions, each one a transition plus what the host has to do about it. */
@@ -46,8 +54,21 @@ export interface FindReplaceSessionActions {
 	previous(): void;
 	/** Replace the current match; returns how many replacements landed (0 when refused). */
 	replaceCurrent(): number;
+	/**
+	 * Replace every match. While slides are still arriving it returns 0 and runs by itself, once
+	 * and as one step, when the whole deck is there; see `FindReplaceSession.replaceAllWaiting`.
+	 * It lapses when the query, the scopes or the replacement change, the bar closes, the deck
+	 * becomes read-only, or the load fails or is superseded.
+	 */
 	replaceAll(): number;
-	/** Tell the session the host's slides changed; it searches again only after a replace. */
+	/** Take back a Replace All that waits. */
+	cancelReplaceAll(): void;
+	/** The bar's Replace All button: {@link replaceAll}, or take back the one that waits. */
+	pressReplaceAll(): void;
+	/**
+	 * Tell the session the host's slides changed. It searches again after a replace, and searches
+	 * the slides that have arrived; an ordinary edit leaves the matches alone.
+	 */
 	slidesChanged(): void;
 	close(): void;
 }
@@ -62,12 +83,19 @@ export function findReplaceSessionActions(
 	store: FindReplaceSessionStore,
 	host: FindReplaceSessionHost,
 ): FindReplaceSessionActions {
+	/** The Replace All that waits for the deck. */
+	let waiting: AbortController | undefined;
+	let loaded = false;
 	/** Apply one event; true when it changed the session. */
 	const apply = (event: FindReplaceSessionEvent): boolean => {
 		const current = store.get();
 		const next = reduceFindReplaceSession(current, event);
 		if (next !== current) {
 			store.set(next);
+		}
+		if (!next.replaceAllWaiting && waiting) {
+			waiting.abort();
+			waiting = undefined;
 		}
 		return next !== current;
 	};
@@ -82,17 +110,20 @@ export function findReplaceSessionActions(
 		apply({ type: 'step', direction });
 		show();
 	};
+	const cancelReplaceAll = (): void => {
+		apply({ type: 'replaceAllWaiting', waiting: false });
+	};
 	const slidesChanged = (): void => {
-		if (apply({ type: 'slidesChanged', slides: host.slides() })) {
+		const { pendingRefind } = store.get();
+		const changed = apply({ type: 'slidesChanged', slides: host.slides() });
+		// Arriving slides only add matches: the user stays where they are.
+		if (changed && pendingRefind && !pendingRefind.quiet) {
 			show();
 		}
+		runWaiting();
 	};
-	const replace = (scope: FindReplaceScope): number => {
+	const replace = (scope: FindReplaceScope, quiet = false): number => {
 		const slides = host.slides();
-		// While a long deck still parses, Replace All would reach only the slides read so far.
-		if (scope === 'all' && slides.some(isPendingSlide)) {
-			return 0;
-		}
 		const plan = planFindReplace(store.get(), slides, scope);
 		if (!plan) {
 			return 0;
@@ -102,9 +133,51 @@ export function findReplaceSessionActions(
 			return 0;
 		}
 		host.commit(result.slides, scope);
-		apply({ type: 'replaced', plan, slides });
+		apply({ type: 'replaced', plan, slides, quiet });
 		slidesChanged();
 		return result.replacements;
+	};
+	/** The waiting Replace All, once the whole deck is loaded and the host shows it. */
+	const runWaiting = (): void => {
+		if (!loaded || !waiting || host.slides().some(isPendingSlide)) {
+			return;
+		}
+		apply({ type: 'replaceAllWaiting', waiting: false });
+		if (host.canReplace?.() !== false) {
+			replace('all', true);
+		}
+	};
+	const replaceAll = (): number => {
+		// While a long deck still parses, Replace All would reach only the slides read so far.
+		if (!host.slides().some(isPendingSlide)) {
+			return replace('all');
+		}
+		if (waiting) {
+			return 0;
+		}
+		const request = new AbortController();
+		const whole = host
+			.progressiveDeck?.()
+			?.whenComplete(() => undefined, { edit: true, signal: request.signal });
+		if (!whole) {
+			return 0;
+		}
+		waiting = request;
+		loaded = false;
+		apply({ type: 'replaceAllWaiting', waiting: true });
+		const settle = (run: boolean) => () => {
+			if (waiting !== request) {
+				return;
+			}
+			if (run) {
+				loaded = true;
+				runWaiting();
+			} else {
+				apply({ type: 'replaceAllWaiting', waiting: false });
+			}
+		};
+		whole.then(settle(true), settle(false));
+		return 0;
 	};
 	return {
 		search: (change = {}) => {
@@ -117,7 +190,15 @@ export function findReplaceSessionActions(
 		next: () => step(1),
 		previous: () => step(-1),
 		replaceCurrent: () => replace('current'),
-		replaceAll: () => replace('all'),
+		replaceAll,
+		cancelReplaceAll,
+		pressReplaceAll: () => {
+			if (store.get().replaceAllWaiting) {
+				cancelReplaceAll();
+			} else {
+				replaceAll();
+			}
+		},
 		slidesChanged,
 		close: () => {
 			apply({ type: 'close' });

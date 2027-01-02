@@ -25,6 +25,11 @@ export const translations = {
 	'pptx.findReplace.replace': '替换',
 	'pptx.findReplace.replaceAllMatches': '替换所有匹配项',
 	'pptx.findReplace.replaceAll': '全部替换',
+	'pptx.findReplace.cancelReplaceAll': '取消全部替换',
+	'pptx.findReplace.replaceAllWaiting':
+		'所有幻灯片加载完成且没有正在编辑的文字时，将执行全部替换。',
+	'pptx.findReplace.slidesLoading': '幻灯片仍在加载，可能还会有更多匹配项。',
+	'pptx.findReplace.slidesMissing': '部分幻灯片未能加载，因此未搜索这些幻灯片。',
 	'pptx.findReplace.matchCount': '第 {{current}} 项，共 {{total}} 项',
 	'pptx.findReplace.noMatches': '没有匹配项',
 	'pptx.compare.closePanel': '关闭比较面板',

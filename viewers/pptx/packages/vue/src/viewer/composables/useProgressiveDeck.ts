@@ -93,8 +93,10 @@ export function useProgressiveDeck(
 		reset(host?: EarlyOpenOptions): void {
 			const deck = controller;
 			controller = null;
-			if (deck && !deck.getSnapshot().complete) {
-				deck.drop();
+			const whole = deck?.getSnapshot().complete;
+			// A whole deck may still hold a command that waits for the user's typing to end.
+			deck?.drop();
+			if (deck && !whole) {
 				slides.value = [];
 				// oxlint-disable-next-line react/immutability -- Vue ref write, not a React prop mutation
 				templates.value = {};

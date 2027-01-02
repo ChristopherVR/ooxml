@@ -8,8 +8,8 @@
  * listens for the navigation/replace/close intents as emits.
  */
 import { CaseSensitive, ChevronDown, ChevronUp, X } from '@lucide/vue';
-import { findReplacementAvailability } from 'ooxml-ui/pptx';
-import type { FindResult } from 'ooxml-ui/pptx';
+import { findReplaceBarView } from 'ooxml-ui/pptx';
+import type { FindReplaceProgress, FindResult } from 'ooxml-ui/pptx';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -17,6 +17,8 @@ const props = defineProps<{
 	matchCount: number;
 	currentIndex: number;
 	matches?: readonly FindResult[];
+	/** While slides are still loading: what the search leaves out, and a Replace All that waits. */
+	progress?: FindReplaceProgress;
 }>();
 
 const { t } = useI18n();
@@ -45,10 +47,12 @@ const counter = computed(() => {
 });
 
 const hasMatches = computed(() => props.matchCount > 0);
-const availability = computed(() =>
-	props.matches
-		? findReplacementAvailability(props.matches, props.currentIndex)
-		: { current: hasMatches.value, all: hasMatches.value, hasReadOnly: false },
+const view = computed(() =>
+	findReplaceBarView(
+		props.matches ?? Array.from({ length: props.matchCount }, () => ({})),
+		props.currentIndex,
+		props.progress,
+	),
 );
 
 /** Shared input classes: mirrors React's find/replace inputs. */
@@ -153,15 +157,15 @@ const FR_BTN =
 				:class="FR_INPUT"
 				:placeholder="t('pptx.findReplace.replacePlaceholder')"
 				:aria-label="t('pptx.findReplace.replacementText')"
-				@keydown.enter.prevent="availability.current && emit('replace')"
+				@keydown.enter.prevent="view.replaceCurrent && emit('replace')"
 				@keydown.esc.prevent="emit('close')"
 			/>
 			<button
 				type="button"
 				class="pptx-vue-fr-btn pptx-vue-fr-text !min-w-0"
 				:class="FR_BTN"
-				:disabled="!availability.current"
-				@click="availability.current && emit('replace')"
+				:disabled="!view.replaceCurrent"
+				@click="view.replaceCurrent && emit('replace')"
 			>
 				{{ t('pptx.findReplace.replace') }}
 			</button>
@@ -169,13 +173,14 @@ const FR_BTN =
 				type="button"
 				class="pptx-vue-fr-btn pptx-vue-fr-text !min-w-0"
 				:class="FR_BTN"
-				:disabled="!availability.all"
-				@click="availability.all && emit('replace-all')"
+				:disabled="!view.replaceAll"
+				@click="view.replaceAll && emit('replace-all')"
 			>
-				{{ t('pptx.findReplace.replaceAll') }}
+				{{ t(view.replaceAllKey) }}
 			</button>
 		</div>
-		<p v-if="availability.hasReadOnly" role="status">
+		<p v-if="view.noteKey" role="status" class="text-muted-foreground">{{ t(view.noteKey) }}</p>
+		<p v-if="view.hasReadOnly" role="status">
 			{{
 				t(
 					includeChartData

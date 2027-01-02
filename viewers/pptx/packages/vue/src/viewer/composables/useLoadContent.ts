@@ -9,6 +9,7 @@ import type {
 	LoadLimitTranslate,
 	PendingInlineTextEdit,
 	PptxLoadLimits,
+	ProgressiveDeckController,
 	SlideSizeEmu,
 } from 'ooxml-ui/pptx';
 import {
@@ -150,6 +151,8 @@ export interface UseLoadContentResult {
 	installingSlides: Ref<boolean>;
 	/** What a save waits for before it notes what it saves; `undefined` when nothing is missing. */
 	whenDeckLoaded: () => Promise<void> | undefined;
+	/** The deck on screen, when it opened early: commands on the whole deck wait for it. */
+	progressiveDeck: () => ProgressiveDeckController | null;
 	/** Error message from the last failed load, or null. */
 	error: Ref<string | null>;
 	/** True when the file is password-protected and could not be opened. */
@@ -884,6 +887,7 @@ export function useLoadContent(
 		deckLoading: progressive.deckLoading,
 		installingSlides: progressive.installing,
 		whenDeckLoaded,
+		progressiveDeck: progressive.current,
 		fontProgress,
 		error,
 		isEncrypted,

@@ -21,11 +21,14 @@ import type { FindReplaceMode, FindReplaceSession } from 'ooxml-ui/pptx';
 import { controllerSignal } from './controller-signal';
 import { EditorStateService } from './editor-state.service';
 import type { FindEvent, ReplaceEvent } from './find-replace-bar.component';
+import { LoadContentService } from './load-content.service';
 
 @Injectable()
 export class ViewerFindReplaceService {
 	private readonly editor = inject(EditorStateService);
 	private readonly translate = inject(TranslateService);
+	private readonly loader = inject(LoadContentService, { optional: true });
+	private canEdit: () => boolean = () => true;
 
 	/** Find-in-slides bar visibility. */
 	private goTo: (index: number) => void = () => undefined;
@@ -44,6 +47,8 @@ export class ViewerFindReplaceService {
 			this.goTo(slideIndex);
 			this.editor.select(elementId ? [elementId] : []);
 		},
+		progressiveDeck: () => this.loader?.progressiveDeck?.(),
+		canReplace: () => this.canEdit(),
 	});
 	private readonly state = controllerSignal(this.actions);
 
@@ -61,8 +66,9 @@ export class ViewerFindReplaceService {
 	readonly results = computed(() => this.session().matches);
 	readonly activeIndex = computed(() => this.session().current);
 
-	bind(goTo: (index: number) => void): void {
+	bind(goTo: (index: number) => void, canEdit?: () => boolean): void {
 		this.goTo = goTo;
+		this.canEdit = canEdit ?? this.canEdit;
 	}
 
 	/** Open the bar in `mode` (searching the kept query again), or switch an open bar's mode. */
@@ -88,7 +94,10 @@ export class ViewerFindReplaceService {
 		this.actions.toggle(mode);
 	}
 
-	/** The deck changed (a replace searches again once the replaced slides land). */
+	/**
+	 * The deck changed: a replace searches again once the replaced slides land, and the slides of a
+	 * deck that still parses join the matches as they arrive.
+	 */
 	slidesChanged(): void {
 		this.actions.slidesChanged();
 	}
@@ -125,6 +134,6 @@ export class ViewerFindReplaceService {
 
 	onReplaceAll(evt: ReplaceEvent): void {
 		this.actions.setReplacement(evt.replacement);
-		this.actions.replaceAll();
+		this.actions.pressReplaceAll();
 	}
 }

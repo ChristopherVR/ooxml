@@ -3,7 +3,9 @@ import type {
 	FindReplaceController,
 	FindReplaceMode,
 	FindReplaceOptions,
+	FindReplaceProgress,
 	FindResult,
+	ProgressiveDeckController,
 } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 
@@ -22,6 +24,10 @@ export interface FindReplaceDeps {
 	commitSlides(next: PptxSlide[]): void;
 	/** Called with the match's slide and element (null for a speaker-notes match). */
 	onNavigate?(slideIndex: number, elementId: string | null): void;
+	/** The deck on screen when it opened before all of it had parsed: Replace All waits for it. */
+	progressiveDeck?(): ProgressiveDeckController | null;
+	/** Whether the deck may be changed, asked when a waiting Replace All runs. */
+	canEdit?(): boolean;
 }
 
 export class FindReplaceState {
@@ -33,6 +39,8 @@ export class FindReplaceState {
 			slides: () => deps.getSlides(),
 			commit: (next) => deps.commitSlides([...next]),
 			navigate: ({ slideIndex, elementId }) => deps.onNavigate?.(slideIndex, elementId),
+			progressiveDeck: () => deps.progressiveDeck?.(),
+			canReplace: () => deps.canEdit?.() ?? true,
 		});
 		this.#state = controllerState(this.controller);
 	}
@@ -105,6 +113,11 @@ export class FindReplaceState {
 		return this.#session.current;
 	}
 
+	/** What the search has not covered yet, and whether Replace All waits for it. */
+	get progress(): FindReplaceProgress {
+		return this.#session;
+	}
+
 	get hasResults(): boolean {
 		return this.results.length > 0;
 	}
@@ -140,9 +153,12 @@ export class FindReplaceState {
 		this.controller.replaceCurrent();
 	}
 
-	/** Replace every match of the current query, then search again. */
+	/**
+	 * The Replace All button: replace every match, then search again. While slides are still
+	 * loading it waits for them, and pressed again takes that back.
+	 */
 	replaceAll(): void {
-		this.controller.replaceAll();
+		this.controller.pressReplaceAll();
 	}
 
 	#setOption(options: Partial<FindReplaceOptions>): void {

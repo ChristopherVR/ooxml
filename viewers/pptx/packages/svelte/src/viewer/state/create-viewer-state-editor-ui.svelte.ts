@@ -244,6 +244,13 @@ export function useEditorUiCluster(deps: EditorUiClusterDeps): EditorUiCluster {
 			viewer.goToWithSelection(slideIndex);
 			editor.select(elementId);
 		},
+		progressiveDeck: () => editor.progressiveDeck(),
+		canEdit: () => editor.editable,
+	});
+	// The slides of a deck that still parses join the matches as they arrive.
+	$effect(() => {
+		void editor.slides;
+		untrack(() => findReplace.controller.slidesChanged());
 	});
 
 	// Guarded bidirectional sync (options <-> the six legacy toggles) and undo

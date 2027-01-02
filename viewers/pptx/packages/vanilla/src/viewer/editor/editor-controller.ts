@@ -25,6 +25,7 @@ import type {
 	PptxSaveAcknowledgement,
 	PptxSaveSnapshot,
 	FreeformToolKind,
+	ProgressiveDeckController,
 	ResolvedCustomization,
 	ResolvedKeyboardCustomization,
 } from 'ooxml-ui/pptx';
@@ -103,6 +104,8 @@ export interface EditorControllerDeps {
 	isSharedSession?: (() => boolean) | undefined;
 	/** The rest of a deck that opened early, or `undefined` (`LoadingController`). */
 	whenDeckLoaded?: () => Promise<void> | undefined;
+	/** The deck on screen, when it opened early (`LoadingController`). */
+	progressiveDeck?: () => ProgressiveDeckController | null;
 	getRoomSlidesForSave?(): PptxSlide[] | undefined;
 	/** Host `storage` option: Save / Save As go to `storage.save()` instead of a download. */
 	getStorage?(): import('ooxml-ui/pptx').DocumentStorage | undefined;
@@ -296,6 +299,7 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 	});
 	const editActions = createEditActions({
 		doc,
+		progressiveDeck: deps.progressiveDeck,
 		switchSmartArtLayout: smartArtLayoutSwitch.switchTo,
 		getTranslator: deps.getTranslator,
 		store,
@@ -312,7 +316,11 @@ export function createEditorController(deps: EditorControllerDeps): EditorContro
 			interactions.openInlineEdit(id);
 		},
 	});
-	const findReplaceActions = createFindReplaceActions({ store, ops });
+	const findReplaceActions = createFindReplaceActions({
+		store,
+		ops,
+		progressiveDeck: deps.progressiveDeck,
+	});
 
 	/** Shared by the `hyperlink` keyboard action and the public `applyElementPatch`. */
 	const applyElementPatch = (id: string, patch: Partial<PptxElement>): void => {

@@ -9,6 +9,7 @@ import {
 	markMissingSlides,
 	pendingSlide,
 	pendingSlidesIntact,
+	runDeckCommand,
 	settlePendingSlides,
 	progressiveSearchScope,
 	progressiveShowStep,
@@ -210,5 +211,90 @@ describe('settlePendingSlides', () => {
 		);
 		expect(settled.map((slide) => slide.id)).toEqual(['slide1', 'slide3']);
 		expect(settled[0]).toMatchObject({ notes: 'edited', warnings: [warning] });
+	});
+});
+
+describe('commands that change the whole deck', () => {
+	const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+	it('run once, as asked last, in order, when the deck is whole', async () => {
+		const controller = createProgressiveDeckController(2);
+		const ran: string[] = [];
+		expect(controller.ask('theme', 'Office', () => ran.push('office'))).toBe(true);
+		runDeckCommand(controller, 'apply', 'Apply To All', () => ran.push('apply'));
+		controller.ask('theme', 'Facet', () => ran.push('facet'));
+		await settle();
+		expect(controller.getSnapshot()).toMatchObject({
+			asked: ['Apply To All', 'Facet'],
+			queued: 2,
+		});
+		controller.finish();
+		await settle();
+		expect(ran).toEqual(['apply', 'facet']);
+		expect(controller.getSnapshot()).toMatchObject({ asked: [], queued: 0, complete: true });
+		// Nothing to wait for: the caller runs it.
+		expect(controller.ask('theme', 'Ion', () => ran.push('ion'))).toBe(false);
+		runDeckCommand(controller, 'theme', 'Ion', () => ran.push('now'));
+		runDeckCommand(null, 'theme', 'Ion', () => ran.push('no deck'));
+		expect(ran.slice(2)).toEqual(['now', 'no deck']);
+	});
+
+	it('lapse when they are taken back, when the load fails and when the deck goes', async () => {
+		const ran = vi.fn();
+		const taken = createProgressiveDeckController(2);
+		taken.ask('theme', 'Office', ran);
+		taken.cancelAsked();
+		await settle();
+		expect(taken.getSnapshot()).toMatchObject({ asked: [], queued: 0 });
+		taken.finish();
+
+		const failed = createProgressiveDeckController(2);
+		failed.ask('theme', 'Office', ran);
+		failed.fail();
+		await settle();
+		expect(failed.getSnapshot().asked).toEqual([]);
+		// Refused, and not left to the caller, who would run it on a part of the deck.
+		expect(failed.ask('theme', 'Office', ran)).toBe(true);
+		expect(failed.getSnapshot()).toMatchObject({ asked: [], refused: 1 });
+
+		const dropped = createProgressiveDeckController(2);
+		dropped.ask('theme', 'Office', ran);
+		dropped.drop();
+		await settle();
+		dropped.finish();
+		await settle();
+		expect(ran).not.toHaveBeenCalled();
+	});
+
+	it('do not change the deck under text that is being edited, also once it is whole', async () => {
+		let editing = true;
+		const controller = createProgressiveDeckController(1, undefined, () => editing);
+		const ran = vi.fn();
+		const saved = controller.whenComplete(() => 'saved');
+		controller.ask('theme', 'Office', ran);
+		controller.finish();
+		await expect(saved).resolves.toBe('saved');
+		expect(ran).not.toHaveBeenCalled();
+		expect(controller.getSnapshot()).toMatchObject({ complete: true, asked: ['Office'] });
+		// Asked for while typing in a whole deck, it waits as well.
+		expect(controller.ask('apply', 'Apply To All', ran)).toBe(true);
+		editing = false;
+		await vi.waitFor(() => expect(ran).toHaveBeenCalledTimes(2));
+		expect(controller.getSnapshot()).toMatchObject({ asked: [], queued: 0 });
+	});
+
+	it('goes on with the others when one fails', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		const controller = createProgressiveDeckController(1);
+		const ran = vi.fn();
+		controller.ask('theme', 'Office', () => {
+			throw new Error('no theme');
+		});
+		controller.ask('apply', 'Apply To All', ran);
+		controller.finish();
+		await settle();
+		expect(ran).toHaveBeenCalledOnce();
+		expect(error).toHaveBeenCalledOnce();
+		error.mockRestore();
 	});
 });

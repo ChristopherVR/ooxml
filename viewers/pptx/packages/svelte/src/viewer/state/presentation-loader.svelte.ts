@@ -278,12 +278,19 @@ export class PresentationLoader {
 			: deck.whenComplete(() => undefined);
 	}
 
+	/** The deck on screen, when it opened early: commands on the whole deck wait for it. */
+	progressiveDeck(): ProgressiveDeckController | null {
+		return this.#progressive;
+	}
+
 	/** Another document replaces the one that opened early, or it failed with nothing edited. */
 	#dropProgressive(): void {
 		const deck = this.#progressive;
 		this.#progressive = null;
-		if (deck && !deck.getSnapshot().complete) {
-			deck.drop();
+		const whole = deck?.getSnapshot().complete;
+		// A whole deck may still hold a command that waits for the user's typing to end.
+		deck?.drop();
+		if (deck && !whole) {
 			this.slides = [];
 			this.earlyOpen?.abandoned();
 		}

@@ -3,7 +3,12 @@ import {
 	isEditorTextInputTarget,
 	mapCustomizedEditorKey,
 } from 'ooxml-ui/pptx';
-import type { FindResult, ResolvedKeyboardCustomization } from 'ooxml-ui/pptx';
+import type {
+	FindReplaceProgress,
+	FindResult,
+	ProgressiveDeckController,
+	ResolvedKeyboardCustomization,
+} from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -22,6 +27,10 @@ interface UseFindReplaceInput {
 	onShowMatch: (slideIndex: number, elementId: string | null) => void;
 	onUpdateSlides: (updater: (slides: PptxSlide[]) => PptxSlide[]) => void;
 	onMarkDirty: () => void;
+	/** The deck on screen when it opened before all of it had parsed: Replace All waits for it. */
+	progressiveDeckRef?: { readonly current: ProgressiveDeckController | null };
+	/** Whether the deck may be changed, asked when a waiting Replace All runs. */
+	canEdit?: boolean;
 	/** Host keyboard customisation (disabled / remapped Find shortcuts). */
 	keyboard?: ResolvedKeyboardCustomization;
 }
@@ -43,6 +52,8 @@ interface UseFindReplaceResult {
 	setFindMatchCase: (matchCase: boolean) => void;
 	findResults: readonly FindResult[];
 	findResultIndex: number;
+	/** What the search has not covered yet, and whether Replace All waits for it. */
+	findProgress: FindReplaceProgress;
 	performFind: () => void;
 	navigateFindResult: (direction: 1 | -1) => void;
 	handleReplace: () => void;
@@ -55,12 +66,14 @@ export function useFindReplace({
 	onShowMatch,
 	onUpdateSlides,
 	onMarkDirty,
+	progressiveDeckRef,
+	canEdit = true,
 	keyboard,
 }: UseFindReplaceInput): UseFindReplaceResult {
 	// The actions run long after the render that made them, so they read the latest slides and
 	// callbacks through a ref.
-	const latest = useRef({ slides, onShowMatch, onUpdateSlides, onMarkDirty });
-	latest.current = { slides, onShowMatch, onUpdateSlides, onMarkDirty };
+	const latest = useRef({ slides, onShowMatch, onUpdateSlides, onMarkDirty, canEdit });
+	latest.current = { slides, onShowMatch, onUpdateSlides, onMarkDirty, canEdit };
 	// One controller for the hook's lifetime (it reads everything through the ref).
 	const [actions] = useState(() =>
 		createFindReplaceController({
@@ -70,13 +83,16 @@ export function useFindReplace({
 				latest.current.onMarkDirty();
 			},
 			navigate: ({ slideIndex, elementId }) => latest.current.onShowMatch(slideIndex, elementId),
+			progressiveDeck: () => progressiveDeckRef?.current,
+			canReplace: () => latest.current.canEdit,
 		}),
 	);
 	const { open: findReplaceOpen, session } = useController(actions);
 
 	// React's slides land a render after a replace commits them, so the session
-	// searches again here, once they have. It does nothing after an ordinary
-	// edit, so editing with the bar open does not jump back to a match.
+	// searches again here, once they have; the slides of a deck that still parses
+	// join the matches as they arrive. It does nothing after an ordinary edit, so
+	// editing with the bar open does not jump back to a match.
 	useEffect(() => {
 		actions.slidesChanged();
 		// `slides` is the trigger (the actions read the latest slides themselves); `actions`
@@ -101,9 +117,7 @@ export function useFindReplace({
 			handleReplace: () => {
 				actions.replaceCurrent();
 			},
-			handleReplaceAll: () => {
-				actions.replaceAll();
-			},
+			handleReplaceAll: actions.pressReplaceAll,
 		}),
 		[actions],
 	);
@@ -140,6 +154,7 @@ export function useFindReplace({
 		findIncludeChartData: session.options.includeChartData,
 		findResults: session.matches,
 		findResultIndex: session.current,
+		findProgress: session,
 		...handlers,
 	};
 }

@@ -41,7 +41,9 @@ export class EditorTransitionController {
 
 		if (applyToAll) {
 			const transition: PptxSlideTransition = { type, durationMs: clampedDuration };
-			this.#editor.commitSlides(updateAllSlides(this.#editor.slides, { transition }));
+			this.#onWholeDeck(() =>
+				this.#editor.commitSlides(updateAllSlides(this.#editor.slides, { transition })),
+			);
 		} else {
 			const transition: PptxSlideTransition = {
 				...slide.transition,
@@ -67,6 +69,24 @@ export class EditorTransitionController {
 		if (!editor.editable) {
 			return;
 		}
+		if (applyToAll) {
+			this.#onWholeDeck(() => this.#commitDraft(draft, true));
+		} else {
+			this.#commitDraft(draft, false);
+		}
+	}
+
+	/** Apply To All: while a long deck still parses it waits for the other slides. */
+	#onWholeDeck(run: () => void): void {
+		this.#editor.runDeckCommand(
+			'transitions.timing.applyToAll',
+			'pptx.headerFooter.applyToAll',
+			run,
+		);
+	}
+
+	#commitDraft(draft: RibbonTransitionDraft, applyToAll: boolean): void {
+		const editor = this.#editor;
 		const targets = ribbonTransitionTargets(
 			editor.slides.length,
 			editor.currentSlideIndex,

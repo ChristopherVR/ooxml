@@ -1,4 +1,5 @@
-import { findReplacementAvailability } from 'ooxml-ui/pptx';
+import { findReplaceBarView } from 'ooxml-ui/pptx';
+import type { FindReplaceProgress } from 'ooxml-ui/pptx';
 import React, { useRef, useEffect, useCallback } from 'react';
 import {
 	LuSearch,
@@ -32,12 +33,15 @@ export interface FindReplacePanelProps {
 		readOnly?: boolean;
 	}>;
 	findResultIndex: number;
+	/** While slides are still loading: what the search leaves out, and a Replace All that waits. */
+	findProgress?: FindReplaceProgress;
 	onSetFindQuery: (query: string) => void;
 	onSetReplaceQuery: (query: string) => void;
 	onSetFindMatchCase: (matchCase: boolean) => void;
 	onPerformFind: () => void;
 	onNavigateResult: (direction: 1 | -1) => void;
 	onReplace: () => void;
+	/** The Replace All button; while one waits (`findProgress`) the button takes it back. */
 	onReplaceAll: () => void;
 	onClose: () => void;
 }
@@ -60,6 +64,7 @@ export function FindReplacePanel({
 	onSetFindIncludeNotes,
 	findResults,
 	findResultIndex,
+	findProgress,
 	onSetFindQuery,
 	onSetReplaceQuery,
 	onSetFindMatchCase,
@@ -117,7 +122,7 @@ export function FindReplacePanel({
 	);
 
 	const hasResults = findResults.length > 0;
-	const availability = findReplacementAvailability(findResults, findResultIndex);
+	const view = findReplaceBarView(findResults, findResultIndex, findProgress);
 	const matchCountLabel = hasResults
 		? t('pptx.findReplace.matchCount', { current: findResultIndex + 1, total: findResults.length })
 		: findQuery.length > 0
@@ -244,7 +249,12 @@ export function FindReplacePanel({
 			</div>
 
 			{/* Action buttons */}
-			{availability.hasReadOnly && (
+			{view.noteKey && (
+				<p role='status' className='mb-2 text-[11px] text-muted-foreground'>
+					{t(view.noteKey)}
+				</p>
+			)}
+			{view.hasReadOnly && (
 				<p role='status'>
 					{t(
 						findIncludeChartData
@@ -258,7 +268,7 @@ export function FindReplacePanel({
 					type='button'
 					className={btnAction}
 					onClick={onReplace}
-					disabled={!availability.current}
+					disabled={!view.replaceCurrent}
 					title={t('pptx.findReplace.replaceCurrent')}
 				>
 					{t('pptx.findReplace.replace')}
@@ -267,10 +277,10 @@ export function FindReplacePanel({
 					type='button'
 					className={btnAction}
 					onClick={onReplaceAll}
-					disabled={!availability.all}
-					title={t('pptx.findReplace.replaceAllMatches')}
+					disabled={!view.replaceAll}
+					title={t(view.replaceAllLabelKey)}
 				>
-					{t('pptx.findReplace.replaceAll')}
+					{t(view.replaceAllKey)}
 				</button>
 			</div>
 		</div>

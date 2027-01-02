@@ -5011,6 +5011,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and slide show
 
+- [x] **P1** Find, Replace All and deck-wide commands in a deck that is still opening cover the whole
+      deck. An open search adds the matches of each slide as it arrives (counter, list and marks),
+      keeps the current match where it is and says that it is not complete; each slide is searched
+      once. Replace All, themes, variants, Slide Size, Header & Footer, Set Up Slide Show and Apply
+      To All wait in one queue and run once, as one undo step or one opened dialog, when the deck is
+      whole and no text is being edited; the bar and the progress line say so and take them back. They
+      lapse when the load fails, another deck is opened, the bar closes, the query changes or the deck
+      becomes read-only. Evidence (written, not yet run): `find-replace-arrivals.test.ts`,
+      `progressive-deck-controller.test.ts`, `progressive-commands.test.ts`, a test per binding and
+      `e2e/pptx/progressive-editing.spec.ts`; the shared logic was checked with scripts (2027-01-02).
 - [x] **P3** A slide show started from the headless building blocks has a pen and asks about its ink at
       the end, in all five bindings: React and Svelte in their canvas block, Angular in the optional
       `pptx-building-blocks-show` block, Vue and plain JavaScript through the viewer their block runs.

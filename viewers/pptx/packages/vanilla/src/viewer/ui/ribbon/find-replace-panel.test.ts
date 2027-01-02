@@ -1,3 +1,4 @@
+import { createProgressiveDeckController, pendingSlide } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -169,4 +170,39 @@ describe('createFindReplacePanel', () => {
 		p.view.toggle('find');
 		expect(p.store.get().findMatches).toHaveLength(3);
 	});
+});
+
+it('says that slides are still loading, and turns Replace All into its own cancel', () => {
+	const controller = createProgressiveDeckController(3);
+	const slides = [...deck(), pendingSlide(2)];
+	const store = createStore({ ...createInitialViewerState(), editable: true, slides });
+	const ops = { select: vi.fn(), pushHistory: vi.fn(), commitChange: vi.fn() };
+	const t = createTranslator();
+	const view = createFindReplacePanel(
+		document,
+		t,
+		createFindReplaceActions({
+			store,
+			ops: ops as unknown as EditorOps,
+			progressiveDeck: () => controller,
+		}),
+	);
+	document.body.append(view.el);
+	view.setOpen(true);
+	const query = view.el.querySelector<HTMLInputElement>('input[aria-label="Search text"]')!;
+	query.value = 'quarter';
+	query.dispatchEvent(new Event('input', { bubbles: true }));
+	const button = (label: string) =>
+		view.el.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+	const status = () => view.el.querySelector('.pptxv-findreplace-status')!.textContent;
+	expect(view.el.textContent).toContain(t('pptx.findReplace.slidesLoading'));
+	const before = status();
+	button(t('pptx.findReplace.replaceAllMatches'))!.click();
+	expect(view.el.textContent).toContain(t('pptx.findReplace.replaceAllWaiting'));
+	button(t('pptx.findReplace.cancelReplaceAll'))!.click();
+	expect(button(t('pptx.findReplace.replaceAllMatches'))).not.toBeNull();
+	// The counter follows the slide that arrives, with no command of the panel.
+	store.set({ slides: [...deck(), { ...deck()[0]!, id: 's3' }] });
+	expect(status()).not.toBe(before);
+	expect(view.el.textContent).not.toContain(t('pptx.findReplace.slidesLoading'));
 });

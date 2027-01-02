@@ -127,6 +127,9 @@ export const translations = {
 	'pptx.viewer.loading': 'Präsentation wird geladen…',
 	'pptx.viewer.loadingSlides': 'Folien werden geladen ({{loaded}} von {{total}})…',
 	'pptx.viewer.loadingSlidesQueued': 'Dies wird ausgeführt, sobald alle Folien geladen sind.',
+	'pptx.viewer.loadingSlidesAsked':
+		'{{commands}}: wird ausgeführt, sobald alle Folien geladen sind und kein Text bearbeitet wird.',
+	'pptx.viewer.loadingSlidesUnavailable': 'Verfügbar, sobald alle Folien geladen sind.',
 	'pptx.viewer.deckIncomplete':
 		'Diese Präsentation wurde nicht vollständig geladen: {{loaded}} von {{total}} Folien sind vorhanden. Ihre Änderungen bleiben erhalten, können aber nicht über die Datei gespeichert werden.',
 	'pptx.viewer.deckIncompleteCopy': 'Geladene Folien als Kopie speichern',

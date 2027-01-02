@@ -124,6 +124,8 @@ export interface LoadingController {
 	 * missing. Rejects when that load fails.
 	 */
 	whenDeckLoaded(): Promise<void> | undefined;
+	/** The deck on screen, when it opened early: commands on the whole deck wait for it. */
+	progressiveDeck(): ProgressiveDeckController | null;
 	/** Dispose the current handler + Blob URLs (before replacing or on destroy). */
 	releaseLoaded(): void;
 	getHandler(): PptxHandler | null;
@@ -166,8 +168,10 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 	function dropProgressive(): void {
 		const deck = progressive;
 		progressive = null;
-		if (deck && !deck.getSnapshot().complete) {
-			deck.drop();
+		const whole = deck?.getSnapshot().complete;
+		// A whole deck may still hold a command that waits for the user's typing to end.
+		deck?.drop();
+		if (deck && !whole) {
 			deps.getEditor()?.reset();
 			store.set({ slides: [], templateElementsBySlideId: {}, currentSlide: 0 });
 		}
@@ -616,6 +620,7 @@ export function createLoadingController(deps: LoadingControllerDeps): LoadingCon
 			!progressive || progressive.getSnapshot().complete
 				? undefined
 				: progressive.whenComplete(() => undefined),
+		progressiveDeck: () => progressive,
 		setHandler: (next, keepPrevious = false) => {
 			if (!keepPrevious) {
 				handler?.dispose();

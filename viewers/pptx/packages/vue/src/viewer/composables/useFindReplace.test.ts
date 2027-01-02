@@ -1,8 +1,9 @@
 // oxlint-disable react-hooks/rules-of-hooks
+import { createProgressiveDeckController, pendingSlide } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 import type { Ref } from 'vue';
-import { nextTick, ref } from 'vue';
+import { nextTick, ref, shallowRef } from 'vue';
 
 import { useFindReplace } from './useFindReplace';
 import { useSlideChangeSelection } from './useSlideChangeSelection';
@@ -226,5 +227,76 @@ describe('useFindReplace', () => {
 		open.value = true;
 		await nextTick();
 		expect(fr.matchCount.value).toBe(2);
+	});
+});
+
+describe('useFindReplace while slides are still loading', () => {
+	const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+	function loading() {
+		const controller = createProgressiveDeckController(2);
+		const first = slide('s1', [textEl('a', 'foo foo')]);
+		const slides = shallowRef<PptxSlide[]>([first, pendingSlide(1)]);
+		const pushHistory = vi.fn();
+		const showMatch = vi.fn();
+		const canEdit = ref(true);
+		const fr = useFindReplace({
+			slides,
+			showMatch,
+			pushHistory,
+			progressiveDeck: () => controller,
+			canEdit: () => canEdit.value,
+		});
+		fr.query.value = 'foo';
+		fr.replacement.value = 'bar';
+		return {
+			controller,
+			slides,
+			pushHistory,
+			showMatch,
+			canEdit,
+			fr,
+			arrive: async () => {
+				slides.value = [first, slide('s2', [textEl('b', 'foo')])];
+				await nextTick();
+			},
+			texts: () => slides.value.map((one) => (one.elements[0] as { text?: string })?.text),
+		};
+	}
+
+	it('finds the text of a slide that arrives, and keeps the current match', async () => {
+		const h = loading();
+		h.fr.next();
+		const current = h.fr.currentMatch.value;
+		expect(h.fr.matchCount.value).toBe(2);
+		expect(h.fr.progress.value.partial).toMatchObject({ waiting: 1, missing: false });
+		h.showMatch.mockClear();
+		await h.arrive();
+		expect(h.fr.matchCount.value).toBe(3);
+		expect(h.fr.currentMatch.value).toBe(current);
+		expect(h.fr.progress.value.partial).toBeNull();
+		expect(h.showMatch).not.toHaveBeenCalled();
+	});
+
+	it('replaces in the whole deck once it is there, as one undo step', async () => {
+		const h = loading();
+		h.fr.replaceAll();
+		expect(h.fr.progress.value.replaceAllWaiting).toBeTruthy();
+		expect(h.pushHistory).not.toHaveBeenCalled();
+		await h.arrive();
+		h.controller.finish();
+		await settle();
+		expect(h.texts()).toStrictEqual(['bar bar', 'bar']);
+		expect(h.pushHistory).toHaveBeenCalledOnce();
+	});
+
+	it('lapses when the deck has become read-only meanwhile', async () => {
+		const h = loading();
+		h.fr.replaceAll();
+		h.canEdit.value = false;
+		await h.arrive();
+		h.controller.finish();
+		await settle();
+		expect(h.texts()).toStrictEqual(['foo foo', 'foo']);
+		expect(h.fr.progress.value.replaceAllWaiting).toBeFalsy();
 	});
 });

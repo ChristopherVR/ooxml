@@ -9,6 +9,8 @@
  * - Closing the bar left the match list in place, and the canvas highlight
  *   overlay (not gated on the bar being open) kept painting the match boxes.
  */
+import { createProgressiveDeckController, pendingSlide } from 'ooxml-ui/pptx';
+import type { ProgressiveDeckController } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import React, { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -55,7 +57,8 @@ afterEach(() => {
 
 type Api = ReturnType<typeof useFindReplace>;
 
-function mount(initial: PptxSlide[]) {
+function mount(initial: PptxSlide[], deck: ProgressiveDeckController | null = null) {
+	const progressiveDeckRef = { current: deck };
 	let api!: Api;
 	let current = initial;
 	let replaceSlides!: (next: PptxSlide[]) => void;
@@ -70,6 +73,7 @@ function mount(initial: PptxSlide[]) {
 			onShowMatch,
 			onUpdateSlides: (updater) => setSlides((prev) => updater(prev)),
 			onMarkDirty: () => {},
+			progressiveDeckRef,
 		});
 		return null;
 	}
@@ -194,5 +198,48 @@ describe('useFindReplace', () => {
 		expect(api().findResults).toHaveLength(0);
 		press('f');
 		expect(api().findResults).toHaveLength(2);
+	});
+});
+
+describe('useFindReplace while slides are still loading', () => {
+	const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+
+	it('finds the text of a slide that arrives, and keeps the current match', () => {
+		const first = textSlide('a', 'foo foo');
+		const controller = createProgressiveDeckController(2);
+		const h = mount([first, pendingSlide(1)], controller);
+		search(h.api, 'foo');
+		act(() => h.api().navigateFindResult(1));
+		expect(h.api().findProgress.partial).toMatchObject({ waiting: 1, missing: false });
+		h.onShowMatch.mockClear();
+		h.edit([first, textSlide('b', 'foo')]);
+		expect(h.api().findResults).toHaveLength(3);
+		expect(h.api().findResultIndex).toBe(1);
+		expect(h.api().findProgress.partial).toBeNull();
+		expect(h.onShowMatch).not.toHaveBeenCalled();
+	});
+
+	it('replaces in the whole deck once it is there, and not when the bar was closed', async () => {
+		const first = textSlide('a', 'foo');
+		const controller = createProgressiveDeckController(2);
+		const h = mount([first, pendingSlide(1)], controller);
+		search(h.api, 'foo', 'bar');
+		act(() => h.api().handleReplaceAll());
+		expect(h.api().findProgress.replaceAllWaiting).toBe(true);
+		expect(h.slides()[0]).toBe(first);
+		h.edit([first, textSlide('b', 'foo')]);
+		controller.finish();
+		await settle();
+		expect(texts(h.slides())).toStrictEqual(['bar', 'bar']);
+
+		const other = createProgressiveDeckController(2);
+		const closed = mount([first, pendingSlide(1)], other);
+		search(closed.api, 'foo', 'bar');
+		act(() => closed.api().handleReplaceAll());
+		act(() => closed.api().setFindReplaceOpen(false));
+		closed.edit([first, textSlide('b', 'foo')]);
+		other.finish();
+		await settle();
+		expect(texts(closed.slides())).toStrictEqual(['foo', 'foo']);
 	});
 });

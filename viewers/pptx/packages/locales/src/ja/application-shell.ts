@@ -122,6 +122,9 @@ export const translations = {
 	'pptx.viewer.loading': 'プレゼンテーションを読み込んでいます…',
 	'pptx.viewer.loadingSlides': 'スライドを読み込んでいます ({{loaded}}/{{total}})…',
 	'pptx.viewer.loadingSlidesQueued': 'すべてのスライドの読み込みが終わると実行されます。',
+	'pptx.viewer.loadingSlidesAsked':
+		'{{commands}}: すべてのスライドの読み込みが終わり、テキストの編集中でなくなると実行されます。',
+	'pptx.viewer.loadingSlidesUnavailable': 'すべてのスライドの読み込みが終わると使用できます。',
 	'pptx.viewer.deckIncomplete':
 		'このプレゼンテーションの読み込みは完了しませんでした。{{total}} 枚中 {{loaded}} 枚のスライドが読み込まれています。編集内容は保持されていますが、元のファイルに上書き保存することはできません。',
 	'pptx.viewer.deckIncompleteCopy': '読み込まれたスライドをコピーとして保存',

@@ -1828,7 +1828,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (`loader/progressive-open-session.ts` over the shared `createProgressiveDeckController`):
       arrivals fill only their own placeholder, on screen and in every undo state; a command that
       would change or copy an unparsed slide is refused with a notice; save, export, print and the
-      host's `load` event wait for the whole deck; autosave idles; deck-wide commands wait.
+      host's `load` event wait for the whole deck; autosave idles; deck-wide commands wait, and Find
+      follows the slides that arrive (see the completed list).
       Sections, custom shows, slide show settings, document properties, header and footer, view
       settings and recent colours come with the first slide and are not replaced at the end. When a
       load fails, a deck nobody changed closes with the error; an edited one stays open with its undo
@@ -1838,8 +1839,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       only once the deck is whole, and a deck opened to join a room, one marked final or
       password-protected against changes, and the headless building blocks still open whole. The
       tests are `*progressive*.test.ts` and `e2e/pptx/progressive-editing.spec.ts`. A refresh can
-      recover the tab's early edits even after a failed load (see the completed list). Deck-wide
-      commands and Replace still wait for the end. Find covers only the slides parsed so far.
+      recover the tab's early edits even after a failed load (see the completed list). While slides
+      are missing, New Slide, slide layouts, the menus of held ribbon groups, recording and the
+      deck-wide inspector cards stay unavailable, with a notice on the ribbon; a command of a dialog
+      (Slide Size, Header & Footer, Set Up Slide Show) opens its dialog at the end instead of at once.
       An incomplete deck still has no downloadable copy when the package itself cannot be read back.
 
 - [ ] **P1** Headless SVG export still leaves open: exact WordArt outlines (envelope glyphs are

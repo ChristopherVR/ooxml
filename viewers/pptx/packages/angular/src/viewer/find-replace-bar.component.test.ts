@@ -141,3 +141,35 @@ describe('findReplaceBarComponent', () => {
 		expect(seen.map((event) => event.replacement)).toStrictEqual(['season']);
 	});
 });
+
+describe('findReplaceBarComponent while slides are still loading', () => {
+	const progress = (replaceAllWaiting: boolean) => ({
+		partial: { slides: [], waiting: 3, missing: false },
+		replaceAllWaiting,
+	});
+
+	it('says so, and takes Replace All without a match so far', () => {
+		const fixture = open({ ...KEPT, matchCount: 0, matchIndex: -1, progress: progress(false) });
+		const root = fixture.nativeElement as HTMLElement;
+		const pressed: ReplaceEvent[] = [];
+		fixture.componentInstance.replaceAll.subscribe((event) => pressed.push(event));
+		expect(root.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+			translationsEn['pptx.findReplace.slidesLoading'],
+		);
+		root
+			.querySelector<HTMLButtonElement>(
+				`[aria-label="${translationsEn['pptx.findReplace.replaceAllMatches']}"]`,
+			)!
+			.click();
+		expect(pressed).toHaveLength(1);
+	});
+
+	it('turns Replace All into its own cancel while it waits', () => {
+		const root = open({ ...KEPT, progress: progress(true) }).nativeElement as HTMLElement;
+		const label = translationsEn['pptx.findReplace.cancelReplaceAll'];
+		const button = root.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`);
+		expect(button?.textContent?.trim()).toBe(label);
+		expect(button?.disabled).toBeFalsy();
+		expect(root.textContent).toContain(translationsEn['pptx.findReplace.replaceAllWaiting']);
+	});
+});

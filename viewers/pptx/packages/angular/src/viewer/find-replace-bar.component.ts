@@ -47,8 +47,8 @@ import {
 } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { findReplacementAvailability } from 'ooxml-ui/pptx';
-import type { FindResult } from 'ooxml-ui/pptx';
+import { findReplaceBarView } from 'ooxml-ui/pptx';
+import type { FindReplaceProgress, FindResult } from 'ooxml-ui/pptx';
 
 // ---------------------------------------------------------------------------
 // Event payload types
@@ -198,7 +198,7 @@ export interface ReplaceEvent {
 				<button
 					type="button"
 					class="pptx-frb__action-btn"
-					[disabled]="!availability().current"
+					[disabled]="!view().replaceCurrent"
 					(click)="emitReplaceOne()"
 					[attr.aria-label]="'pptx.findReplace.replaceCurrent' | translate"
 				>
@@ -208,14 +208,17 @@ export interface ReplaceEvent {
 				<button
 					type="button"
 					class="pptx-frb__action-btn"
-					[disabled]="!availability().all"
+					[disabled]="!view().replaceAll"
 					(click)="emitReplaceAll()"
-					[attr.aria-label]="'pptx.findReplace.replaceAllMatches' | translate"
+					[attr.aria-label]="view().replaceAllLabelKey | translate"
 				>
-					{{ 'pptx.findReplace.replaceAll' | translate }}
+					{{ view().replaceAllKey | translate }}
 				</button>
 			</div>
-			@if (availability().hasReadOnly) {
+			@if (view().noteKey; as note) {
+				<p role="status">{{ note | translate }}</p>
+			}
+			@if (view().hasReadOnly) {
 				<p role="status">
 					{{
 						(shown.includeChartData()
@@ -371,10 +374,14 @@ export class FindReplaceBarComponent {
 	 */
 	readonly matchIndex = input<number>(-1);
 	readonly matches = input<readonly FindResult[] | undefined>();
-	readonly availability = computed(() =>
-		this.matches()
-			? findReplacementAvailability(this.matches()!, this.matchIndex())
-			: { current: this.matchCount() > 0, all: this.matchCount() > 0, hasReadOnly: false },
+	/** While slides are still loading: what the search leaves out, and a Replace All that waits. */
+	readonly progress = input<FindReplaceProgress | undefined>();
+	protected readonly view = computed(() =>
+		findReplaceBarView(
+			this.matches() ?? Array.from({ length: this.matchCount() }, () => ({})),
+			this.matchIndex(),
+			this.progress(),
+		),
 	);
 
 	// -------------------------------------------------------------------------
@@ -404,7 +411,7 @@ export class FindReplaceBarComponent {
 	readonly replaceOne = output<ReplaceEvent>();
 
 	/**
-	 * Emitted when the user clicks "Replace All".
+	 * Emitted when the user clicks "Replace All", or takes back the one that waits (`progress`).
 	 * The parent calls `replaceInSlides(...)` and commits the result to history.
 	 */
 	readonly replaceAll = output<ReplaceEvent>();
@@ -461,7 +468,7 @@ export class FindReplaceBarComponent {
 		}
 		const idx = this.matchIndex();
 		if (idx < 0) {
-			return 1;
+			return 0;
 		}
 		return Math.min(idx + 1, count);
 	});
@@ -526,14 +533,14 @@ export class FindReplaceBarComponent {
 		this.toggle(this.shown.includeChartData);
 	}
 	emitReplaceOne(): void {
-		if (!this.availability().current) {
+		if (!this.view().replaceCurrent) {
 			return;
 		}
 		this.replaceOne.emit({ ...this.findEvent(), replacement: this.shown.replacement() });
 	}
 
 	emitReplaceAll(): void {
-		if (!this.availability().all) {
+		if (!this.view().replaceAll) {
 			return;
 		}
 		this.replaceAll.emit({ ...this.findEvent(), replacement: this.shown.replacement() });

@@ -37,9 +37,14 @@ function findControl(root: ParentNode, id: string): HTMLElement | null {
 /**
  * Run a `ribbon:<control id>` search command: select the control's tab through the tab row
  * (so each binding switches tabs its own way), wait for the tab to be drawn, then press the
- * control as a click would. Returns false for any other command, so the host routes it.
+ * control as a click would. Returns false for any other command, so the host routes it. With
+ * `options.item` the gallery tile of that id is picked instead, without moving the focus.
  */
-export function runRibbonControl(root: ParentNode, command: string): boolean {
+export function runRibbonControl(
+	root: ParentNode,
+	command: string,
+	options: { item?: string | undefined; pressed?: ((found: boolean) => void) | undefined } = {},
+): boolean {
 	if (!command.startsWith(RIBBON_SEARCH_COMMAND_PREFIX)) {
 		return false;
 	}
@@ -55,9 +60,17 @@ export function runRibbonControl(root: ParentNode, command: string): boolean {
 			control.closest<PptxUiRibbonSectionElement>('pptx-ui-ribbon-section')?.runMenuRow(row);
 			return;
 		}
+		if (options.item !== undefined) {
+			const tile = `[data-gallery-item="${CSS.escape(options.item)}"]:not(:disabled)`;
+			const found = control.querySelector<HTMLElement>(tile);
+			found?.click();
+			options.pressed?.(found !== null);
+			return;
+		}
 		const target = pressable(control);
 		target.focus({ preventScroll: true });
 		target.click();
+		options.pressed?.(true);
 	};
 	const existing = findControl(root, id);
 	if (existing && existing.getClientRects().length > 0) {
@@ -74,6 +87,8 @@ export function runRibbonControl(root: ParentNode, command: string): boolean {
 			press(control);
 		} else if (frames++ < MAX_FRAMES && view) {
 			view.requestAnimationFrame(wait);
+		} else {
+			options.pressed?.(false);
 		}
 	};
 	if (view) {

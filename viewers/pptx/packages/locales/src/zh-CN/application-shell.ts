@@ -120,6 +120,8 @@ export const translations = {
 	'pptx.viewer.loading': '正在加载演示文稿...',
 	'pptx.viewer.loadingSlides': '正在加载幻灯片 ({{loaded}}/{{total}})…',
 	'pptx.viewer.loadingSlidesQueued': '所有幻灯片加载完成后将执行此操作。',
+	'pptx.viewer.loadingSlidesAsked': '{{commands}}：所有幻灯片加载完成且没有正在编辑的文字时执行。',
+	'pptx.viewer.loadingSlidesUnavailable': '所有幻灯片加载完成后可用。',
 	'pptx.viewer.deckIncomplete':
 		'此演示文稿未能完全加载：共 {{total}} 张幻灯片，已加载 {{loaded}} 张。您的编辑已保留，但无法保存到原文件。',
 	'pptx.viewer.deckIncompleteCopy': '将已加载的幻灯片另存为副本',

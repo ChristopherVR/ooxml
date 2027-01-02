@@ -7,10 +7,13 @@
  */
 import { Injector, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
+import { createProgressiveDeckController, pendingSlide } from 'ooxml-ui/pptx';
+import type { ProgressiveDeckController } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { EditorStateService } from './editor-state.service';
+import { LoadContentService } from './load-content.service';
 import { ViewerFindReplaceService } from './viewer-find-replace.service';
 
 function text(id: string, value: string): PptxElement {
@@ -32,7 +35,7 @@ const deck = (): PptxSlide[] => [
 	{ id: 'b', rId: 'rId-b', slideNumber: 2, elements: [text('b1', 'a foo')] },
 ];
 
-function harness() {
+function harness(progressiveDeck: ProgressiveDeckController | null = null) {
 	const slides = signal<readonly PptxSlide[]>(deck());
 	const selectedIds = signal<readonly string[]>([]);
 	const editor = {
@@ -48,6 +51,7 @@ function harness() {
 				provide: TranslateService,
 				useValue: { instant: (key: string) => key } as unknown as TranslateService,
 			},
+			{ provide: LoadContentService, useValue: { progressiveDeck: () => progressiveDeck } },
 			{ provide: ViewerFindReplaceService, useClass: ViewerFindReplaceService, deps: [] },
 		],
 	});
@@ -119,5 +123,69 @@ describe('viewerFindReplaceService', () => {
 		);
 		expect(texts(h.slides())).toStrictEqual(['qux bar qux', 'a qux']);
 		expect(h.service.results()).toHaveLength(0);
+	});
+});
+
+describe('viewerFindReplaceService while slides are still loading', () => {
+	const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+	function loading() {
+		const controller = createProgressiveDeckController(2);
+		const h = harness(controller);
+		const [first, second] = deck() as [PptxSlide, PptxSlide];
+		h.slides.set([first, pendingSlide(1)]);
+		const canEdit = signal(true);
+		h.service.bind(h.goTo, canEdit);
+		h.service.openFindReplace();
+		h.service.onFind(find('foo'));
+		return {
+			...h,
+			controller,
+			canEdit,
+			arrive: () => {
+				h.slides.set([first, second]);
+				h.service.slidesChanged();
+			},
+		};
+	}
+
+	it('finds the text of a slide that arrives, and keeps the current match', () => {
+		const h = loading();
+		h.service.onNavigate(1);
+		h.goTo.mockClear();
+		expect(h.service.session().partial).toMatchObject({ waiting: 1, missing: false });
+		h.arrive();
+		expect(h.service.results()).toHaveLength(3);
+		expect(h.service.activeIndex()).toBe(1);
+		expect(h.service.session().partial).toBeNull();
+		expect(h.goTo).not.toHaveBeenCalled();
+	});
+
+	it('replaces in the whole deck once it is there, as one edit', async () => {
+		const h = loading();
+		h.service.onReplaceAll(replace('foo', 'qux'));
+		expect(h.service.session().replaceAllWaiting).toBeTruthy();
+		h.arrive();
+		h.controller.finish();
+		await settle();
+		expect(h.editor.applyReplacement).toHaveBeenCalledOnce();
+		expect(texts(h.slides())).toStrictEqual(['qux bar qux', 'a qux']);
+	});
+
+	it('lapses when the deck has become read-only, or the button is pressed again', async () => {
+		const locked = loading();
+		locked.service.onReplaceAll(replace('foo', 'qux'));
+		locked.canEdit.set(false);
+		const pressed = loading();
+		pressed.service.onReplaceAll(replace('foo', 'qux'));
+		pressed.service.onReplaceAll(replace('foo', 'qux'));
+		for (const h of [locked, pressed]) {
+			h.arrive();
+			h.controller.finish();
+		}
+		await settle();
+		for (const h of [locked, pressed]) {
+			expect(h.editor.applyReplacement).not.toHaveBeenCalled();
+			expect(h.service.session().replaceAllWaiting).toBeFalsy();
+		}
 	});
 });

@@ -128,6 +128,9 @@ export const translations = {
 	'pptx.viewer.loadingSlides': 'Chargement des diapositives ({{loaded}} sur {{total}})…',
 	'pptx.viewer.loadingSlidesQueued':
 		'Cette action s’exécutera une fois toutes les diapositives chargées.',
+	'pptx.viewer.loadingSlidesAsked':
+		'{{commands}} : s’exécutera une fois toutes les diapositives chargées et quand aucun texte ne sera en cours de modification.',
+	'pptx.viewer.loadingSlidesUnavailable': 'Disponible une fois toutes les diapositives chargées.',
 	'pptx.viewer.deckIncomplete':
 		'Le chargement de cette présentation n’est pas terminé : {{loaded}} diapositives sur {{total}} sont présentes. Vos modifications sont conservées, mais elles ne peuvent pas être enregistrées dans le fichier d’origine.',
 	'pptx.viewer.deckIncompleteCopy': 'Enregistrer une copie des diapositives chargées',

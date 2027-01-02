@@ -1,4 +1,8 @@
-import { createEditorHistoryController } from 'ooxml-ui/pptx';
+import {
+	createEditorHistoryController,
+	createProgressiveDeckController,
+	pendingSlide,
+} from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -186,5 +190,68 @@ describe('editor-find-replace-actions', () => {
 		expect(actions.status!()).toStrictEqual({ current: 0, total: 0 });
 		expect(actions.search('foo', false)).toBe(3);
 		expect(actions.status!().current).toBe(1);
+	});
+});
+
+describe('find and replace while slides are still loading', () => {
+	const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+	function loading() {
+		const controller = createProgressiveDeckController(2);
+		const [first, second] = twoSlides() as [PptxSlide, PptxSlide];
+		const store = createStore({
+			...createInitialViewerState(),
+			editable: true,
+			slides: [first, pendingSlide(1)],
+		});
+		const ops = fakeOps();
+		const actions = createFindReplaceActions({ store, ops, progressiveDeck: () => controller });
+		actions.search('foo', false);
+		return {
+			controller,
+			store,
+			ops,
+			actions,
+			arrive: () => store.set({ slides: [first, second] }),
+			session: () => actions.bar!.getSnapshot().session,
+		};
+	}
+
+	it('finds and marks the text of a slide that arrives, and keeps the current match', () => {
+		const h = loading();
+		h.actions.next?.();
+		expect(h.session().partial).toMatchObject({ waiting: 1, missing: false });
+		h.arrive();
+		expect(h.store.get().findMatches).toHaveLength(3);
+		expect(h.store.get().findMatchIndex).toBe(1);
+		expect(h.session().partial).toBeNull();
+	});
+
+	it('replaces in the whole deck once it is there, as one undo step', async () => {
+		const h = loading();
+		expect(h.actions.replaceAll('foo', 'qux', false)).toBe(0);
+		expect(h.session().replaceAllWaiting).toBeTruthy();
+		h.arrive();
+		h.controller.finish();
+		await settle();
+		expect(texts(h.store.get().slides)).toStrictEqual(['qux bar qux', 'a qux']);
+		expect(h.ops.pushHistory).toHaveBeenCalledOnce();
+	});
+
+	it('lapses when the deck has become read-only, or the button is pressed again', async () => {
+		const locked = loading();
+		locked.actions.replaceAll('foo', 'qux', false);
+		locked.store.set({ editable: false });
+		const pressed = loading();
+		pressed.actions.replaceAll('foo', 'qux', false);
+		pressed.actions.replaceAll('foo', 'qux', false);
+		for (const h of [locked, pressed]) {
+			h.arrive();
+			h.controller.finish();
+		}
+		await settle();
+		for (const h of [locked, pressed]) {
+			expect(h.ops.pushHistory).not.toHaveBeenCalled();
+			expect(h.session().replaceAllWaiting).toBeFalsy();
+		}
 	});
 });

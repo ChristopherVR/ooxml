@@ -7,6 +7,10 @@
  * wrap-around, the "n of N" status, Replace and Replace All, the search that runs again once the
  * replaced slides land (and not on every ordinary edit), and the matches a closed bar drops.
  *
+ * While a long deck still parses, the search covers the slides that have arrived and says so
+ * (`partial`). Each batch of slides adds its matches, searched once, and the current match stays
+ * the one it was. Replace All asked for meanwhile waits for the whole deck (`replaceAllWaiting`).
+ *
  * The session is a plain value each host keeps in its own reactive container:
  * {@link reduceFindReplaceSession} is the only place it changes; {@link findReplaceStatus},
  * {@link findReplaceTarget} and {@link planFindReplace} derive from it; and
@@ -17,8 +21,11 @@
  */
 import type { PptxSlide } from 'ooxml-core/pptx';
 
-import { findInSlides } from './find-replace';
 import type { FindResult } from './find-replace';
+import { hasArrivals, search, searched, takeArrivals } from './find-replace-arrivals';
+import type { FindReplacePartialSearch } from './find-replace-arrivals';
+
+export type { FindReplacePartialSearch } from './find-replace-arrivals';
 
 /** The bar's four search scopes. */
 export interface FindReplaceOptions {
@@ -36,6 +43,8 @@ export const DEFAULT_FIND_REPLACE_OPTIONS: FindReplaceOptions = Object.freeze({
 	includeChartData: false,
 });
 
+const SCOPES = Object.keys(DEFAULT_FIND_REPLACE_OPTIONS) as (keyof FindReplaceOptions)[];
+
 /** Replace (the current match) or Replace All. */
 export type FindReplaceScope = 'current' | 'all';
 
@@ -47,6 +56,8 @@ export interface FindReplacePendingRefind {
 	readonly count: number;
 	/** The slides the replace was applied to. */
 	readonly base: readonly PptxSlide[];
+	/** The replace ran on its own, later than it was asked for: the view stays where it is. */
+	readonly quiet?: boolean | undefined;
 }
 
 export interface FindReplaceSession {
@@ -57,6 +68,10 @@ export interface FindReplaceSession {
 	/** Zero-based current match; -1 when there is none. */
 	readonly current: number;
 	readonly pendingRefind: FindReplacePendingRefind | null;
+	/** Set while the matches are those of a part of the deck only. */
+	readonly partial: FindReplacePartialSearch | null;
+	/** Replace All was asked for and runs once the whole deck has loaded. */
+	readonly replaceAllWaiting: boolean;
 }
 
 /** A session before the user has typed anything. */
@@ -67,6 +82,8 @@ export const INITIAL_FIND_REPLACE_SESSION: FindReplaceSession = Object.freeze({
 	matches: Object.freeze([]),
 	current: -1,
 	pendingRefind: null,
+	partial: null,
+	replaceAllWaiting: false,
 });
 
 /** A change to the query or the scopes; whatever it leaves out stays as it is. */
@@ -100,15 +117,17 @@ export type FindReplaceSessionEvent =
 			readonly type: 'replaced';
 			readonly plan: FindReplacePlan;
 			readonly slides: readonly PptxSlide[];
+			readonly quiet?: boolean | undefined;
 	  }
-	/** The host's slides are now `slides`. Searches again only while a replace waits for them. */
+	/** Replace All waits for the rest of the deck, or no longer does. */
+	| { readonly type: 'replaceAllWaiting'; readonly waiting: boolean }
+	/**
+	 * The host's slides are now `slides`. Searches again only while a replace waits for them, and
+	 * takes in the slides that have arrived since a search of a part of the deck.
+	 */
 	| { readonly type: 'slidesChanged'; readonly slides: readonly PptxSlide[] }
 	/** The bar closed: the matches go; the query, replacement and scopes stay for the next open. */
 	| { readonly type: 'close' };
-
-function search(slides: readonly PptxSlide[], session: FindReplaceSession): FindResult[] {
-	return session.query ? findInSlides(slides, session.query, session.options) : [];
-}
 
 /** Where the cursor lands once a replace has been searched again. */
 function cursorAfterReplace(pending: FindReplacePendingRefind, count: number): number {
@@ -132,19 +151,30 @@ export function reduceFindReplaceSession(
 ): FindReplaceSession {
 	switch (event.type) {
 		case 'search': {
+			const query = event.query ?? session.query;
+			const options = event.options ? { ...session.options, ...event.options } : session.options;
 			const next: FindReplaceSession = {
 				...session,
-				query: event.query ?? session.query,
-				options: event.options ? { ...session.options, ...event.options } : session.options,
+				query,
+				options,
 				pendingRefind: null,
+				// A waiting Replace All was asked for with the query and scopes of that moment.
+				replaceAllWaiting:
+					session.replaceAllWaiting &&
+					query === session.query &&
+					SCOPES.every((scope) => options[scope] === session.options[scope]),
 			};
-			const matches = search(event.slides, next);
-			return { ...next, matches, current: matches.length > 0 ? 0 : -1 };
+			const found = searched(next, event.slides);
+			return { ...next, ...found, current: found.matches.length > 0 ? 0 : -1 };
 		}
 		case 'setReplacement':
 			return event.replacement === session.replacement
 				? session
-				: { ...session, replacement: event.replacement };
+				: { ...session, replacement: event.replacement, replaceAllWaiting: false };
+		case 'replaceAllWaiting':
+			return event.waiting === session.replaceAllWaiting
+				? session
+				: { ...session, replaceAllWaiting: event.waiting };
 		case 'step': {
 			const count = session.matches.length;
 			if (count === 0) {
@@ -162,25 +192,43 @@ export function reduceFindReplaceSession(
 					index: event.plan.index,
 					count: event.plan.count,
 					base: event.slides,
+					...(event.quiet && { quiet: true }),
 				},
 			};
 		case 'slidesChanged': {
-			const pending = session.pendingRefind;
-			if (!pending || event.slides === pending.base) {
+			const { pendingRefind: pending, partial } = session;
+			if (!pending) {
+				// An ordinary edit leaves the matches alone, also while slides are still coming.
+				return partial && hasArrivals(partial, event.slides)
+					? takeArrivals(session, partial.slides, event.slides)
+					: session;
+			}
+			if (event.slides === pending.base) {
 				return session;
 			}
-			const matches = search(event.slides, session);
+			const found = searched(session, event.slides);
 			return {
 				...session,
-				matches,
-				current: cursorAfterReplace(pending, matches.length),
+				...found,
+				current: cursorAfterReplace(pending, found.matches.length),
 				pendingRefind: null,
 			};
 		}
 		case 'close':
-			return session.matches.length === 0 && session.current === -1 && !session.pendingRefind
+			return session.matches.length === 0 &&
+				session.current === -1 &&
+				!session.pendingRefind &&
+				!session.partial &&
+				!session.replaceAllWaiting
 				? session
-				: { ...session, matches: [], current: -1, pendingRefind: null };
+				: {
+						...session,
+						matches: [],
+						current: -1,
+						pendingRefind: null,
+						partial: null,
+						replaceAllWaiting: false,
+					};
 	}
 }
 

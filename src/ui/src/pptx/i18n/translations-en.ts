@@ -225,6 +225,11 @@ export const translationsEn: Record<string, string> = {
 	'pptx.findReplace.replace': 'Replace',
 	'pptx.findReplace.replaceAllMatches': 'Replace all matches',
 	'pptx.findReplace.replaceAll': 'Replace All',
+	'pptx.findReplace.cancelReplaceAll': 'Cancel Replace All',
+	'pptx.findReplace.replaceAllWaiting':
+		'Replace All runs once every slide has loaded and no text is being edited.',
+	'pptx.findReplace.slidesLoading': 'Slides are still loading. More matches may follow.',
+	'pptx.findReplace.slidesMissing': 'Some slides did not load, so they were not searched.',
 	'pptx.findReplace.matchCount': '{{current}} of {{total}}',
 	'pptx.findReplace.noMatches': 'No matches',
 
@@ -2207,6 +2212,9 @@ export const translationsEn: Record<string, string> = {
 	'pptx.viewer.loading': 'Loading presentation…',
 	'pptx.viewer.loadingSlides': 'Loading slides ({{loaded}} of {{total}})…',
 	'pptx.viewer.loadingSlidesQueued': 'This runs when every slide has loaded.',
+	'pptx.viewer.loadingSlidesAsked':
+		'{{commands}}: runs once every slide has loaded and no text is being edited.',
+	'pptx.viewer.loadingSlidesUnavailable': 'Available once every slide has loaded.',
 	'pptx.viewer.deckIncomplete':
 		'This presentation did not finish loading: {{loaded}} of {{total}} slides are here. Your edits are kept, but they cannot be saved over the file.',
 	'pptx.viewer.deckIncompleteCopy': 'Save the loaded slides as a copy',

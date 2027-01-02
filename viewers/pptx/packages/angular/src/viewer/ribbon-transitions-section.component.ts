@@ -28,11 +28,12 @@ import {
 	ribbonTransitionsIntentUpdates,
 	ribbonTransitionsSoundChange,
 	ribbonTransitionStockSoundUrl,
-	ribbonTransitionTargets,
+	runDeckCommand,
 } from 'ooxml-ui/pptx';
 import type { PptxSlideTransition } from 'pptx-viewer-core';
 
 import { EditorStateService } from './editor-state.service';
+import { LoadContentService } from './load-content.service';
 
 @Component({
 	selector: 'pptx-ribbon-transitions-section',
@@ -48,6 +49,7 @@ import { EditorStateService } from './editor-state.service';
 export class RibbonTransitionsSectionComponent {
 	private readonly editor = inject(EditorStateService);
 	private readonly translation = inject(TranslateService, { optional: true });
+	private readonly loader = inject(LoadContentService, { optional: true });
 
 	readonly slideIndex = input<number>(0);
 	readonly canEdit = input<boolean>(true);
@@ -119,13 +121,18 @@ export class RibbonTransitionsSectionComponent {
 		if (!this.canEdit()) {
 			return;
 		}
-		const index = this.slideIndex();
 		const draft = this.draft();
-		const slides = this.editor.slides();
-		for (const target of ribbonTransitionTargets(slides.length, index, true)) {
-			this.editor.updateSlide(target, {
-				transition: applyRibbonTransitionDraft(slides[target], draft),
-			});
-		}
+		const label = this.translation?.instant('pptx.headerFooter.applyToAll') ?? 'Apply to All';
+		// While a long deck still parses it waits, and gives every slide the draft seen now.
+		runDeckCommand(this.loader?.progressiveDeck?.(), 'transitions.timing.applyToAll', label, () => {
+			if (this.canEdit()) {
+				this.editor.applyReplacement(
+					this.editor
+						.slides()
+						.map((slide) => ({ ...slide, transition: applyRibbonTransitionDraft(slide, draft) })),
+					label,
+				);
+			}
+		});
 	}
 }

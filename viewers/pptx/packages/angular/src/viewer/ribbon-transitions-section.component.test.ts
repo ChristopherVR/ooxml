@@ -16,13 +16,15 @@ import { Injector, runInInjectionContext } from '@angular/core';
 import {
 	EFFECT_SOUND_CATALOGUE,
 	TRANSITION_PREVIEW_ATTR,
+	createProgressiveDeckController,
 	transitionSoundOptions,
 } from 'ooxml-ui/pptx';
-import type { RibbonTransitionsIntent } from 'ooxml-ui/pptx';
+import type { ProgressiveDeckController, RibbonTransitionsIntent } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { EditorStateService } from './editor-state.service';
+import { LoadContentService } from './load-content.service';
 import { RibbonTransitionsSectionComponent } from './ribbon-transitions-section.component';
 
 const STOCK_IDS = EFFECT_SOUND_CATALOGUE.map((entry) => entry.id);
@@ -41,11 +43,14 @@ function slide(id: string): PptxSlide {
 	return { id, rId: id, slideNumber: 1, elements: [] } as unknown as PptxSlide;
 }
 
-function harness(slideCount = 2) {
+function harness(slideCount = 2, deck: ProgressiveDeckController | null = null) {
 	const editor = new EditorStateService();
 	editor.setSlides(Array.from({ length: slideCount }, (_, index) => slide(`s${index + 1}`)));
 	const injector = Injector.create({
-		providers: [{ provide: EditorStateService, useValue: editor }],
+		providers: [
+			{ provide: EditorStateService, useValue: editor },
+			{ provide: LoadContentService, useValue: { progressiveDeck: () => deck } },
+		],
 	});
 	const section = runInInjectionContext(injector, () => new RibbonTransitionsSectionComponent());
 	const controls = section as unknown as TransitionsControls;
@@ -117,6 +122,25 @@ describe('transitions ribbon tab', () => {
 		request({ kind: 'applyToAll' });
 		for (const item of editor.slides()) {
 			expect(item.transition).toMatchObject({ type: 'cover', durationMs: 400 });
+		}
+		// The whole deck is one undo step.
+		editor.undo();
+		expect(editor.slides()[0].transition).toMatchObject({ type: 'cover', durationMs: 400 });
+		expect(editor.slides()[1].transition).toBeUndefined();
+		expect(editor.slides()[2].transition).toBeUndefined();
+	});
+
+	it('keeps Apply to All waiting until the rest of the deck has arrived', async () => {
+		const deck = createProgressiveDeckController(3);
+		const { editor, request } = harness(2, deck);
+		request({ kind: 'preset', value: 'cover' });
+		request({ kind: 'applyToAll' });
+		expect(editor.slides()[1].transition).toBeUndefined();
+		editor.setSlides([...editor.slides(), slide('s3')]);
+		deck.finish();
+		await waitFor(() => editor.slides()[2].transition !== undefined);
+		for (const item of editor.slides()) {
+			expect(item.transition).toMatchObject({ type: 'cover' });
 		}
 	});
 

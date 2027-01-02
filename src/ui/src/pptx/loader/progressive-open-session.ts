@@ -139,7 +139,11 @@ interface SessionOptions {
 export function createProgressiveOpenSession(options: SessionOptions): ProgressiveOpenSession {
 	const { handler, host, total, first, blobUrls, checkCurrent } = options;
 	let recovery: ReturnType<typeof progressiveRecovery>;
-	const controller = createProgressiveDeckController(total, () => recovery?.request());
+	const controller = createProgressiveDeckController(
+		total,
+		() => recovery?.request(),
+		() => isEditingText(options.getRoot()),
+	);
 	let templates: Record<string, PptxElement[]> = {};
 	let mediaUrls = new Map<string, string>();
 	/** Parsed, but not handed to the binding yet: `controller.arrived` holds what it shows. */
@@ -301,6 +305,21 @@ function placeholders(total: number, outline: SlideProgress['outline']): PptxSli
 			ids && { sectionId: undefined, sectionName: undefined, ...ids, ...sections.get(ids.slideId) },
 		);
 	});
+}
+
+/**
+ * Text of the deck itself is being typed: on a slide, or the speaker notes. A field of the chrome,
+ * such as the Find bar's, is none of it.
+ */
+function isEditingText(root: HTMLElement | null | undefined): boolean {
+	if (!root) return false;
+	const field = root.ownerDocument.activeElement;
+	return (
+		root.querySelector('[data-inline-editor]') !== null ||
+		(root.contains(field) &&
+			(field instanceof HTMLTextAreaElement ||
+				(field instanceof HTMLElement && field.isContentEditable)))
+	);
 }
 
 /** Text may be waiting in a field that hands it over only when the user leaves it. */

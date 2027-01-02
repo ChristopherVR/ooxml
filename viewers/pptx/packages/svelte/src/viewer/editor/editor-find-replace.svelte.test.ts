@@ -1,3 +1,4 @@
+import { createProgressiveDeckController, pendingSlide } from 'ooxml-ui/pptx';
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -168,5 +169,80 @@ describe('findReplaceState', () => {
 		state.query = 'foo';
 		state.search();
 		expect(onNavigate).toHaveBeenLastCalledWith(1, null);
+	});
+});
+
+describe('findReplaceState while slides are still loading', () => {
+	const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+	function loading() {
+		const controller = createProgressiveDeckController(2);
+		const first = slide([textEl('a', 'foo foo')]);
+		let slides: PptxSlide[] = [first, pendingSlide(1)];
+		let editable = true;
+		const commitSlides = vi.fn((next: PptxSlide[]) => {
+			slides = next;
+		});
+		const onNavigate = vi.fn();
+		const state = new FindReplaceState({
+			getSlides: () => slides,
+			commitSlides,
+			onNavigate,
+			progressiveDeck: () => controller,
+			canEdit: () => editable,
+		});
+		state.query = 'foo';
+		state.replacement = 'bar';
+		state.search();
+		return {
+			controller,
+			state,
+			commitSlides,
+			onNavigate,
+			lock: () => (editable = false),
+			arrive: () => {
+				slides = [first, { ...slide([textEl('b', 'foo')]), id: 's2' }];
+				state.slidesChanged();
+			},
+			texts: () => slides.map((one) => (one.elements[0] as { text?: string }).text),
+		};
+	}
+
+	it('finds the text of a slide that arrives, and keeps the current match', () => {
+		const h = loading();
+		h.state.next();
+		h.onNavigate.mockClear();
+		expect(h.state.progress.partial).toMatchObject({ waiting: 1, missing: false });
+		h.arrive();
+		expect(h.state.matchCount).toBe(3);
+		expect(h.state.index).toBe(1);
+		expect(h.state.progress.partial).toBeNull();
+		expect(h.onNavigate).not.toHaveBeenCalled();
+	});
+
+	it('replaces in the whole deck once it is there, as one edit', async () => {
+		const h = loading();
+		h.state.replaceAll();
+		expect(h.state.progress.replaceAllWaiting).toBeTruthy();
+		h.arrive();
+		h.controller.finish();
+		await settle();
+		expect(h.commitSlides).toHaveBeenCalledOnce();
+		expect(h.texts()).toStrictEqual(['bar bar', 'bar']);
+	});
+
+	it('lapses when the deck has become read-only, or the button is pressed again', async () => {
+		const locked = loading();
+		locked.state.replaceAll();
+		locked.lock();
+		const pressed = loading();
+		pressed.state.replaceAll();
+		pressed.state.replaceAll();
+		for (const h of [locked, pressed]) {
+			h.arrive();
+			h.controller.finish();
+		}
+		await settle();
+		expect(locked.commitSlides).not.toHaveBeenCalled();
+		expect(pressed.commitSlides).not.toHaveBeenCalled();
 	});
 });

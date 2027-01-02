@@ -231,6 +231,8 @@ export function useEditorOperations(input: UseEditorOperationsInput): EditorOper
 		onShowMatch: state.showSlideSelection,
 		onUpdateSlides: ops.updateSlides,
 		onMarkDirty: history.markDirty,
+		progressiveDeckRef: state.progressiveDeckRef,
+		canEdit,
 		keyboard,
 	});
 

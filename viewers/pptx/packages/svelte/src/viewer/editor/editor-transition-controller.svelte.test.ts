@@ -1,3 +1,4 @@
+import { createProgressiveDeckController } from 'ooxml-ui/pptx';
 import type { PptxHandler, PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it } from 'vitest';
 
@@ -139,4 +140,23 @@ describe('editorTransitionController', () => {
 		expect(editor.slides[0].transition).toBeUndefined();
 		expect(editor.canUndo).toBeFalsy();
 	});
+});
+
+it('apply to all waits for the rest of the deck, then is one undo step', async () => {
+	const deck = createProgressiveDeckController(2);
+	const editor = new EditorState({
+		getCurrent: () => 0,
+		getHandler: () => null,
+		progressiveDeck: () => deck,
+	});
+	editor.editable = true;
+	editor.setSlides([slide('a')]);
+	editor.transitionOps.applyTransition('fade', 700, true);
+	expect(editor.slides[0].transition).toBeUndefined();
+	editor.setSlides([slide('a'), slide('b')]);
+	deck.finish();
+	await new Promise<void>((resolve) => setTimeout(resolve, 0));
+	expect(editor.slides.map((one) => one.transition?.type)).toStrictEqual(['fade', 'fade']);
+	editor.undo();
+	expect(editor.slides.map((one) => one.transition)).toStrictEqual([undefined, undefined]);
 });

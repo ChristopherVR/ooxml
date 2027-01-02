@@ -67,6 +67,14 @@ export interface ReplaceResult {
 	replacements: number;
 }
 
+type ChartTarget = Pick<FindResult, 'chartTitle' | 'chartSeriesIndex' | 'chartCategoryIndex'>;
+
+/** The text belongs to a chart, which a chart part shared between slides may hold. */
+const isChartTarget = (target: ChartTarget): boolean =>
+	Boolean(target.chartTitle) ||
+	target.chartSeriesIndex !== undefined ||
+	target.chartCategoryIndex !== undefined;
+
 /** Shared replacement gating for searchable text whose source is not safely editable. */
 export function findReplacementAvailability(
 	matches: readonly Pick<FindResult, 'readOnly'>[],
@@ -92,11 +100,15 @@ export function findReplacementAvailability(
  * - Overlapping matches are counted (search advances by 1 character after each
  *   hit, not by `query.length`).
  * - Returns an empty array when `query` is empty.
+ * - A slide object in `known` is not searched: its matches from an earlier search with the same
+ *   query and options are taken over, at the slide's place now. So slides that arrive one batch
+ *   after another cost one search each.
  */
 export function findInSlides(
 	slides: readonly PptxSlide[],
 	query: string,
 	opts: FindOptions = {},
+	known?: ReadonlyMap<PptxSlide, readonly FindResult[]>,
 ): FindResult[] {
 	if (!query) {
 		return [];
@@ -105,21 +117,26 @@ export function findInSlides(
 	const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 	const pattern = new RegExp(`(?=(${escaped}))`, opts.matchCase ? 'gu' : 'giu');
 	const results: FindResult[] = [];
-	const chartSources = chartSourceReferenceCounts(slides);
+	let chartSources: Map<string, number> | undefined;
 
 	for (let slideIndex = 0; slideIndex < slides.length; slideIndex++) {
 		const slide = at(slides, slideIndex);
+		const earlier = known?.get(slide);
+		// Whether chart text can be replaced depends on the charts of every other slide.
+		if (earlier && !earlier.some(isChartTarget)) {
+			for (const match of earlier) {
+				results.push(match.slideIndex === slideIndex ? match : { ...match, slideIndex });
+			}
+			continue;
+		}
 		for (const { runs, ...target } of findSlideTextTargets(
 			slide,
 			opts.includeNotes,
 			opts.includeChartTitles,
 			opts.includeChartData,
 		)) {
-			if (
-				target.chartTitle ||
-				target.chartSeriesIndex !== undefined ||
-				target.chartCategoryIndex !== undefined
-			) {
+			if (isChartTarget(target)) {
+				chartSources ??= chartSourceReferenceCounts(slides);
 				const source = findMatchChartSource(slides, { ...target, slideIndex });
 				if (source && (chartSources.get(source) ?? 0) > 1) target.readOnly = true;
 			}
@@ -189,12 +206,7 @@ export function applyFindReplacements(
 	const chartSources = chartSourceReferenceCounts(slides);
 	if (
 		toReplace.some((match) => {
-			if (
-				!match.chartTitle &&
-				match.chartSeriesIndex === undefined &&
-				match.chartCategoryIndex === undefined
-			)
-				return false;
+			if (!isChartTarget(match)) return false;
 			const source = findMatchChartSource(slides, match);
 			return source && (chartSources.get(source) ?? 0) > 1;
 		})

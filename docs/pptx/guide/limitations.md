@@ -84,8 +84,16 @@ Slides render as HTML/CSS rather than Canvas, giving sharp text at any zoom, nat
 
 ### Editing while a deck opens
 
-For presentations of 40 slides or more, Find covers the slides already loaded. Replace,
-deck-wide commands, Save, print and export wait for the whole presentation. If loading fails,
+For presentations of 40 slides or more, Find searches the slides already loaded and adds the
+matches of the others as they arrive; the bar says that the search is not complete yet. Replace All,
+a theme or colour variant, Slide Size, Header & Footer, Set Up Slide Show and the transition's Apply
+to All wait for the whole presentation and then run once, as one undo step. A command that opens a
+dialog opens it then. The line with the progress names what waits and takes it back with **Cancel**;
+in the Find bar, Replace All turns into **Cancel Replace All**. A waiting command is dropped when
+loading fails, when another presentation is opened, and when the presentation becomes read-only. It
+also waits while text is being edited. New slides, slide layouts, the menus of these groups and
+recording are not available until every slide has loaded. Save, print and export wait as before. If
+loading fails,
 the editor can offer a separate copy of the loaded slides only if that copy opens successfully.
 
 [Recovery during loading](/react/props#session-restore) requires the same tab, available

@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 
 import { makePptxOpeningDeck, PPTX_OPEN_LARGE } from '../../scripts/perf/perf-budget-pptx.mjs';
 import { thumbnail } from './support/deck';
+import { armKeyboard } from './support/keyboard';
 
 const CANVAS_ELEMENT = '[data-pptx-viewport] [data-element-id]';
 const PROGRESS = '[data-pptx-loading-slides]';
@@ -40,6 +41,19 @@ async function waitForEdit(page: Page, fileName: string, text: string): Promise<
 		.toBe(true);
 }
 
+/** Leave time to work while slides arrive, also on fast machines. */
+async function slowDownArrivals(page: Page): Promise<void> {
+	await page.evaluate(() => {
+		const idle = window.requestIdleCallback.bind(window);
+		window.requestIdleCallback = (callback, options) =>
+			idle((time) => {
+				if (document.querySelector('[data-pptx-loading-slides]'))
+					window.setTimeout(() => callback(time), 150);
+				else callback(time);
+			}, options);
+	});
+}
+
 test('refresh during File > Open resumes the picked deck with early edits and all later slides', async ({
 	page,
 }) => {
@@ -62,16 +76,8 @@ test('refresh during File > Open resumes the picked deck with early edits and al
 			.first()
 			.click(),
 	]);
-	// Leave time for a real edit even on fast machines. A refresh removes this delay.
-	await page.evaluate(() => {
-		const idle = window.requestIdleCallback.bind(window);
-		window.requestIdleCallback = (callback, options) =>
-			idle((time) => {
-				if (document.querySelector('[data-pptx-loading-slides]'))
-					window.setTimeout(() => callback(time), 150);
-				else callback(time);
-			}, options);
-	});
+	// A refresh removes this delay.
+	await slowDownArrivals(page);
 	await picker.setFiles({
 		name: 'picked.pptx',
 		mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
@@ -166,6 +172,61 @@ test('a long deck is edited while the rest of it parses', async ({ page }) => {
 	await page.keyboard.press('Control+z');
 	await expect(title).toBeVisible();
 	expect(errors).toEqual([]);
+});
+
+test('Find follows the slides that arrive, and Replace All waits for the whole deck', async ({
+	page,
+}) => {
+	const bytes = await makePptxOpeningDeck(PPTX_OPEN_LARGE);
+	await page.goto('/');
+	await slowDownArrivals(page);
+	await page.locator('#file-input').setInputFiles({
+		name: 'long.pptx',
+		mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+		buffer: Buffer.from(bytes),
+	});
+	const shape = (slide: number, text: string) =>
+		page.locator(CANVAS_ELEMENT).getByText(`Deck slide ${slide} ${text}`, { exact: true }).first();
+	await expect(shape(1, 'shape 12')).toBeVisible({ timeout: 45_000 });
+	await expect(page.locator(PROGRESS)).toBeVisible();
+
+	await armKeyboard(page);
+	await page.keyboard.press('Control+h');
+	// One match a slide.
+	await page.locator('input[placeholder*="Find" i]').first().fill('shape 12');
+	await page.locator('input[placeholder*="Replace with" i]').first().fill('last one');
+	await expect(page.getByText('Slides are still loading. More matches may follow.')).toBeVisible();
+	const status = (total: string) =>
+		page
+			.getByText(new RegExp(`^\\s*1\\s+(?:of|/)\\s+${total}\\s*$`, 'u'))
+			.filter({ visible: true });
+	const count = async () =>
+		Number(/(\d+)\s*$/u.exec((await status('\\d+').first().textContent())?.trim() ?? '')?.[1]);
+	const early = await count();
+	expect(early).toBeLessThan(PPTX_OPEN_LARGE);
+	await expect.poll(count).toBeGreaterThan(early);
+
+	// It waits, can be taken back, and waits again.
+	const replaceAll = page.getByRole('button', { name: /^Replace All(?: matches)?$/iu });
+	const cancel = page.getByRole('button', { name: 'Cancel Replace All' });
+	await replaceAll.click();
+	await expect(shape(1, 'shape 12')).toBeVisible();
+	await cancel.click();
+	await replaceAll.click();
+	await expect(cancel).toBeVisible();
+
+	await expect(page.locator(PROGRESS)).toBeHidden({ timeout: 60_000 });
+	await expect(shape(1, 'last one')).toBeVisible();
+	await expect(cancel).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await goToSlide(page, PPTX_OPEN_LARGE);
+	await expect(shape(PPTX_OPEN_LARGE, 'last one')).toBeVisible();
+
+	// One undo step for the whole deck.
+	await page.keyboard.press('Control+z');
+	await expect(shape(PPTX_OPEN_LARGE, 'shape 12')).toBeVisible();
+	await goToSlide(page, 1);
+	await expect(shape(1, 'shape 12')).toBeVisible();
 });
 
 test('an edited deck whose last slide is damaged stays open and is offered as a copy', async ({

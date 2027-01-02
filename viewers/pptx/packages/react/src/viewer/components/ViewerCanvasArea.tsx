@@ -1,4 +1,4 @@
-import type { ToolbarActionId } from 'ooxml-ui/pptx';
+import type { FindReplaceProgress, ToolbarActionId } from 'ooxml-ui/pptx';
 import {
 	areCaptionsOn,
 	buildFieldSubstitutionContext,
@@ -102,6 +102,7 @@ export interface ViewerCanvasAreaProps {
 			length: number;
 		}>;
 		findResultIndex: number;
+		findProgress?: FindReplaceProgress;
 		setFindQuery: (q: string) => void;
 		setReplaceQuery: (q: string) => void;
 		setFindMatchCase: (v: boolean) => void;
@@ -410,6 +411,7 @@ export function ViewerCanvasArea(props: ViewerCanvasAreaProps) {
 					onSetFindIncludeNotes={findReplace.setFindIncludeNotes}
 					findResults={findReplace.findResults}
 					findResultIndex={findReplace.findResultIndex}
+					findProgress={findReplace.findProgress}
 					onSetFindQuery={findReplace.setFindQuery}
 					onSetReplaceQuery={findReplace.setReplaceQuery}
 					onSetFindMatchCase={findReplace.setFindMatchCase}

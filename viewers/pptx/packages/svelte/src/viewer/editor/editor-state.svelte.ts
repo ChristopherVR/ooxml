@@ -13,6 +13,7 @@ import type {
 	TemplateElementMap,
 	InlineTextEditSnapshot,
 	PendingInlineTextEdit,
+	ProgressiveDeckController,
 	InlineListController,
 	ListConversionScope,
 	SmartArtLayoutSwitch,
@@ -31,6 +32,7 @@ import {
 	openSlideObject,
 	pendingSlidesIntact,
 	pushRecentColor,
+	runDeckCommand,
 	slideSpaceElement,
 	slideSpaceMembers,
 } from 'ooxml-ui/pptx';
@@ -166,6 +168,8 @@ export interface EditorStateDeps {
 	acceptSlides?: (current: PptxSlide[], next: PptxSlide[]) => PptxSlide[];
 	/** What a save waits for first (`PresentationLoader.whenDeckLoaded`). */
 	whenDeckLoaded?: () => Promise<void> | undefined;
+	/** The deck on screen, when it opened early (`PresentationLoader.progressiveDeck`). */
+	progressiveDeck?: () => ProgressiveDeckController | null;
 	/**
 	 * The loaded deck's theme parts; an undo back to the loaded theme restores
 	 * the primary part's name. Optional for out-of-tree mounts and the unit tests.
@@ -841,6 +845,24 @@ export class EditorState {
 	/** The rest of a deck that opened early, or `undefined`; see {@link EditorStateDeps}. */
 	whenDeckLoaded(): Promise<void> | undefined {
 		return this.#deps.whenDeckLoaded?.();
+	}
+
+	/** Run a command that changes the whole deck: now, or once a deck that still parses is whole. */
+	runDeckCommand(key: string, labelKey: string, run: () => void): void {
+		runDeckCommand(
+			this.progressiveDeck(),
+			key,
+			this.#deps.translate?.(labelKey) ?? labelKey,
+			() => {
+				if (this.editable) {
+					run();
+				}
+			},
+		);
+	}
+
+	progressiveDeck(): ProgressiveDeckController | null {
+		return this.#deps.progressiveDeck?.() ?? null;
 	}
 
 	save(format?: PptxSaveFormat): Promise<Uint8Array> {

@@ -9,6 +9,7 @@ import {
 import type {
 	AnimationApplyGroup,
 	FreeformToolKind,
+	ProgressiveDeckController,
 	RibbonDisplayController,
 	TitleBarLiveView,
 	ToolbarActionId,
@@ -34,6 +35,7 @@ import React, { useCallback } from 'react';
 
 import { Toolbar, SignatureStatusBadge } from '.';
 import { createReviewCommentsHost } from '../hooks/createReviewCommentsHost';
+import { useApplyTransitionToAll } from '../hooks/useApplyTransitionToAll';
 import type { AutosaveStatus } from '../hooks/useAutosave';
 import { useController } from '../hooks/useController';
 import type { EditorHistoryResult } from '../hooks/useEditorHistory';
@@ -86,6 +88,8 @@ export interface ViewerToolbarSectionProps {
 		setSections?: React.Dispatch<React.SetStateAction<PptxSection[]>>;
 		canvasSize?: import('ooxml-ui/pptx').CanvasSize;
 		setSlides: React.Dispatch<React.SetStateAction<PptxSlide[]>>;
+		/** The deck on screen when it opened before all of it had parsed. */
+		progressiveDeckRef: React.RefObject<ProgressiveDeckController | null>;
 		setActiveSlideIndex: React.Dispatch<React.SetStateAction<number>>;
 		setSelectedElementId: React.Dispatch<React.SetStateAction<string | null>>;
 		selectedElementIds: string[];
@@ -394,14 +398,14 @@ export function ViewerToolbarSection(props: ViewerToolbarSectionProps) {
 		[s, history],
 	);
 
-	const handleApplyTransitionToAll = useCallback(() => {
-		const transition = activeSlide?.transition;
-		if (!transition) {
-			return;
-		}
-		ops.updateSlides((prev) => prev.map((sl) => ({ ...sl, transition })));
-		history.markDirty();
-	}, [activeSlide, ops, history]);
+	const handleApplyTransitionToAll = useApplyTransitionToAll({
+		transition: activeSlide?.transition,
+		canEdit,
+		updateSlides: ops.updateSlides,
+		markDirty: history.markDirty,
+		progressiveDeckRef: s.progressiveDeckRef,
+		label: t('pptx.headerFooter.applyToAll'),
+	});
 
 	const handleCommandSearch = useCallback(
 		(command: string) => {

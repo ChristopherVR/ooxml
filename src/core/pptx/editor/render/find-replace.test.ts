@@ -287,3 +287,34 @@ describe('applyFindReplacements', () => {
 		).toBe('dog');
 	});
 });
+
+describe('findInSlides with the matches of an earlier search', () => {
+	const slide = (id: string, text: string) =>
+		makeSlide(id, [makeTextElement(`${id}-el`, [{ text }])]);
+
+	it('does not search a known slide again, and moves its matches to where the slide is now', () => {
+		const first = slide('s1', 'cat cat');
+		const second = slide('s2', 'dog');
+		const earlier = findInSlides([first, second], 'cat');
+		// A list that the slide itself does not hold shows that it is taken over, not searched.
+		const known = new Map([
+			[first, earlier.slice(0, 1)],
+			[second, []],
+		]);
+		const arrived = slide('s3', 'a cat');
+		const found = findInSlides([arrived, second, first], 'cat', {}, known);
+		expect(found.map((match) => [match.slideIndex, match.elementId])).toEqual([
+			[0, 's3-el'],
+			[2, 's1-el'],
+		]);
+		expect(earlier[0]!.slideIndex).toBe(0);
+	});
+
+	it('keeps the match objects of a slide that did not move', () => {
+		const first = slide('s1', 'cat');
+		const earlier = findInSlides([first], 'cat');
+		const found = findInSlides([first, slide('s2', 'cat')], 'cat', {}, new Map([[first, earlier]]));
+		expect(found).toHaveLength(2);
+		expect(found[0]).toBe(earlier[0]);
+	});
+});

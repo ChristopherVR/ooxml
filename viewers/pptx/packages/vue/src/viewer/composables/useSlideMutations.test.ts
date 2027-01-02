@@ -1,4 +1,4 @@
-import { motionPathPresetById } from 'ooxml-ui/pptx';
+import { createProgressiveDeckController, motionPathPresetById, pendingSlide } from 'ooxml-ui/pptx';
 // oxlint-disable react-hooks/rules-of-hooks
 import type { PptxElement, PptxSlide } from 'pptx-viewer-core';
 import { describe, expect, it, vi } from 'vitest';
@@ -148,5 +148,38 @@ describe('useSlideMutations applySlideBackgroundPatch', () => {
 
 		expect(slides.value[0]).not.toHaveProperty('backgroundImagePath');
 		expect(slides.value[0].backgroundImage).toBeUndefined();
+	});
+});
+
+describe('useSlideMutations onApplyTransitionToAll', () => {
+	it('waits for the rest of the deck, then changes every slide as one undo step', async () => {
+		const controller = createProgressiveDeckController(2);
+		const first = { id: 's1', elements: [], transition: { type: 'fade' } } as unknown as PptxSlide;
+		const slides = ref<PptxSlide[]>([first, pendingSlide(1)]);
+		const pushHistory = vi.fn();
+		const canEdit = ref(true);
+		const mutations = useSlideMutations({
+			slides,
+			activeSlideIndex: ref(0),
+			activeSlide: computed(() => slides.value[0]),
+			pushHistory,
+			selectedElements: computed(() => []),
+			progressiveDeck: () => controller,
+			canEdit: () => canEdit.value,
+			applyToAllLabel: () => 'Apply To All',
+		});
+		mutations.onApplyTransitionToAll();
+		expect(pushHistory).not.toHaveBeenCalled();
+		await Promise.resolve();
+		expect(controller.getSnapshot().asked).toStrictEqual(['Apply To All']);
+		slides.value = [first, { id: 's2', elements: [] } as unknown as PptxSlide];
+		controller.finish();
+		await new Promise<void>((resolve) => setTimeout(resolve, 0));
+		expect(slides.value.map((slide) => slide.transition?.type)).toStrictEqual(['fade', 'fade']);
+		expect(pushHistory).toHaveBeenCalledOnce();
+
+		canEdit.value = false;
+		mutations.onApplyTransitionToAll();
+		expect(pushHistory).toHaveBeenCalledOnce();
 	});
 });

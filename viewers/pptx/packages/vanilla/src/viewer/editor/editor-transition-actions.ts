@@ -1,8 +1,9 @@
-import type { RibbonTransitionDraft } from 'ooxml-ui/pptx';
+import type { ProgressiveDeckController, RibbonTransitionDraft } from 'ooxml-ui/pptx';
 import {
 	applyRibbonTransitionDraft,
 	mergeSlideTransition,
 	ribbonTransitionTargets,
+	runDeckCommand,
 	updateAllSlides,
 	updateSlide,
 } from 'ooxml-ui/pptx';
@@ -66,10 +67,22 @@ export interface TransitionActions {
 export interface TransitionActionsDeps {
 	store: Store<ViewerState>;
 	ops: EditorOps;
+	/** The deck on screen when it opened before all of it had parsed: Apply To All waits for it. */
+	progressiveDeck?: (() => ProgressiveDeckController | null) | undefined;
+	/** The name of Apply To All, shown while it waits. */
+	applyToAllLabel?: (() => string) | undefined;
 }
 
 export function createTransitionActions(deps: TransitionActionsDeps): TransitionActions {
 	const { store } = deps;
+	/** Apply To All: while a long deck still parses it waits for the other slides. */
+	const onWholeDeck = (run: () => void): void =>
+		runDeckCommand(
+			deps.progressiveDeck?.(),
+			'transitions.timing.applyToAll',
+			deps.applyToAllLabel?.() ?? '',
+			run,
+		);
 
 	return {
 		applyTransition(type, durationMs, applyToAll, advance) {
@@ -89,7 +102,11 @@ export function createTransitionActions(deps: TransitionActionsDeps): Transition
 					durationMs: clampedDuration,
 					...advanceFields,
 				};
-				commitSlidePatch(deps, { slides: updateAllSlides(state.slides, { transition }) });
+				onWholeDeck(() => {
+					if (store.get().editable) {
+						commitSlidePatch(deps, { slides: updateAllSlides(store.get().slides, { transition }) });
+					}
+				});
 			} else {
 				const transition: PptxSlideTransition = {
 					...slide.transition,
@@ -110,16 +127,25 @@ export function createTransitionActions(deps: TransitionActionsDeps): Transition
 				return;
 			}
 			const transition = applyRibbonTransitionDraft(active, draft);
-			const targets = new Set(
-				ribbonTransitionTargets(state.slides.length, state.currentSlide, applyToAll),
-			);
-			commitSlidePatch(deps, {
-				// A fresh object per slide: one shared reference would let a later
-				// per-slide edit (the inspector's direction grid) leak across the deck.
-				slides: state.slides.map((slide, index) =>
-					targets.has(index) ? { ...slide, transition: { ...transition } } : slide,
-				),
-			});
+			const commit = (): void => {
+				const { slides, currentSlide, editable } = store.get();
+				if (!editable) {
+					return;
+				}
+				const targets = new Set(ribbonTransitionTargets(slides.length, currentSlide, applyToAll));
+				commitSlidePatch(deps, {
+					// A fresh object per slide: one shared reference would let a later
+					// per-slide edit (the inspector's direction grid) leak across the deck.
+					slides: slides.map((slide, index) =>
+						targets.has(index) ? { ...slide, transition: { ...transition } } : slide,
+					),
+				});
+			};
+			if (applyToAll) {
+				onWholeDeck(commit);
+			} else {
+				commit();
+			}
 		},
 
 		applyTransitionChange(changes) {

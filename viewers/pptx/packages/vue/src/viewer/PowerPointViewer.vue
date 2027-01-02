@@ -618,6 +618,7 @@ const {
 	loading,
 	deckLoading,
 	whenDeckLoaded,
+	progressiveDeck,
 	fontProgress,
 	error,
 	isEncrypted,
@@ -1252,6 +1253,8 @@ const find = useFindReplace({
 	slides,
 	showMatch: slideSelection.showSlideSelection,
 	pushHistory: history.pushHistory,
+	progressiveDeck,
+	canEdit: () => canEditEffective.value,
 	open: findOpen,
 });
 /** The matches the editing canvas marks in the text (shared `find-text-highlight`). */
@@ -1355,6 +1358,9 @@ const {
 	activeSlide,
 	pushHistory: history.pushHistory,
 	selectedElements,
+	canEdit: () => canEditEffective.value,
+	progressiveDeck,
+	applyToAllLabel: () => t('pptx.headerFooter.applyToAll'),
 	onNotesChanged: (notes) => emit('notes-update', notes),
 });
 
@@ -3121,6 +3127,7 @@ onBeforeUnmount(() => slidePackageClipboard.dispose());
 				:match-count="find.matchCount.value"
 				:current-index="find.currentMatch.value"
 				:matches="find.matches.value"
+				:progress="find.progress.value"
 				@next="find.next"
 				@prev="find.prev"
 				@replace="find.replaceCurrent"

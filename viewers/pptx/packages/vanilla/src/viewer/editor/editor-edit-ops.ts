@@ -200,6 +200,8 @@ export interface EditActionsDeps {
 	getPasteRoot?: () => HTMLElement | null;
 	/** Whether copied elements also go to viewers in other windows, and come from there. */
 	isBetweenWindows?: () => boolean;
+	/** The deck on screen, when it opened early: Apply To All waits for it. */
+	progressiveDeck?: (() => import('ooxml-ui/pptx').ProgressiveDeckController | null) | undefined;
 	doc: Document;
 	/** Live getter: a `setLocale` switch must reach the master-view CRUD actions. */
 	getTranslator(): Translator;
@@ -268,7 +270,12 @@ export function createEditActions(deps: EditActionsDeps): EditActions {
 		}),
 		...createSlideActions({ store, ops, getHandler: deps.getHandler }),
 		...createSlideBackgroundActions({ store, ops }),
-		...createTransitionActions({ store, ops }),
+		...createTransitionActions({
+			store,
+			ops,
+			progressiveDeck: deps.progressiveDeck,
+			applyToAllLabel: () => deps.getTranslator()('pptx.headerFooter.applyToAll'),
+		}),
 		...createAnimationActions({ store, ops }),
 		...createInspectorActions(applyToSelected),
 		setSmartArtLayout: (layout) => {
