@@ -137,7 +137,12 @@ test('a floating header picture is dragged, sized and nudged on its page', async
 		.click();
 	const handles = editor.locator('.dve-print-page > .dve-print-float-frame [data-float-handle]');
 	await expect(handles).toHaveCount(8);
-	const box = async (target: Locator) => (await target.boundingBox())!;
+	// Every change replaces the handles a frame later, so one can go between being found and measured.
+	const box = async (target: Locator) => {
+		let found = await target.boundingBox();
+		await expect.poll(async () => (found ??= await target.boundingBox())).not.toBeNull();
+		return found!;
+	};
 	const drag = async (from: { x: number; y: number }, dx: number, dy: number) => {
 		await page.mouse.move(from.x, from.y);
 		await page.mouse.down();
@@ -149,7 +154,15 @@ test('a floating header picture is dragged, sized and nudged on its page', async
 	await expect.poll(async () => Math.round((await box(picture)).x - start.x)).toBe(60);
 	await page.keyboard.press('ArrowRight');
 	await expect.poll(async () => Math.round((await box(picture)).x - start.x)).toBe(66);
-	const east = await box(editor.locator('[data-float-handle="e"]'));
+	const grip = editor.locator('[data-float-handle="e"]');
+	// The handle has followed the picture to its new place.
+	await expect
+		.poll(async () => {
+			const [handle, edge] = [await box(grip), await box(picture)];
+			return Math.abs(handle.x + handle.width / 2 - edge.x - edge.width);
+		})
+		.toBeLessThan(2);
+	const east = await box(grip);
 	await drag({ x: east.x + east.width / 2, y: east.y + east.height / 2 }, 40, 0);
 	await expect.poll(async () => Math.round((await box(picture)).width)).toBe(240);
 	// Undo takes back the last of them and leaves the header open on its page.
