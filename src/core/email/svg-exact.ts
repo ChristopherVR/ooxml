@@ -146,7 +146,6 @@ const OWN: Readonly<Record<string, Readonly<Record<string, Test>>>> = {
 	stop: { offset: gradientPlace },
 	defs: {},
 	use: { ...plain('x', 'y'), width: any, height: any, href: any },
-	a: { href: any, target: any, rel: any, download: any },
 };
 const GRADIENT: Readonly<Record<string, Test>> = {
 	href: any,
@@ -175,8 +174,8 @@ export function isExact(element: Element, writer: PdfWriter): boolean {
 	if (!own) return false;
 	const gradient = name === 'linearGradient' || name === 'radialGradient';
 	for (const { name: attribute, value } of Array.from(element.attributes)) {
-		// The style of these two is read on the group that stands for them.
-		if ((name === 'use' || name === 'a') && Object.hasOwn(STYLE, attribute)) continue;
+		// The style of this one is read on the group that stands for it.
+		if (name === 'use' && Object.hasOwn(STYLE, attribute)) continue;
 		const test =
 			(Object.hasOwn(own, attribute) && own[attribute]) ||
 			(gradient && Object.hasOwn(GRADIENT, attribute) && GRADIENT[attribute]) ||

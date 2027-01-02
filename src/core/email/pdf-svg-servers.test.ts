@@ -338,6 +338,9 @@ describe('masks of svg drawings in mail bodies', () => {
 			'<mask id="m"><polygon points="0 0 200 0 200 100px" fill="#fff"/></mask>',
 			`<marker id="k">${white}</marker><mask id="m"><path d="M0 0h1" stroke="#fff" marker-end="url(#k)"/></mask>`,
 			`<style>mask > rect { fill: #fff }</style><mask id="m"><rect width="200" height="100"/></mask>`,
+			`<style>svg .w { display: none }</style><mask id="m">${white}<rect class="w" width="200" height="100"/></mask>`,
+			`<style>svg .w { color: #fff }</style><mask id="m"><rect class="w" width="200" height="100" fill="currentColor"/></mask>`,
+			`<mask id="m"><a>${white}</a></mask>`,
 			gradient('gradientUnits="userSpaceOnUse" x1="0%" x2="100%"'),
 			`<linearGradient id="g"/>${gradient('')}`,
 			// More attributes than are read: the colour may be among the others.
@@ -354,6 +357,15 @@ describe('masks of svg drawings in mail bodies', () => {
 		);
 		expect(laid.named('text')[0]!.hasAttribute('mask')).toBe(false);
 		expect(laid.simplified).toBe(true);
+	});
+
+	it('keeps a mask beside style rules that cannot match a part of it', async () => {
+		const { source, omitted } = await print(
+			'<style>.foot a:hover { color: red } td.x p { display: none }</style><mask id="m"><rect width="200" height="100" fill="#fff"/></mask><text y="20" mask="url(#m)">Shown</text>',
+		);
+		expect(source).toContain('/SMask');
+		// The rules themselves are reported.
+		expect(omitted).toEqual(['layout']);
 	});
 
 	it('leaves a mask out that the writer draws in a simpler way', async () => {

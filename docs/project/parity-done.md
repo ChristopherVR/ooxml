@@ -761,7 +761,7 @@ An item here works within the scope it describes. It is not a claim of Office pa
       repeating vector tiles for fills and strokes (`patternUnits`, `patternContentUnits`, `viewBox`,
       `patternTransform` and a chain of `href`), and masks by luminance or alpha with their units,
       also within masks. Limits: text in a tile is left out, a pattern on text is black and one in a
-      pattern is one of its colours, a mask with a colour or part that cannot be read is left out, a
+      pattern is one of its colours, a mask that is not drawn exactly as written is left out, a
       mask within a pattern, clip path or marker is not applied, and copies, nesting (4 masks) and tiles (10,000 per shape) are bounded; each is reported as `drawing`. Rendered with
       one PDF viewer and compared with the SVG specification by eye, not with a browser or Outlook.
       Evidence: `src/core/email/pdf-svg-servers.test.ts`.

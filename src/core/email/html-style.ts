@@ -24,7 +24,7 @@ export interface EmailStyleSheet {
 	readonly universal: SheetRule[];
 	/** Rules (or selectors) that were not applied because they are not simple. */
 	skipped: number;
-	/** Whether one of them colours drawings. */
+	/** Whether one of them may change how a part of a drawing looks. */
 	unpainted: boolean;
 	/** Set once a bound below dropped rules or stopped matching them. */
 	limited: boolean;
@@ -48,6 +48,18 @@ const MAX_SIGNATURES = 4096;
 
 /** Properties that only drawings have. */
 const PAINTS = /^(?:fill|stroke|stop-|mask|clip-)/;
+/** Properties that hide, move or colour a part of a drawing, and any other element. */
+const SHOWS = /^(?:color|display|visibility|opacity|transform|filter|overflow)$/;
+const DRAWN =
+	/^(?:svg|g|use|symbol|mask|pattern|rect|circle|ellipse|line|polyline|polygon|path|text|tspan|image)$/i;
+
+/** Whether a selector that is not simple can match a part of a drawing in a printed message. */
+function reachesDrawings(selector: string): boolean {
+	if (selector.includes('[')) return true;
+	if (/:(?:hover|active|focus)/i.test(selector)) return false;
+	const tag = /^[a-z][\w-]*/i.exec(selector.split(/[\s>+~]+/).at(-1) ?? '')?.[0];
+	return !tag || DRAWN.test(tag);
+}
 
 const declarationList = (map: Map<string, string>): Declarations =>
 	[...map].map(([name, value]) => [name, value.replace(/(?<!\s)\s*!important\s*$/i, '')]);
@@ -77,7 +89,9 @@ export function readEmailStyleSheet(html: string, maxRules = MAX_CSS_RULES): Ema
 			const parsed = simpleSelector(text.trim());
 			if (!parsed) {
 				sheet.skipped++;
-				sheet.unpainted ||= declarations.some(([name]) => PAINTS.test(name));
+				sheet.unpainted ||=
+					declarations.some(([name]) => PAINTS.test(name)) ||
+					(declarations.some(([name]) => SHOWS.test(name)) && reachesDrawings(text.trim()));
 				continue;
 			}
 			const entry: SheetRule = { ...parsed, order: order++, declarations };
