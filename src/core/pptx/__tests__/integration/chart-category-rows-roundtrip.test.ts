@@ -101,7 +101,7 @@ const EDITS: [string, (data: PptxChartData) => PptxChartData, string[]][] = [
 	['a whole parent removed', remove(0, 0), ALL.slice(2)],
 ];
 
-describe.each(['bar'] as const)('category rows of a %s chart', (kind) => {
+describe.each(['bar', 'sunburst', 'treemap'] as const)('category rows of a %s chart', (kind) => {
 	it.each(EDITS)('shows, saves and reopens %s alike', async (_name, edit, expected) => {
 		const { bytes } = await deck(kind);
 		const { handler, data } = await open(bytes);
@@ -131,4 +131,26 @@ it('keeps a parent of a renamed category where the file names it', async () => {
 	const zip = await JSZip.loadAsync(await handler.save(data.slides));
 	const xml = await zip.file(part)!.async('string');
 	expect(xml.match(/<c:v>(?:Q1|Q2|2025|2026)</gu)).toHaveLength(4);
+});
+
+it('keeps the rows of a sunburst that lack a leaf or a value', async () => {
+	const { bytes, part } = await deck('sunburst');
+	const zip = await JSZip.loadAsync(bytes);
+	const xml = await zip.file(part)!.async('string');
+	zip.file(
+		part,
+		xml
+			.replace('<cx:pt idx="1">Feb</cx:pt>', '')
+			.replace(/(<cx:numDim.*)<cx:pt idx="2">3<\/cx:pt>/su, '$1'),
+	);
+	const { handler, data } = await open(await zip.generateAsync({ type: 'uint8array' }));
+	const chart = chartOf(data);
+	expect(chart.chartData.series[0]).toMatchObject({
+		values: [1, 2, 0, 4],
+		blanks: [false, false, true, false],
+	});
+	chart.chartData = chartGridRemoveCategory(chart.chartData, 0)!;
+	const reopened = chartOf((await open(await handler.save(data.slides))).data).chartData;
+	expect(rows(reopened)).toEqual([' Q1 2025 2', 'Mar Q1 2026 0', 'Apr Q2 2026 4']);
+	expect(reopened.series[0]!.blanks).toEqual([false, true, false]);
 });

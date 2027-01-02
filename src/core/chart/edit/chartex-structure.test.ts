@@ -58,6 +58,19 @@ describe('ChartEx structural and data sheet edits', () => {
 		expect(edited.plotArea.series[0]!.dataLabels?.labels[0]?.index).toBe(2);
 		expect(edited.plotArea.series[0]!.dataLabels?.hidden).toEqual([3]);
 	});
+	it('passes the name of a parent on when the row that holds it is deleted', () => {
+		const space = of('treemap');
+		const parents = space.chartData.data[0]!.dimensions[0]!.levels[1]!;
+		const named = chartExSpaceDataSheet(space).categoryLevels[1]!;
+		parents.points = parents.points.filter(({ value }, i, all) => value !== all[i - 1]?.value);
+		const edited = applyChartExSpaceDataSheetEdits(space, [
+			{ kind: 'remove-category', category: 0 },
+		]);
+		const after = chartExSpaceDataSheet(reload(edited)).categoryLevels[1]!;
+		expect(named[0]).toBe(named[1]);
+		expect(after[0]).toBe(named[0]);
+		expect(after.filter(Boolean)).toEqual([...new Set(named)]);
+	});
 	it('adds independent series data and removes only unreferenced data', () => {
 		const space = of('clusteredColumn');
 		const added = addChartExSeries(space, 'Other');

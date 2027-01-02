@@ -4,6 +4,7 @@ import {
 	type ChartDataSheet,
 	type ChartDataSheetEdit,
 } from '../data-sheet';
+import { parentCacheWithoutRow } from '../category-levels';
 import type { ChartExData, ChartExDimension, ChartExLevel, ChartExSpace } from '../ex/model';
 import type { ChartCachePoint } from '../model-series';
 import {
@@ -137,7 +138,9 @@ export function applyChartExSpaceDataSheetEdits(
 										levelPoint(edit.category, edit.label),
 									);
 						if (edit.kind === 'remove-category')
-							return chartCacheWithoutRow<ChartCachePoint, ChartExLevel>(level, edit.category);
+							return numeric || l === 0
+								? chartCacheWithoutRow<ChartCachePoint, ChartExLevel>(level, edit.category)
+								: parentCacheWithoutRow<ChartCachePoint, ChartExLevel>(level, edit.category, row);
 						const added = numeric ? '0' : l === 0 ? next.categories.at(-1)! : '';
 						return chartCacheWithRow<ChartCachePoint, ChartExLevel>(
 							level,

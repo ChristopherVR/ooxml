@@ -1,4 +1,5 @@
 import { ownedParetoPercentages } from './chart-cx-histogram';
+import { chartDensePoints } from '../../../chart/point-limit';
 import { parseRegionValueColorPositions } from '../../../chart/region-map';
 // ChartEx facts come from the namespace-aware shared parser. Host-resolved paint and fonts are
 // supplied separately so PowerPoint retains its theme and raw geography-cache compatibility.
@@ -76,6 +77,11 @@ const exactDimension = (
 ) => data?.dimensions.find((d) => d.kind === kind && d.type?.trim() === type);
 const levelText = (dimension: ChartExDimension | undefined) =>
 	dimension?.levels.map((level) => level.points.map((point) => point.value.trim()));
+/** The levels of a hierarchy by row: a file names a parent, or a missing leaf, in some rows only. */
+const hierarchyText = (dimension: ChartExDimension | undefined) =>
+	dimension && dimension.levels.length > 1
+		? dimension.levels.map((level) => chartDensePoints(level, (point) => point.value.trim(), ''))
+		: undefined;
 function flags(visibility: ChartExLabelVisibility | undefined) {
 	return {
 		showVal: visibility ? visibility.value === true : undefined,
@@ -89,9 +95,15 @@ export function chartExFromNeutral(space: ChartExSpace, styled: Styled) {
 		const series = space.plotArea.series[index]!;
 		return series.data ?? space.chartData.data.find((data) => data.id === series.dataId);
 	};
-	const levels = levelText(
-		dimension(space.plotArea.series.length ? dataOf(0) : undefined, 'strDim', 'cat'),
+	const categories = dimension(
+		space.plotArea.series.length ? dataOf(0) : undefined,
+		'strDim',
+		'cat',
 	);
+	const layout = space.plotArea.series[0]?.layoutId;
+	const hierarchy =
+		layout === 'treemap' || layout === 'sunburst' ? hierarchyText(categories) : undefined;
+	const levels = hierarchy ?? levelText(categories);
 	const series = space.plotArea.series.map((source, index): PptxChartSeries => {
 		const values = levelText(dimension(dataOf(index), 'numDim', 'val'))?.[0]
 			?.map((value) => Number.parseFloat(value))
@@ -102,6 +114,16 @@ export function chartExFromNeutral(space: ChartExSpace, styled: Styled) {
 			name: source.tx?.value?.trim() || `Series ${index + 1}`,
 			values: values?.length ? values : [0],
 		};
+		// A row without a value keeps its place beside the labels of the hierarchy.
+		const sizes = hierarchy && dimension(dataOf(index), 'numDim', 'val')?.levels[0];
+		if (sizes) {
+			const rows = chartDensePoints(sizes, (point) => Number.parseFloat(point.value), Number.NaN);
+			const blanks = rows.map((value) => !Number.isFinite(value));
+			if (blanks.includes(true) && blanks.includes(false)) {
+				result.values = rows.map((value, row) => (blanks[row] ? 0 : value));
+				result.blanks = blanks;
+			}
+		}
 		if (source.layoutId === 'regionMap') {
 			const dim = exactDimension(dataOf(index), 'numDim', 'colorVal')?.levels[0];
 			if (dim) {
@@ -258,7 +280,7 @@ export function chartExFromNeutral(space: ChartExSpace, styled: Styled) {
 		categories:
 			space.plotArea.series[0]?.layoutId === 'regionMap'
 				? (levels?.[0] ?? [])
-				: (levels?.[0] ?? []).filter(Boolean),
+				: (hierarchy?.[0] ?? (levels?.[0] ?? []).filter(Boolean)),
 		categoryLevels: levels,
 		series,
 		hasDataLabels: space.plotArea.series.some((series) => {

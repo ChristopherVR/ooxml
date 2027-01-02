@@ -151,6 +151,12 @@ export function planChartExNeutralSave(
 	after: PptxChartData,
 ): ChartExEdit[] | undefined {
 	const probe = structuredClone(after);
+	// The values and the category levels both carry an added or removed row; the other edits are
+	// not mapped here yet, so they leave the part to the object-tree update.
+	if (
+		probe.structureEdits?.every(({ kind }) => kind === 'add-category' || kind === 'remove-category')
+	)
+		delete probe.structureEdits;
 	const edits: ChartExEdit[] = [];
 	planTitle(before, probe, edits);
 	planLegend(before, probe, edits);
