@@ -72,14 +72,15 @@ function cellNear(view: EditorView, canvas: HTMLElement, x: number, y: number, r
 	return undefined;
 }
 
+/** The page is whole pixels wide: the zoom is exact there. */
+const pageScale = ({ element }: CellHit): number =>
+	scaleOf(element.closest<HTMLElement>('.dve-print-page, .dve-paper') ?? element);
+
 /** The border on `side` of a cell. */
 export function borderOf(hit: CellHit, side: Exclude<BoxSide, 'top'>): TableBorder | undefined {
 	const slot = slotsOf(hit.table)[hit.row]?.[hit.index];
 	if (!slot) return undefined;
-	// The page is whole pixels wide: the zoom is exact there.
-	const scale = scaleOf(
-		hit.element.closest<HTMLElement>('.dve-print-page, .dve-paper') ?? hit.element,
-	);
+	const scale = pageScale(hit);
 	if (side === 'bottom') {
 		const rows = Number(slot.cell.attrs.rowspan) || 1;
 		const index = Math.min(hit.table.childCount, hit.row + rows) - 1;
@@ -123,7 +124,10 @@ export function borderAt(
  * The table's grid columns in twips as they are drawn, or undefined when that is what its grid says
  * (AutoFit, a width in percent or a table of another editor can draw them otherwise).
  */
-export function drawnColumns(view: EditorView, { hit, scale }: TableBorder): number[] | undefined {
+export function drawnColumns(
+	view: EditorView,
+	{ hit, scale }: Pick<TableBorder, 'hit' | 'scale'>,
+): number[] | undefined {
 	const stored = gridOf(hit.table);
 	const { tableLayout, widthPercent, layoutGrid } = hit.table.attrs;
 	// A fixed table has the columns of its layout, whatever view draws it.
@@ -161,4 +165,32 @@ export function drawnColumns(view: EditorView, { hit, scale }: TableBorder): num
 	const same = stored?.every((width, k) => Math.abs(width - widths[k]!) <= SAME_WIDTH_TWIPS);
 	// Columns too narrow for the space around their cells cannot be what is drawn.
 	return same || widths.some((width) => width <= 4 * spacing) ? undefined : widths;
+}
+
+/**
+ * The columns of the table at `tablePos` as `drawnColumns` gives them, for a command instead of a
+ * pointer: from the drawn `pages` in Print Layout, or else from the editing surface. Undefined too
+ * when no page with the table is drawn now.
+ */
+export function columnsDrawnAt(
+	view: EditorView,
+	tablePos: number,
+	pages: HTMLElement | undefined,
+): number[] | undefined {
+	const surface = view.nodeDOM(tablePos);
+	const ids = new Set<unknown>();
+	for (const row of view.state.doc.nodeAt(tablePos)?.children ?? [])
+		for (const cell of row.children) ids.add(cell.firstChild?.attrs.id);
+	const cells = pages
+		? [...pages.querySelectorAll<HTMLElement>('.dve-print-cell')].filter(({ dataset }) =>
+				ids.has(dataset.mergeOrigin ?? dataset.tableCellParagraph),
+			)
+		: surface instanceof HTMLElement
+			? surface.querySelectorAll('td')
+			: [];
+	for (const cell of cells) {
+		const hit = hitCell(view, cell);
+		if (hit?.tablePos === tablePos) return drawnColumns(view, { hit, scale: pageScale(hit) });
+	}
+	return undefined;
 }

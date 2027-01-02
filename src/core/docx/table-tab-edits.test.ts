@@ -97,6 +97,33 @@ describe('Word table contextual operations', () => {
 		expect(fixedTableGrid(resized)).toEqual(expected);
 	});
 
+	// Word 16 saves the columns 2373, 1280, 3273 and 2445 after `Column.Width = 64`.
+	it('keeps the other columns of a percentage table where they are drawn', () => {
+		const grid = [1320, 700, 1820, 1360];
+		const row = grid.map((value) => ({ ...width(value), paragraphs: [] }));
+		const table: Table = {
+			type: 'table',
+			id: 'table',
+			widthPercent: 1,
+			grid: grid.map(twips),
+			rows: [row, structuredClone(row)],
+		};
+		const drawn = [2380, 1263, 3283, 2454];
+		const resized = resizeTableColumns(table, 1, 1, 9360, 1280, undefined, drawn);
+		expect(resized.grid).toEqual([2380, 1280, 3283, 2454]);
+		expect(resized.rows[1]?.map((cell) => cell.widthTwips)).toEqual(resized.grid);
+		// Without a page the saved grid is fitted to the width of the table.
+		const headless = resizeTableColumns(table, 1, 1, 9360, 1280);
+		expect(headless.grid).toEqual([2374, 1280, 3273, 2446]);
+		const { widthPercent: _share, ...rest } = table;
+		const absolute: Table = { ...rest, widthTwips: twips(9000) };
+		expect(resizeTableColumns(absolute, 1, 1, 9360, 1280).grid).toEqual([2285, 1280, 3150, 2354]);
+		// Columns of another table do not count.
+		expect(resizeTableColumns(table, 1, 1, 9360, 1280, undefined, [1, 2]).grid).toEqual(
+			headless.grid,
+		);
+	});
+
 	it('sizes the columns that a row leaves empty with the others', () => {
 		const table: Table = {
 			type: 'table',

@@ -1,4 +1,4 @@
-import { setTableLook, type Table } from 'ooxml-core/docx';
+import { setTableLook, twips, type Table } from 'ooxml-core/docx';
 import { dispatchTableEdit } from './table-edit-transaction';
 import { DEFAULT_TABLE_LOOK, type WordTableTools } from 'ooxml-core/docx/ui';
 import { twipsFromPixels } from 'ooxml-core/units';
@@ -16,6 +16,7 @@ import {
 import type { EditorView } from 'prosemirror-view';
 import { paragraphIdFactory } from './table-commands';
 import { toggleTableDraw } from './table-draw';
+import { columnsDrawnAt } from './table-resize-hit';
 import { restructureWith } from './table-restructure-commands';
 import type { TableTabAction } from './table-ribbon';
 import { openTableStyles } from './table-style-gallery';
@@ -173,6 +174,7 @@ export function runTableTabAction(
 						width,
 						value,
 						core.model.tableStyles,
+						columnsOnPage(core, view, pos),
 					),
 				);
 			} else {
@@ -219,6 +221,16 @@ export function runTableTabAction(
 	}
 }
 
+/** The columns as they are drawn now, when that is not what the grid of the table says. */
+const columnsOnPage = (core: EditorCore, view: EditorView, pos: number) =>
+	columnsDrawnAt(
+		view,
+		pos,
+		view === core.view && core.pages.viewMode === 'print'
+			? core.shell.printLayout?.element
+			: undefined,
+	);
+
 /**
  * Distribute Rows or Columns on a merged table: the selected grid rows or columns, or the whole
  * table when the selection is one cell, share their total evenly (Word 16 gives each row the same
@@ -233,7 +245,7 @@ function distributeMerged(
 	const pos = tableTabContext(view.state)?.pos;
 	restructureWith(
 		view,
-		({ skeleton, rect, selected }) => {
+		({ skeleton, rect, selected, tablePos }) => {
 			const whole = selected.length === 1;
 			if (key === 'distributeColumns') {
 				const last = (skeleton.grid?.length ?? 1) - 1;
@@ -247,7 +259,13 @@ function distributeMerged(
 				const range = whole
 					? { firstRow: 0, lastRow: skeleton.rows.length - 1, firstCol: 0, lastCol: last }
 					: rect;
-				const evened = uneven ? tools.distributeRowCells(skeleton, range) : undefined;
+				const drawn = columnsOnPage(core, view, tablePos);
+				const evened = uneven
+					? tools.distributeRowCells(
+							drawn ? { ...skeleton, grid: drawn.map(twips) } : skeleton,
+							range,
+						)
+					: undefined;
 				if (evened) return evened;
 				return tools.resizeTableColumns(
 					skeleton,
@@ -256,6 +274,7 @@ function distributeMerged(
 					twipsFromPixels(core.contentWidth()),
 					undefined,
 					core.model.tableStyles,
+					drawn,
 				);
 			}
 			const tableDOM = pos === undefined ? null : view.nodeDOM(pos);
