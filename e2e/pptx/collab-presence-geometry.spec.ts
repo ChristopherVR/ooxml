@@ -47,11 +47,14 @@ interface Box {
 }
 
 async function boxOf(locator: Locator): Promise<Box> {
-	const box = await locator.boundingBox();
-	if (!box) {
-		throw new Error('expected the located node to have a bounding box');
-	}
-	return box;
+	let box: Box | null = null;
+	// A node that a redraw replaces while it is measured has no box: measure the one that took its place.
+	await expect
+		.poll(async () => (box = await locator.boundingBox()), {
+			message: 'expected the located node to have a bounding box',
+		})
+		.not.toBeNull();
+	return box!;
 }
 
 async function openDeck(page: Page, roomId: string, name: string, sample: boolean): Promise<void> {
