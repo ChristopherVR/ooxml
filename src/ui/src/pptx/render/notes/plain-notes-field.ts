@@ -20,8 +20,8 @@ const MAX_STATES = 100;
 interface Shown {
 	text: string;
 	segments: TextSegment[];
-	/** It was typed, as what follows may be: a browser undoes that in one. */
-	isTyped: boolean;
+	/** Where it was typed, when it was: a browser undoes what is typed right after it with it. */
+	caret?: number | undefined;
 }
 
 /** A piece copied in the field, with its equations. */
@@ -67,7 +67,7 @@ export class PlainNotesField {
 	/** The field was filled with `segments`, and its own undo no longer goes further back. */
 	filled(text: string, segments: TextSegment[]): void {
 		this.#composed = undefined;
-		this.#shown = [{ text, segments, isTyped: false }];
+		this.#shown = [{ text, segments }];
 		this.#at = 0;
 	}
 
@@ -103,43 +103,61 @@ export class PlainNotesField {
 		const base = this.#composed ?? this.notes.segments();
 		if (!isComposing) this.#composed = undefined;
 		const found = /^history/u.test(input)
-			? this.#restored(text, input === 'historyRedo')
+			? this.#restored(text, caret, input === 'historyRedo')
 			: /^insertFrom/u.test(input)
 				? this.#pasted(base, text, caret)
 				: undefined;
 		const segments = found ?? editPlainNotes(base, text, caret);
 		if (!isComposing && !/^history/u.test(input)) {
-			this.#remember({ text, segments, isTyped: /^insert(?:Text|Comp)/u.test(input) });
+			const isTyped = /^insert(?:Text|Comp)/u.test(input);
+			this.#remember({ text, segments, caret: isTyped ? caret : undefined });
 		}
 		return { segments, end: found ? (caret ?? 0) : plainEditEnd(base, text, caret) };
 	}
 
 	#remember(shown: Shown): void {
 		const last = this.#shown[this.#at];
+		const from = last?.caret;
+		const { text, caret } = shown;
 		const isMore =
-			shown.isTyped &&
-			last?.isTyped &&
-			last.segments.filter(({ equationXml }) => equationXml).length ===
-				shown.segments.filter(({ equationXml }) => equationXml).length;
+			from !== undefined &&
+			caret !== undefined &&
+			caret > from &&
+			text.slice(0, from) + text.slice(caret) === last?.text;
 		this.#shown.splice(this.#at + (isMore ? 0 : 1), Number.POSITIVE_INFINITY, shown);
 		if (this.#shown.length > MAX_STATES) this.#shown.shift();
 		this.#at = this.#shown.length - 1;
 	}
 
 	/** The notes as they were when the field said `text`, or something near it. */
-	#restored(text: string, isRedo: boolean): TextSegment[] | undefined {
+	#restored(text: string, caret: number | undefined, isRedo: boolean): TextSegment[] | undefined {
 		const step = isRedo ? 1 : -1;
-		let best = -1;
-		let least = Number.POSITIVE_INFINITY;
-		for (let at = this.#at + step; this.#shown[at] && least > 0; at += step) {
-			const differs = difference(this.#shown[at]!.text, text);
-			if (differs < least) [best, least] = [at, differs];
+		const ahead: Shown[] = [];
+		for (let at = this.#at + step; this.#shown[at]; at += step) {
+			if (this.#shown[at]!.text === text) {
+				this.#at = at;
+				return this.#shown[at]!.segments;
+			}
+			ahead.push(this.#shown[at]!);
 		}
-		const shown = this.#shown[best];
-		if (!shown) return undefined;
-		// A browser undoes typing in pieces of its own.
-		if (least === 0) this.#at = best;
-		return least === 0 ? shown.segments : editPlainNotes(shown.segments, text);
+		// A browser undoes typing in pieces of its own. What it shows between two of these states gets a
+		// place there, for the steps that follow.
+		const now = this.#shown[this.#at];
+		if (!now) return undefined;
+		const near = [now, ...ahead].sort(
+			(a, b) => difference(a.text, text) - difference(b.text, text),
+		);
+		let segments: TextSegment[] | undefined;
+		for (const shown of near) {
+			const edited = editPlainNotes(shown.segments, text, caret);
+			segments ??= edited;
+			if (segmentsToPlainText(edited) !== text) continue;
+			segments = edited;
+			break;
+		}
+		if (isRedo) this.#at += 1;
+		this.#shown.splice(this.#at, 0, { text, segments: segments! });
+		return segments;
 	}
 
 	/** `base` with what was copied in this field, when that is what was pasted. */

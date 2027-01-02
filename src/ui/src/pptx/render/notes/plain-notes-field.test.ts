@@ -77,6 +77,34 @@ describe('an equation in the plain notes field', () => {
 		expect(notes()).toBe('If <x> b');
 	});
 
+	it('comes back when letters typed in two places and its deletion are undone and done again', () => {
+		const { edit, notes } = open([run('a '), equation('x'), run(' b')]);
+		edit('insertText', '1a [Equation] b', 1);
+		edit('insertText', '1a [Equation] b2', 16);
+		edit('deleteContentBackward', '1a  b2', 3);
+		edit('historyUndo', '1a [Equation] b2', 13);
+		// The browser took the letters as two steps.
+		edit('historyUndo', '1a [Equation] b', 15);
+		edit('historyRedo', '1a [Equation] b2', 16);
+		expect(notes()).toBe('1a <x> b2');
+		edit('historyRedo', '1a  b2', 3);
+		edit('historyUndo', '1a [Equation] b2', 13);
+		expect(notes()).toBe('1a <x> b2');
+	});
+
+	it('stays when a browser undoes what was typed before it in pieces', () => {
+		const { edit, notes } = open([equation('x')]);
+		for (const typed of ['[', '[z', '[zq']) edit('insertText', `${typed}[Equation]`, typed.length);
+		for (const left of ['[z', '[', '']) {
+			edit('historyUndo', `${left}[Equation]`, left.length);
+			expect(notes()).toBe(`${left}<x>`);
+		}
+		for (const typed of ['[', '[zq']) {
+			edit('historyRedo', `${typed}[Equation]`, typed.length);
+			expect(notes()).toBe(`${typed}<x>`);
+		}
+	});
+
 	it('is not made of the same characters that were typed, also after undo and redo', () => {
 		const { edit, notes } = open([run('If '), equation('x')]);
 		edit('deleteContentBackward', '');
