@@ -5,7 +5,10 @@ import type { MasterCellSource } from './edit-master-index';
 import { cells, editableCell, numeric } from './edit-geometry-admission';
 import { analyzeVisioFormula, evaluateVisioFormula, visioFormulaCachedValue } from './formula';
 import { executableCellFormula } from './cell-formula';
+import { visioPointGlueTarget } from './edit-connector-glue';
 import { indexCells } from './edit-recalculate-index';
+import { keepStaleCell } from './edit-stale-cells';
+import { unnamedReads } from './formula-unnamed-reads';
 
 interface MoveBinding {
 	instance?: Element;
@@ -156,6 +159,13 @@ export function prepareMasterMovePins(
 					fail('EDIT_PROTECTED_CELL', 'Protected or redirected master pins cannot be overridden.');
 			}
 			result.add(node);
+		}
+		// A point of the shape in the frame around it follows the pin, which its formula does not name.
+		for (const { node } of new Set(binding.cells.values())) {
+			check();
+			const formula = executableCellFormula(attribute(node, 'F'));
+			if (formula && !visioPointGlueTarget(formula) && unnamedReads(formula)?.known('pinx'))
+				keepStaleCell(instance, node);
 		}
 	}
 	// A separate page cache depending on an authorized pin still needs a broader proof.

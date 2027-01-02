@@ -5,6 +5,7 @@ import { cells, numeric } from './edit-geometry-cells';
 import { copy, shapesOf } from './edit-master-add';
 import { masterFormatTarget, requireMasterOwner } from './edit-master-target';
 import { openEditablePackage, writeEditedPackage } from './edit-package';
+import { takeStaleCells } from './edit-stale-cells';
 import { serializeEditedXml } from './edit-text';
 import {
 	applyVisioMasterFormat,
@@ -124,6 +125,7 @@ export async function editVsdxDocumentMaster(
 			changedParts: [],
 			diagnostics: [],
 		};
+	const stale = takeStaleCells(contents, `master ${edit.masterId}`, check);
 	const resized = plan?.sizes.length ? await resize(plan.sizes) : undefined;
 	if (resized) {
 		check();
@@ -176,6 +178,6 @@ export async function editVsdxDocumentMaster(
 	return {
 		bytes,
 		changedParts: [...new Set([...(resized?.changedParts ?? []), ...dirty.keys()])],
-		diagnostics: resized?.diagnostics ?? [],
+		diagnostics: [...(resized?.diagnostics ?? []), ...stale],
 	};
 }

@@ -1,4 +1,5 @@
 import { pageShapes } from './edit-instance-shape';
+import { besides } from './edit-instance-besides';
 import { instanceScope, localScope, type InstanceScope } from './edit-instance-scope';
 import type { InstanceSheet } from './edit-instance-sheet';
 import { sheetScope } from './edit-sheet-cells';
@@ -52,5 +53,6 @@ export async function memberScope(
 			'UNSUPPORTED_INSTANCE_EDIT',
 			'A stencil shape inside a group drawn on the page cannot be changed here.',
 		);
-	return { ...scope!, root: sheets[0]!, top: scope!.root, whole };
+	const read = await besides(scope!, root, template);
+	return { ...read, root: sheets[0]!, top: scope!.root, whole };
 }

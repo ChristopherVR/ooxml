@@ -7327,8 +7327,10 @@ An item here works within the scope it describes. It is not a claim of Office pa
       gets a refreshed cache, as Visio saves it. A page that holds an unglued connector no longer
       refuses formatting. A formula that follows more of a shape than the cells it names (a point
       through `PAR`, the length of a path, the size of a text) is refused where that changes and cannot be
-      worked out, so no follower keeps an old value unsaid
-      (`edit-follow-unnamed.test.ts`, with the values of Visio 16). A text field that shows a number
+      worked out (`edit-follow-unnamed.test.ts`, with the values of Visio 16). A data cell (`User`, `Prop`)
+      of the edited shape that reads another shape is worked out with it, and one that cannot be is
+      named in a `FORMULA_STALE` notice, as is what follows it on the page
+      (`edit-other-sheets.test.ts`, with the values of Visio 16, and `edit-stale-cells.test.ts`). A text field that shows a number
       which follows is saved with its new words (`edit-field-words.test.ts`). What stays refused is in the
       checklist. Evidence: 41 edits of 41 pages and
       31 edits of five drawings recorded in Visio 16

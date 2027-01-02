@@ -2397,9 +2397,11 @@ installed Visio 16 build is used to check that saved files open without repair.
         these follow unnamed changes, and one that uses `EVALCELL` with arguments or an unknown
         function. Between two shapes without a master, a move, turn or flip goes through and the
         point or angle keeps its old value, with the `FORMULA_STALE` notice.
-      - The cells of the edited stencil shape itself that take a point, an angle or a path of it, and
-        value cells (`User`, `Prop`) of it that no formula here can work out, keep their old value
-        without a notice.
+      - The cells of the edited shape itself that take a point, an angle or a path of it, and data
+        cells (`User`, `Prop`) of it that no formula here can work out, keep their old value, with the
+        `FORMULA_STALE` notice. The notice names what follows them on the same page, but not a formula
+        on another page or one that only a master defines. Resizing a master in a stencil that is open
+        by itself gives no notice, since that editor has no place for one.
       - A control handle drag, a shape action, a Behavior change and a deleted ShapeSheet row do not
         work out other shapes that read them, also through a lookup. Deleting a shape that a stencil
         shape reads is refused.

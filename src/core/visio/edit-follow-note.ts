@@ -1,7 +1,7 @@
 import { recalculateFollowers } from './edit-follow';
-import { addChanged, closestShape, type ChangedCells } from './edit-follow-page';
+import { closestShape, referenceNames } from './edit-cell-names';
+import { addChanged, type ChangedCells } from './edit-follow-page';
 import type { MasterTemplate } from './edit-text-instance';
-import { rowReferenceNames } from './row-reference-names';
 import { attribute } from './sheet';
 
 /** Every cell of the page with the value it holds. */
@@ -11,19 +11,6 @@ function cellValues(root: Element): Map<Element, string> {
 		if (node.localName === 'Cell')
 			values.set(node, `${attribute(node, 'V') ?? ''}\0${attribute(node, 'E') ?? ''}`);
 	return values;
-}
-
-/** The names formulas know a cell by. */
-function referenceNames(node: Element): string[] {
-	const name = attribute(node, 'N') ?? '';
-	const parent = node.parentNode as Element;
-	if (parent.localName === 'Shape') return [name];
-	const section = (parent.localName === 'Row' ? parent.parentNode : parent) as Element;
-	const kind = attribute(section, 'N') ?? '';
-	const index = attribute(section, 'IX') ?? '0';
-	return parent.localName === 'Row'
-		? rowReferenceNames(kind, index, attribute(parent, 'IX'), attribute(parent, 'N'), name)
-		: [`${kind === 'Geometry' ? `Geometry${Number(index) + 1}` : kind}.${name}`];
 }
 
 /**

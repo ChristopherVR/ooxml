@@ -23,6 +23,7 @@ import {
 	type InstanceFormulaWrite,
 } from './edit-instance-formula';
 import { internalConnectors, scaleInternalEnds } from './edit-instance-connectors';
+import { besides } from './edit-instance-besides';
 import { instanceScope, isGroupInstance } from './edit-instance-scope';
 import {
 	effectiveNode,
@@ -223,8 +224,9 @@ export async function applyInstanceGeometryEdit(
 ): Promise<readonly string[]> {
 	const root = roots.get(edit.pageId);
 	if (!root) fail('EDIT_TARGET_NOT_FOUND', 'Page does not exist.');
-	const scope = await instanceScope(root, edit.shapeId, template);
-	if (!scope) fail('EDIT_TARGET_NOT_FOUND', 'A unique top-level stencil shape is required.');
+	const alone = await instanceScope(root, edit.shapeId, template);
+	if (!alone) fail('EDIT_TARGET_NOT_FOUND', 'A unique top-level stencil shape is required.');
+	const scope = await besides(alone, root, template);
 	for (const member of scope.sheets.slice(1))
 		registerStencilShape(member.instance, member.template);
 	check();

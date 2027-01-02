@@ -22,6 +22,7 @@ import { convertVsdxToTemplate } from './save-template';
 import { serializeEditedXml } from './edit-text';
 import { masterTemplate, replaceScopedPlainText } from './edit-text-scope';
 import { measuresOwnText, refreshTextSizes, type TextSizeTarget } from './edit-text-size';
+import { takeStaleCells } from './edit-stale-cells';
 import { takeDeferredTextSizes } from './edit-text-size-formula';
 import { refreshLineJumpCaches } from './edit-line-jump-cache';
 import { registerConnectorSpacing } from './edit-connector-spacing';
@@ -1400,8 +1401,11 @@ async function runTransaction(
 	clock.fields.push(...fields);
 	clock.textSizes.push(...fields);
 	// Cells that measure text kept their caches while geometry was recalculated.
-	for (const [pageId, root] of roots)
+	for (const [pageId, root] of roots) {
 		for (const shapeId of takeDeferredTextSizes(root)) clock.textSizes.push({ pageId, shapeId });
+		// Data cells whose formula nothing here can work out kept theirs too.
+		formulaDiagnostics.push(...takeStaleCells(root, `page ${pageId}`, check));
+	}
 	// A recalculated cell of the page or document sheet is saved with the part that holds it.
 	const sheetParts = visioRecalculationContext(roots)?.sheetParts;
 	const sheetRoots = new Map<string, string>();

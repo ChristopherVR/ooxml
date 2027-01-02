@@ -1,3 +1,4 @@
+import { besides } from './edit-instance-besides';
 import { instanceScope, singleScope, type InstanceScope } from './edit-instance-scope';
 import { effectiveNode, instanceSheet, type InstanceCell } from './edit-instance-sheet';
 import type { MasterTemplate } from './edit-text-instance';
@@ -27,14 +28,17 @@ export async function sheetScope(
 	if (shape.hasAttribute('Master')) {
 		const scope = await instanceScope(root, shapeId, template);
 		if (!scope) fail('EDIT_TARGET_NOT_FOUND', 'A unique top-level stencil shape is required.');
-		return scope!;
+		return besides(scope!, root, template);
 	}
 	if (shape.hasAttribute('MasterShape'))
 		fail('UNSUPPORTED_INSTANCE_EDIT', 'Shapes inside a stencil instance cannot be changed here.');
-	if (own && ['Group', 'Foreign'].includes(attribute(shape, 'Type') ?? '')) return own(shape);
-	return singleScope(
-		instanceSheet(shape, shape.ownerDocument!.createElementNS(shape.namespaceURI, 'Shape')),
-	);
+	const scope =
+		own && ['Group', 'Foreign'].includes(attribute(shape, 'Type') ?? '')
+			? own(shape)
+			: singleScope(
+					instanceSheet(shape, shape.ownerDocument!.createElementNS(shape.namespaceURI, 'Shape')),
+				);
+	return besides(scope, root, template);
 }
 
 /** The cached number of a cell, or a refusal that names it. */

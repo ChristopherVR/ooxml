@@ -17,6 +17,7 @@ import { operationStep } from './memory-budget';
 import { serializeEditedXml } from './edit-text';
 import { masterTemplate } from './edit-text-scope';
 import { registerStencilShapes } from './edit-stencil-connector';
+import { takeStaleCells } from './edit-stale-cells';
 import { textTarget } from './edit-text-target';
 import type { VisioDocument, VisioShape } from './model';
 import { DEFAULTS, VisioPackageError, type VisioPackageLimits } from './package-common';
@@ -86,6 +87,8 @@ export async function measuresOwnText(
 	}
 }
 
+type Notices = ReturnType<typeof takeStaleCells>;
+
 /** Writes the sizes the text of `targets` gives them, or nothing when none changed. */
 async function resizeToText(
 	targets: readonly TextSizeTarget[],
@@ -93,7 +96,7 @@ async function resizeToText(
 	model: VisioDocument,
 	kept: string[],
 	budget: { limits: VisioPackageLimits; maxOutput: number; deadline: number; check: () => void },
-): Promise<{ bytes: Uint8Array; changed: string[]; resized: number } | undefined> {
+): Promise<{ bytes: Uint8Array; changed: string[]; resized: number; stale: Notices } | undefined> {
 	const { limits, maxOutput, deadline, check } = budget;
 	const { pkg, parts, pages } = await openEditablePackage(
 		source,
@@ -150,6 +153,7 @@ async function resizeToText(
 		}
 	};
 	const dirty = new Set<string>();
+	const stale: Notices = [];
 	let resized = 0;
 	for (const target of targets) {
 		check();
@@ -228,6 +232,7 @@ async function resizeToText(
 			}
 			roots.set(target.pageId, copy);
 			for (const page of touched) dirty.add(page);
+			stale.push(...takeStaleCells(copy, `page ${target.pageId}`, check));
 			++resized;
 		} catch (error) {
 			if (!(error instanceof VisioPackageError) || error.code.startsWith('LIMIT_')) throw error;
@@ -241,7 +246,12 @@ async function resizeToText(
 		parts.set(path, serializeEditedXml(roots.get(pageId)!, limits, check).bytes);
 		changed.push(path);
 	}
-	return { bytes: await writeEditedPackage(parts, maxOutput, deadline, check), changed, resized };
+	return {
+		bytes: await writeEditedPackage(parts, maxOutput, deadline, check),
+		changed,
+		resized,
+		stale,
+	};
 }
 
 /**
@@ -293,6 +303,7 @@ export async function refreshTextSizes<T extends Result>(
 				...result,
 				bytes,
 				changedParts: [...new Set([...result.changedParts, ...changed])],
+				diagnostics: [...result.diagnostics, ...work.stale],
 			};
 		}
 	} catch (error) {

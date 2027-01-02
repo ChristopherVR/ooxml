@@ -25,6 +25,7 @@ import {
 } from './formula-plain';
 import { visioPointGlueTarget } from './edit-connector-glue';
 import { deferTextSize, textSizeFormula } from './edit-text-size-formula';
+import { keepStaleCell } from './edit-stale-cells';
 import { framesBetween, readsOne, sheetsNamed, unnamedReads } from './formula-unnamed-reads';
 import { fail } from './package-common';
 import { attribute } from './sheet';
@@ -34,7 +35,8 @@ class Unevaluable extends Error {}
 
 /**
  * Sections whose cells are data, menus and scratch values: nothing is drawn from them directly.
- * A cache there that cannot be recomputed is left for Visio, which recalculates it on open; a
+ * A cache there that cannot be recomputed is left for Visio, which recalculates it on open, and
+ * the result says so (`edit-stale-cells.ts`); a
  * drawn cell that depends on one still fails, because its own value cannot be computed.
  */
 const PASSIVE = new Set([
@@ -426,6 +428,25 @@ export function recalculateInstanceCaches(
 		return result;
 	};
 	const strict = plains.size > 0 || !!scope.follow;
+	const keep = (cell: InstanceCell) => {
+		// What a menu command does is worked out when it is chosen: it has no value to be out of date.
+		if (cell.section?.name === 'Actions' && cell.name === 'Action') return;
+		keepStaleCell(scope.owner(cell).instance, (cell.local ?? cell.inherited)!);
+	};
+	// A point, an angle or a path of the shape itself follows cells its formula does not name.
+	if (!scope.follow)
+		for (const cell of scope.cells) {
+			if (affected.has(cell)) continue;
+			const source = effectiveFormula(cell);
+			if (!source) continue;
+			const own = attribute(cell.local, 'F');
+			const local = own !== undefined && own !== 'Inh';
+			const inputs = unnamedInputs(cell, source, (name, shapeId) => {
+				const item = scope.resolve(cell, name, shapeId, local);
+				return item ? [item] : [];
+			});
+			if (inputs.some((input) => affected.has(input))) keep(cell);
+		}
 	const writes: InstanceCacheWrite[] = [];
 	for (const cell of scope.cells) {
 		if (overrides.has(cell) || plains.has(cell) || !affected.has(cell)) continue;
@@ -442,7 +463,10 @@ export function recalculateInstanceCaches(
 				writes.push({ sheet: scope.owner(cell), cell, value: NaN, length: false, plain });
 				continue;
 			}
-			if (cell.section && PASSIVE.has(cell.section.name) && !strict && !units.size) continue;
+			if (cell.section && PASSIVE.has(cell.section.name) && !strict && !units.size) {
+				keep(cell);
+				continue;
+			}
 			fail(
 				'EDIT_UNSUPPORTED_DEPENDENCY',
 				cell.section?.name === 'Field'
@@ -461,7 +485,10 @@ export function recalculateInstanceCaches(
 			if (tainted.has(cell) && cell.section && PASSIVE.has(cell.section.name)) continue;
 		} catch (error) {
 			if (!(error instanceof Unevaluable)) throw error;
-			if (cell.section && PASSIVE.has(cell.section.name) && !strict) continue;
+			if (cell.section && PASSIVE.has(cell.section.name) && !strict) {
+				keep(cell);
+				continue;
+			}
 			fail(
 				'EDIT_UNSUPPORTED_DEPENDENCY',
 				`The shape computes ${cell.names[0]} with a formula this editor cannot evaluate.`,

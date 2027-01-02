@@ -1,6 +1,7 @@
 import { executableCellFormula } from './cell-formula';
 import { isRelationshipsOnly } from './container-relationships';
 import { isConnectedGlueCell } from './edit-connector-glue';
+import { closestShape } from './edit-cell-names';
 import { asksForSheet, followedFormula, PAGE_ID } from './edit-follow-lookups';
 import { looksUp, mayName, pageLookups, type PageLookup } from './edit-follow-members';
 import { canonicalCell } from './edit-formatting-lookups';
@@ -45,11 +46,6 @@ export type Reader = Pick<Source, 'node' | 'shape' | 'unit'>;
 export const refuse = (why: string): never => fail('EDIT_UNSUPPORTED_DEPENDENCY', why);
 const members = (shape: Element): Element[] =>
 	children(shape, 'Shapes').flatMap((container) => children(container, 'Shape'));
-export const closestShape = (node: Element): Element | undefined => {
-	let parent = node.parentNode as Element | null;
-	while (parent && parent.localName !== 'Shape') parent = parent.parentNode as Element | null;
-	return parent ?? undefined;
-};
 /** Adds cells to `changed` by every name a formula or an edit gives them. */
 export const addChanged = (changed: ChangedCells, id: string, names: Iterable<string>) => {
 	const set = changed.get(id) ?? new Set<string>();

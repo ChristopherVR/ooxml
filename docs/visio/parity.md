@@ -2130,6 +2130,9 @@ the pin, turn and flip of that shape and of the groups around it, a path functio
 with arguments follows whatever the named formula reads. These are not worked out between shapes here:
 the edit is refused when one of them may change, and goes through when none does. Between two shapes
 without a master a move, turn or flip keeps the old value with the `FORMULA_STALE` notice.
+The edited shape's own data cells (`User`, `Prop`) are worked out also when they read another shape
+(`edit-other-sheets.test.ts`). One that cannot be keeps its value, and the notice names it and what
+follows it on the page (`edit-stale-cells.test.ts`).
 `EVALCELL(cell)` is the value of the cell, and `DEPENDSON` is always FALSE. The values are in
 `edit-follow-unnamed.test.ts`. A size that a following shape takes from its own text is measured
 again, as after a text edit. A text field that shows a number which follows the edit is saved with
