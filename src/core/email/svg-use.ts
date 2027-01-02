@@ -16,6 +16,19 @@ export const USE_LIMITS = {
 	scanned: 20_000,
 } as const;
 
+/**
+ * The characters a copy of `element` itself has to be read from again: its attributes and its text.
+ * A picture's address is not read twice.
+ */
+export function markupLength(element: Element): number {
+	let length = 0;
+	for (const { name, value } of Array.from(element.attributes))
+		if (name !== 'href') length += value.length;
+	for (const node of Array.from(element.childNodes))
+		if (node.nodeType === 3) length += node.nodeValue?.length ?? 0;
+	return length;
+}
+
 const children = (element: Element): Element[] =>
 	Array.from(element.childNodes).filter((node): node is Element => node.nodeType === 1);
 
@@ -25,7 +38,11 @@ export class UseExpander {
 	#uses = 0;
 	#copied = 0;
 
-	constructor(root: Element) {
+	constructor(
+		root: Element,
+		/** The characters the copies of a message may still hold. */
+		readonly budget: { copied: number },
+	) {
 		const ids = this.#ids;
 		const stack = [root];
 		for (let seen = 0, next = stack.pop(); next; next = stack.pop()) {
@@ -55,12 +72,16 @@ export class UseExpander {
 		const symbol = target.localName === 'symbol' ? target : undefined;
 		const sources = symbol ? children(symbol) : [target];
 		let count = 0;
+		let length = 0;
 		const stack = [...sources];
 		for (let next = stack.pop(); next; next = stack.pop()) {
 			if (++count > USE_LIMITS.perUse) return undefined;
+			length += markupLength(next);
 			stack.push(...children(next));
 		}
-		if ((this.#copied += count) > USE_LIMITS.elements) return undefined;
+		if (length > this.budget.copied || (this.#copied += count) > USE_LIMITS.elements)
+			return undefined;
+		this.budget.copied -= length;
 		const group = use.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'g');
 		for (const source of sources) {
 			const copy = source.cloneNode(true) as Element;

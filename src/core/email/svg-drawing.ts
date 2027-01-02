@@ -4,6 +4,7 @@
 // percentages against the view box and collapsed white space. What the writer cannot draw is
 // taken out and reported. The markup is hostile input: sizes, references and nesting are bounded.
 
+import { DRAWING_PRESET_COLORS } from '../drawingml/preset-colors';
 import type { PdfImageResource } from '../pdf/write/index';
 import { parseDeclarations } from '../text/css-rules';
 import { cssColor, cssLength } from './css-values';
@@ -12,7 +13,7 @@ import { sheetDeclarations, type EmailStyleSheet } from './html-style';
 import type { PdfWriter } from './pdf-flow';
 import { onDemand } from './on-demand';
 import { svgXml } from './svg-markup';
-import { UseExpander } from './svg-use';
+import { markupLength, UseExpander } from './svg-use';
 
 type EmailDrawingInline = Extract<EmailInline, { kind: 'drawing' }>;
 
@@ -31,6 +32,8 @@ interface SvgContext {
 	elements: number;
 	/** Elements of pattern tiles a reader of the message may still have to draw. */
 	tiled: number;
+	/** Characters the copies made for `<use>`, patterns and masks may still hold. */
+	copied: number;
 	/** Set when something was left out of a drawing. */
 	simplified: boolean;
 }
@@ -38,11 +41,12 @@ interface SvgContext {
 /** The elements all drawings of a message may hold together. */
 export const MAX_DRAWING_ELEMENTS = 10_000;
 /** Bounds on what is read again for every shape that refers to it. */
-const MAX_REUSED_PATH = 4096;
+const MAX_REUSED_LENGTH = 4608;
 const MAX_REUSED_CHILDREN = 32;
 const MAX_GRADIENT_STOPS = 64;
 /** Elements the pattern tiles of a message may hold together, each counted as often as it repeats. */
 const MAX_TILED_ELEMENTS = 500_000;
+const MAX_COPIED_LENGTH = 2_000_000;
 
 const INHERITED = (
 	'color fill fill-opacity fill-rule stroke stroke-width stroke-opacity stroke-linecap ' +
@@ -69,7 +73,18 @@ const RESOURCES = new Set([
 ]);
 /** Drawn only where something refers to them; what refers to them is reported. */
 const UNUSED = new Set(['symbol', 'filter', 'view']);
+/** What others are drawn through or with: a part missing there changes what they look like. */
+const SERVERS = new Set([
+	'mask',
+	'pattern',
+	'clipPath',
+	'marker',
+	'linearGradient',
+	'radialGradient',
+]);
 const COLORS = new Set(['fill', 'stroke', 'stop-color', 'color']);
+/** Black for a colour that cannot be read. No value a message gives ends with a space. */
+const UNREADABLE = '#000000 ';
 /** The side of the view box a percentage is of: its width, its height or their mean. */
 const PERCENT_OF: readonly [string, 0 | 1 | 2][] = [
 	['x', 0],
@@ -127,7 +142,7 @@ class Preparation {
 	readonly images = new Map<string, PdfImageResource>();
 	/** Whether a shape is filled with a pattern or seen through a mask (`svg-servers`). */
 	served = false;
-	/** Masks and patterns that lost a part that cannot be drawn. */
+	/** The `SERVERS` that lost a part, or a colour, that cannot be drawn. */
 	readonly incomplete = new Set<Element>();
 	#stops = 0;
 	#reused = 0;
@@ -143,7 +158,7 @@ class Preparation {
 		height: number,
 	) {
 		this.view = viewSize(root) ?? viewBox(width, height);
-		this.#uses = new UseExpander(root);
+		this.#uses = new UseExpander(root, context);
 	}
 
 	run(inherited: Properties): void {
@@ -164,7 +179,7 @@ class Preparation {
 	#report(element: Element): void {
 		this.context.simplified = true;
 		for (let up: Node | null = element; up; up = up.parentNode)
-			if (up.nodeName === 'mask' || up.nodeName === 'pattern') this.incomplete.add(up as Element);
+			if (SERVERS.has(up.nodeName)) this.incomplete.add(up as Element);
 	}
 
 	#create(name: string): Element {
@@ -184,8 +199,7 @@ class Preparation {
 		if (!container && !styled && name !== 'image') return this.#drop(element);
 		if (name === 'stop' && ++this.#stops > MAX_GRADIENT_STOPS) return this.#drop(element);
 		if (reused) {
-			const length = (element.getAttribute('d') ?? element.getAttribute('points') ?? '').length;
-			if (++this.#reused > MAX_REUSED_CHILDREN || length > MAX_REUSED_PATH)
+			if (++this.#reused > MAX_REUSED_CHILDREN || markupLength(element) > MAX_REUSED_LENGTH)
 				return this.#drop(element);
 		}
 		const symbol = this.#symbols.get(element);
@@ -199,7 +213,9 @@ class Preparation {
 		if (own['font-size']) values['font-size'] = fontSize(own['font-size'], size);
 		if (!container && /^(?:hidden|collapse)$/.test(values.visibility ?? ''))
 			return this.#drop(element, false);
-		if (own.filter) this.context.simplified = true;
+		if (own.filter && own.filter !== 'none') this.#report(element);
+		if (name === 'stop' ? own['stop-color'] === UNREADABLE : styled && unreadable(values))
+			this.#report(element);
 		if (own.mask === 'none') delete own.mask;
 		if (own.mask || server) this.served = true;
 		for (const property of PROPERTIES) element.removeAttribute(property);
@@ -256,20 +272,23 @@ class Preparation {
 		return own;
 	}
 
-	/** A colour the writer reads: one it does not know is drawn black and reported. */
+	/** A colour the writer reads: one that cannot be read is drawn black and reported. */
 	#paint(value: string): string {
 		// The colour after a reference is for one that cannot be followed.
 		const reference = /^url\([^)]{0,512}\)/i.exec(value);
 		if (reference) return reference[0];
 		if (/^(?:none|currentcolor)$/i.test(value)) return value;
 		try {
-			this.context.writer.parseColor(value);
-			return value;
+			const color = this.context.writer.parseColor(value);
+			if (!color || Object.values(color).every(Number.isFinite)) return value;
 		} catch {
 			const color = cssColor(value);
-			if (!color) this.context.simplified = true;
-			return `#${color ?? '000000'}`;
+			if (color) return `#${color}`;
+			const name = value.toLowerCase();
+			if (Object.hasOwn(DRAWING_PRESET_COLORS, name)) return DRAWING_PRESET_COLORS[name]!;
 		}
+		this.context.simplified = true;
+		return UNREADABLE;
 	}
 
 	#percentages(element: Element, box: Box): void {
@@ -385,6 +404,13 @@ class Preparation {
 	}
 }
 
+/** Whether what is drawn with `values` has a colour that cannot be read. */
+const unreadable = (values: Properties) =>
+	['fill', 'stroke'].some((paint) => {
+		const value = /^currentcolor$/i.test(values[paint] ?? '') ? values.color : values[paint];
+		return value === UNREADABLE;
+	});
+
 /** A `font-size` in pixels against the parent's. */
 function fontSize(value: string, size: number): string {
 	const percent = /^(\d{1,6}(?:\.\d{1,6})?)%$/.exec(value);
@@ -440,6 +466,7 @@ export async function readEmailDrawings(
 		elements: MAX_DRAWING_ELEMENTS,
 		simplified: false,
 		tiled: MAX_TILED_ELEMENTS,
+		copied: MAX_COPIED_LENGTH,
 	};
 	const found = new Map<EmailInline, EmailDrawing>();
 	for (const inline of drawingInlines(blocks)) {

@@ -66,3 +66,42 @@ export class SvgBounds {
 		return left <= right ? [left, top, right - left, bottom - top] : NOTHING;
 	}
 }
+
+const LENGTH = /^([+-]?(?:\d{1,9}(?:\.\d{0,12})?|\.\d{1,12})(?:e[+-]?\d{1,2})?)(%|px)?$/i;
+
+/**
+ * The area of a pattern or mask in user space: shares of `box`, or without one lengths and
+ * percentages of `view`. `otherwise` has the sides it does not give.
+ */
+export function serverArea(
+	server: Element,
+	box: Bounds | undefined,
+	view: readonly number[],
+	otherwise: readonly string[],
+): Bounds | undefined {
+	const area = ['x', 'y', 'width', 'height'].map((name, index) => {
+		const match = LENGTH.exec((server.getAttribute(name) ?? otherwise[index]!).trim());
+		if (!match) return NaN;
+		const number = Number(match[1]) / (match[2] === '%' ? 100 : 1);
+		const side = index % 2;
+		if (box) return number * box[2 + side]! + (index < 2 ? box[side]! : 0);
+		return match[2] === '%' ? number * view[side]! : number;
+	});
+	return area.every(Number.isFinite) ? (area as Bounds) : undefined;
+}
+
+/**
+ * The tiles a viewer goes through to paint `box` with tiles of `width` by `height` set by `matrix`:
+ * those of the rectangle around the box in the space of the tiles, which a skew makes long.
+ */
+export function tilesOver(
+	[, , across, down]: Bounds,
+	[a, b, c, d]: AffineMatrix,
+	width: number,
+	height: number,
+): number {
+	const scale = Math.abs(a * d - b * c);
+	const columns = (Math.abs(d) * across + Math.abs(c) * down) / (scale * width) + 1;
+	const rows = (Math.abs(b) * across + Math.abs(a) * down) / (scale * height) + 1;
+	return columns * rows;
+}

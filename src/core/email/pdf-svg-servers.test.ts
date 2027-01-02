@@ -105,9 +105,53 @@ ${tiny}${USER}><rect width="1" height="1" fill="#2b6cb0"/></pattern>
 <text y="20" fill="url(#p)">Patterned</text><text y="40" fill="url(#e)">Empty</text>`,
 		);
 		expect(fills(page, '#2b6cb0')).toHaveLength(1);
-		expect(span(page, 'Patterned')).toBeDefined();
+		// Not in a colour of the pattern, which may be that of the paper.
+		expect(span(page, 'Patterned').color).toBe('#000000');
 		expect(span(page, 'Empty')).toBeDefined();
 		expect(omitted).toEqual(['drawing']);
+	});
+
+	it('gives its tiles ids that the message does not name', async () => {
+		const { named, server } = await prepare(
+			`<pattern id="p" width="20" height="10" ${USER}>${DOTS}</pattern>
+<rect width="100" height="40" fill="url(#p)"/><circle r="9" fill="url(#data-server-0)"/>
+<ellipse rx="9" ry="9" fill="url( '#data-server-1' )"/><path id="data-server-2" d="M0 0h9v9z"/>`,
+		);
+		const shape = named('rect').find((rect) => rect.getAttribute('width') === '100')!;
+		expect(shape.getAttribute('fill')).toBe('url(#data-server-3)');
+		expect(server(shape, 'fill')!.localName).toBe('pattern');
+		expect(server(named('circle')[0]!, 'fill')).toBeUndefined();
+	});
+
+	it('counts the tiles a skew or a wide outline makes', async () => {
+		const pattern = (size: number, transform = '') =>
+			`<pattern id="p" width="${size}" height="${size}" ${USER}${transform}>${DOTS}</pattern>`;
+		const tiled = async (content: string) => (await prepare(content)).named('pattern').length === 1;
+		const fill = '<path d="M0 0H100V100H0z" fill="url(#p)"/>';
+		const line = (width: number) =>
+			`<path d="M50 50h1v1" fill="none" stroke="url(#p)" stroke-width="${width}"/>`;
+		expect(await tiled(pattern(2) + fill)).toBe(true);
+		expect(await tiled(pattern(2, ' patternTransform="rotate(45)"') + fill)).toBe(true);
+		expect(await tiled(pattern(2, ' patternTransform="skewX(89)"') + fill)).toBe(false);
+		expect(await tiled(pattern(0.1) + line(1))).toBe(true);
+		expect(await tiled(pattern(0.1) + line(40))).toBe(false);
+	});
+
+	it('counts all that a copy has to be read from, not only its path', async () => {
+		const long = 'scale(1)'.repeat(20_000);
+		const shapes = '<path d="M0 0h1v1z" fill="url(#p)"/><path d="M0 0h1v1z" mask="url(#m)"/>';
+		const { named, simplified } = await prepare(
+			`<pattern id="p" width="9" height="9" ${USER}><rect width="5" height="5" transform="${long}"/></pattern>
+<mask id="m"><text y="9" fill="#fff">${'word '.repeat(30_000)}</text></mask>${shapes.repeat(50)}`,
+		);
+		// 160,000 and 150,000 characters each, of the 2,000,000 that are copied in a message.
+		expect(named('pattern').length + named('mask').length).toBeLessThanOrEqual(13);
+		expect(named('path')).toHaveLength(100);
+		expect(simplified).toBe(true);
+		const used = await prepare(
+			`<defs><rect id="r" width="5" height="5" transform="${long}"/></defs>${'<use href="#r"/>'.repeat(100)}`,
+		);
+		expect(used.named('rect').length).toBeLessThanOrEqual(13);
 	});
 });
 
@@ -152,11 +196,57 @@ describe('masks of svg drawings in mail bodies', () => {
 		}
 	});
 
+	it('leaves a mask out whose colours or parts cannot be read', async () => {
+		const white = '<rect width="200" height="100" fill="#fff"/>';
+		for (const mask of [
+			'<mask id="m"><rect width="200" height="100" fill="hsl(0 0% 100%)"/></mask>',
+			'<mask id="m" style="fill:var(--c, white)"><rect width="200" height="100"/></mask>',
+			'<g fill="rgb(var(--c))"><mask id="m"><rect width="200" height="100"/></mask></g>',
+			'<mask id="m" color="color(srgb 1 1 1)"><rect width="200" height="100" fill="currentColor"/></mask>',
+			// A gradient, and a clip path, that lie outside the mask.
+			`<linearGradient id="g"><stop stop-color="color(display-p3 1 1 1)"/></linearGradient>
+<linearGradient id="h" href="#g"/><mask id="m"><rect width="200" height="100" fill="url(#h)"/></mask>`,
+			`<clipPath id="c"><image href="#x"/></clipPath><mask id="m"><g clip-path="url(#c)">${white}</g></mask>`,
+			// Black that an inner mask no longer holds back, and a pattern that is no longer one.
+			`<mask id="i"><image href="#x"/></mask><mask id="m">${white}<rect width="200" height="100" mask="url(#i)"/></mask>`,
+			`<pattern id="p" width=".01" height=".01" ${USER}>${DOTS}</pattern><mask id="m"><rect width="200" height="100" fill="url(#p)"/></mask>`,
+		]) {
+			const { named, simplified } = await prepare(
+				`${mask}<text y="20" mask="url(#m)">Shown</text>`,
+			);
+			expect(named('text')[0]!.hasAttribute('mask'), mask).toBe(false);
+			expect(simplified, mask).toBe(true);
+		}
+	});
+
+	it('keeps a mask with any colour name of CSS, beside a colour that it does not use', async () => {
+		const { named, simplified } = await prepare(
+			'<mask id="m"><rect width="200" height="100" fill="WhiteSmoke"/></mask><text y="20" mask="url(#m)">Shown</text>',
+		);
+		expect(simplified).toBe(false);
+		expect(named('rect')[0]!.getAttribute('fill')).toBe('#F5F5F5');
+		const beside = await prepare(
+			`<mask id="m" color="hsl(1 1% 1%)">${DOTS}</mask><text y="20" mask="url(#m)">Shown</text>`,
+		);
+		expect(beside.named('text')[0]!.hasAttribute('mask')).toBe(true);
+	});
+
+	it('hides what a mask of no size covers, and ignores one of a size below zero', async () => {
+		const drawn = (width: string) =>
+			prepare(
+				`<mask id="m" maskUnits="userSpaceOnUse" width="${width}" height="9">${DOTS}</mask><circle r="9" mask="url(#m)"/>`,
+			);
+		expect((await drawn('0')).named('circle')).toHaveLength(0);
+		const below = await drawn('-1');
+		expect(below.named('circle')[0]!.hasAttribute('mask')).toBe(false);
+		expect(below.simplified).toBe(true);
+	});
+
 	it('stops masks that nest in themselves or fan out', async () => {
 		const own = await prepare(
 			`<mask id="m"><rect width="9" height="9" mask="url(#m)"/></mask><circle r="9" mask="url(#m)"/>`,
 		);
-		expect(own.named('mask')).toHaveLength(1);
+		expect(own.named('circle')[0]!.hasAttribute('mask')).toBe(false);
 		expect(own.simplified).toBe(true);
 		let masks = '';
 		for (let level = 0; level < 8; level++)

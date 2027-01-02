@@ -88,6 +88,24 @@ export const cases: readonly SecurityCase[] = [
 		expected: { omitted: ['drawing'] },
 	},
 	{
+		name: 'a mail cannot name the tiles that are made for its patterns',
+		limits: { ms: 3_000, heapMb: 384 },
+		run: () =>
+			print(
+				`<svg width="9" height="9"><pattern id="p" width="9" height="9">${'<path d="M0 0h1v1z"/>'.repeat(400)}</pattern><rect width="9" height="9" fill="url(#p)"/>${'<path d="M0 0h1v1z" fill="url(#data-server-0)"/>'.repeat(4500)}</svg>`,
+			),
+		expected: { omitted: [] },
+	},
+	{
+		name: 'the copies of a tile with a long transform are made within a budget',
+		limits: { ms: 4_000, heapMb: 384 },
+		run: () =>
+			print(
+				`<svg width="9" height="9"><pattern id="p" width="9" height="9"><path d="M0 0h1v1z" transform="${'scale(1)'.repeat(20_000)}"/></pattern>${'<path d="M0 0h1v1z" fill="url(#p)"/>'.repeat(2000)}</svg>`,
+			),
+		expected: { omitted: ['drawing'] },
+	},
+	{
 		name: 'gradients within a masked group are placed in linear time',
 		limits: { ms: 3_000, heapMb: 384 },
 		run() {
