@@ -5171,20 +5171,20 @@ An item here works within the scope it describes. It is not a claim of Office pa
       that waits; a save waits for what was asked before it (at most ten seconds behind typing). The
       bar and the progress line say so, take them back, and name one that could not run. They lapse
       when the load fails, another deck is opened or the deck becomes read-only, and Replace All also
-      when the bar closes or the query or the replacement changes. Evidence (written, not yet run): `find-replace-arrivals.test.ts`,
+      when the bar closes or the query or the replacement changes. Evidence: `find-replace-arrivals.test.ts`,
       `progressive-deck-controller.test.ts`, `progressive-commands.test.ts`,
       `waiting-deck-commands.test.tsx` (React), a test per binding and
       `e2e/pptx/progressive-editing.spec.ts`; the shared logic was checked with scripts (2027-01-02).
 - [x] **P3** A slide show started from the headless building blocks has a pen and asks about its ink at
       the end, in all five bindings: React and Svelte in their canvas block, Angular in the optional
       `pptx-building-blocks-show` block, Vue and plain JavaScript through the viewer their block runs.
-      Evidence (written, not yet run): `building-blocks-show-ink-contract.mjs` in each binding's
+      Evidence: `building-blocks-show-ink-contract.mjs` in each binding's
       building block tests, `e2e/pptx/building-blocks.spec.ts` (2027-01-02).
 - [x] **P3** The question about ink at the end of a show answers alike in all five PowerPoint viewers:
       Escape and the close button keep the ink (one Undo takes it back), a press outside answers
       nothing, and only Discard removes it. A key still held from the show answers nothing. A read-only
       deck cannot keep ink: its show ends with no question and without the ink. Desktop
-      PowerPoint was not measured. Evidence (written, not yet run): `presentation-ink-question.test.ts`,
+      PowerPoint was not measured. Evidence: `presentation-ink-question.test.ts`,
       `modal-focus.test.ts`, a dialog test per binding, `e2e/pptx/show-ink-question.spec.ts`
       (2027-01-02).
 

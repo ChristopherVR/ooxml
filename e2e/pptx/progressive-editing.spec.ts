@@ -222,11 +222,12 @@ test('Find follows the slides that arrive, and Replace All waits for the whole d
 	await goToSlide(page, PPTX_OPEN_LARGE);
 	await expect(shape(PPTX_OPEN_LARGE, 'last one')).toBeVisible();
 
-	// One undo step for the whole deck.
+	// One undo step for the whole deck, which shows the slide that Replace All was asked on.
 	await page.keyboard.press('Control+z');
-	await expect(shape(PPTX_OPEN_LARGE, 'shape 12')).toBeVisible();
-	await goToSlide(page, 1);
 	await expect(shape(1, 'shape 12')).toBeVisible();
+	await goToSlide(page, PPTX_OPEN_LARGE);
+	await expect(shape(PPTX_OPEN_LARGE, 'shape 12')).toBeVisible();
+	await expect(shape(PPTX_OPEN_LARGE, 'last one')).toHaveCount(0);
 });
 
 test('an edited deck whose last slide is damaged stays open and is offered as a copy', async ({
