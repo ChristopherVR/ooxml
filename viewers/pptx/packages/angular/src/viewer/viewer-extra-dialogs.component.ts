@@ -58,12 +58,12 @@ import { ViewerCustomShowsService } from './viewer-custom-shows.service';
 import { ViewerCustomizationService } from './viewer-customization.service';
 import { ViewerDialogsService } from './viewer-dialogs.service';
 import {
-	annotationMapToInkInserts,
 	buildEquationElement,
 	buildEquationSegment,
 	collectUsedFontFamilies,
 	countAnnotationStrokes,
 	resolveViewerExtraAddinStatus,
+	withAnnotationInk,
 } from './viewer-extra-dialogs-helpers';
 import { ViewerOptionsService } from './viewer-options.service';
 
@@ -301,12 +301,14 @@ export class ViewerExtraDialogsComponent {
 		this.svc.showKeepAnnotations.set(true);
 	}
 
-	/** Persist the pending presentation ink as `ink` elements on their slides. */
+	/** Persist the pending presentation ink as `ink` elements on their slides, in one undo step. */
 	onKeepAnnotations(): void {
 		const map = this.pendingAnnotations();
 		if (map) {
-			for (const { slideIndex, ink } of annotationMapToInkInserts(map)) {
-				this.editor.addElement(slideIndex, ink);
+			const slides = this.editor.slides();
+			const next = withAnnotationInk(slides, map);
+			if (next !== slides) {
+				this.editor.applyReplacement(next, 'Keep ink annotations');
 			}
 		}
 		this.pendingAnnotations.set(null);

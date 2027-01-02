@@ -9,6 +9,7 @@ import { translationsEn } from '../../../../../../src/ui/src/pptx/i18n';
 import { registerPptxWebControls } from '../../../../../../src/ui/src/pptx/web-components';
 import { componentSource } from './component-source.test-support';
 import { DialogFooterComponent } from './dialog-footer.component';
+import { KeepAnnotationsDialogComponent } from './keep-annotations-dialog.component';
 import { PasteOptionsToolbarComponent } from './paste-options-toolbar.component';
 
 beforeAll(() => {
@@ -84,6 +85,37 @@ describe('dialogs on the shared footer', () => {
 		for (const marker of markers) {
 			expect(source).toContain(marker);
 		}
+	});
+});
+
+describe('the question about ink', () => {
+	it('keeps the ink on Escape and the close button, and stays for a press outside', () => {
+		const dialog = TestBed.runInInjectionContext(
+			() => new KeepAnnotationsDialogComponent(),
+		) as unknown as {
+			keep: { subscribe(listener: () => void): void };
+			discard: { subscribe(listener: () => void): void };
+			leave(exit: string): void;
+		};
+		const seen: string[] = [];
+		dialog.keep.subscribe(() => seen.push('keep'));
+		dialog.discard.subscribe(() => seen.push('discard'));
+		dialog.leave('outside');
+		expect(seen).toStrictEqual([]);
+		dialog.leave('escape');
+		dialog.leave('close');
+		expect(seen).toStrictEqual(['keep', 'keep']);
+		dialog.leave('discard');
+		expect(seen.at(-1)).toBe('discard');
+	});
+
+	it('hears which way the modal was left', () => {
+		const source = componentSource(import.meta.dirname, 'keep-annotations-dialog.component.ts');
+		expect(source).toContain('(dismiss)="leave($event)"');
+		expect(source).toContain('[focusPanel]="true"');
+		const modal = componentSource(import.meta.dirname, 'modal-dialog.component.ts');
+		expect(modal).toContain("requestClose('escape')");
+		expect(modal).toContain("requestClose('outside')");
 	});
 });
 

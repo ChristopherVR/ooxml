@@ -26,6 +26,8 @@ afterEach(() => {
 });
 
 const discard = vi.fn();
+const keep = vi.fn();
+beforeEach(() => vi.clearAllMocks());
 
 it.each([
 	[
@@ -35,9 +37,10 @@ it.each([
 			isOpen
 			annotationCount={2}
 			slideCount={1}
-			onKeep={() => {}}
+			onKeep={keep}
 			onDiscard={discard}
 		/>,
+		true,
 	],
 	[
 		'keep the timings',
@@ -49,17 +52,28 @@ it.each([
 			onSave={() => {}}
 			onDiscard={discard}
 		/>,
+		false,
 	],
-])('asks whether to %s in a named modal dialog that Escape does not answer', async (_, dialog) => {
-	// The focus moves in a microtask.
-	await act(async () => root.render(dialog));
-	const panel = container.querySelector('[role="dialog"]')!;
-	expect(panel.getAttribute('aria-modal')).toBe('true');
-	const title = document.getElementById(panel.getAttribute('aria-labelledby')!);
-	expect(title?.textContent?.trim()).toBeTruthy();
-	expect(panel.contains(document.activeElement)).toBe(true);
-	document.activeElement!.dispatchEvent(
-		new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-	);
-	expect(discard).not.toHaveBeenCalled();
-});
+])(
+	'asks whether to %s in a named modal dialog where Escape discards nothing',
+	async (_, dialog, isKeeping) => {
+		// The focus moves in a microtask.
+		await act(async () => root.render(dialog));
+		const panel = container.querySelector('[role="dialog"]')!;
+		expect(panel.getAttribute('aria-modal')).toBe('true');
+		const title = document.getElementById(panel.getAttribute('aria-labelledby')!);
+		expect(title?.textContent?.trim()).toBeTruthy();
+		expect(panel.contains(document.activeElement)).toBe(true);
+		const escape = (repeat: boolean) =>
+			document.activeElement!.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'Escape', repeat, bubbles: true }),
+			);
+		// The press that ended the show, still held, answers nothing.
+		act(() => void escape(true));
+		act(() => (panel.parentElement as HTMLElement).click());
+		expect(keep).not.toHaveBeenCalled();
+		act(() => void escape(false));
+		expect(keep).toHaveBeenCalledTimes(isKeeping ? 1 : 0);
+		expect(discard).not.toHaveBeenCalled();
+	},
+);

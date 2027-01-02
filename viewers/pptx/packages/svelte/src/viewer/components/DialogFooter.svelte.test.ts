@@ -65,6 +65,26 @@ describe('dialogs on the shared footer', () => {
 		expect(ondiscard).toHaveBeenCalledOnce();
 	});
 
+	it('keepAnnotationsDialog keeps the ink on Escape, but not on a held one', () => {
+		const onkeep = vi.fn();
+		const ondiscard = vi.fn();
+		const target = open(KeepAnnotationsDialog as never, {
+			annotationCount: 3,
+			slideCount: 2,
+			onkeep,
+			ondiscard,
+		});
+		const dialog = target.querySelector<HTMLElement>('[role="alertdialog"]')!;
+		const escape = (repeat: boolean) =>
+			dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', repeat, bubbles: true }));
+		escape(true);
+		dialog.parentElement!.click();
+		expect(onkeep).not.toHaveBeenCalled();
+		escape(false);
+		expect(onkeep).toHaveBeenCalledOnce();
+		expect(ondiscard).not.toHaveBeenCalled();
+	});
+
 	it('signatureStrippedDialog closes from either footer action', () => {
 		const onclose = vi.fn();
 		const target = open(SignatureStrippedDialog as never, { signatureCount: 1, onclose });

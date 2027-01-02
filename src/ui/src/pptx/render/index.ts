@@ -1383,6 +1383,7 @@ export * from './presenter-show-lifecycle';
 // slide-number jump, blank screens, pointer tools) as one shared mapping so no
 // binding invents its own bindings.
 export * from './anchored-popup-position';
+export * from './presentation-ink-question';
 export * from './presentation-keymap';
 export * from './presenter-view-keys';
 // PowerPoint's Reading View: the deck at full window size with the editor

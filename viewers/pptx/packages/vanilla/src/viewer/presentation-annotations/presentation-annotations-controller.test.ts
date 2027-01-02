@@ -65,6 +65,33 @@ describe('createPresentationAnnotationsController', () => {
 		expect(controller.hasAnnotations()).toBeFalsy();
 	});
 
+	it('keeps the strokes on Escape, but not on a held one or a press outside', async () => {
+		const commitSlides = vi.fn();
+		const controller = createPresentationAnnotationsController({
+			doc: document,
+			t: createTranslator(),
+			getSlides: () => [slide('slide-1')],
+			commitSlides,
+		});
+		controller.setStrokes([stroke]);
+
+		const result = controller.finishPresentation();
+		await Promise.resolve();
+		const dialog = document.querySelector('.pptxv-keep-annotations [role="dialog"]')!;
+		expect(dialog.getAttribute('aria-label')).toBeTruthy();
+		expect(document.activeElement).toBe(dialog);
+		const escape = (repeat: boolean) =>
+			dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', repeat, bubbles: true }));
+		escape(true);
+		(dialog.parentElement as HTMLElement).click();
+		expect(dialog.isConnected).toBe(true);
+		escape(false);
+
+		await expect(result).resolves.toBe('kept');
+		expect(commitSlides).toHaveBeenCalledOnce();
+		expect(dialog.isConnected).toBe(false);
+	});
+
 	it('discards temporary strokes without changing slides', async () => {
 		const slides = [slide('slide-1')];
 		const commitSlides = vi.fn();

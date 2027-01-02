@@ -47,6 +47,28 @@ describe('dialogs on the shared footer', () => {
 		expect(wrapper.emitted('discard')).toHaveLength(1);
 	});
 
+	it('keepAnnotationsDialog keeps the ink however it is waved away, and stays for a press outside', async () => {
+		const wrapper = mount(KeepAnnotationsDialog, {
+			props: { open: true, annotationCount: 3, slideCount: 2 },
+			attachTo: document.body,
+		});
+		await new Promise((resolve) => {
+			setTimeout(resolve);
+		});
+		const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+		expect(document.activeElement).toBe(dialog);
+		const escape = (repeat: boolean) =>
+			dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', repeat, bubbles: true }));
+		escape(true);
+		dialog.parentElement!.click();
+		expect(wrapper.emitted('keep')).toBeUndefined();
+		escape(false);
+		dialog.querySelector<HTMLButtonElement>('header button')!.click();
+		expect(wrapper.emitted('keep')).toHaveLength(2);
+		expect(wrapper.emitted('discard')).toBeUndefined();
+		wrapper.unmount();
+	});
+
 	it('signatureStrippedDialog emits confirm and cancel from its footer', () => {
 		const wrapper = mount(SignatureStrippedDialog, {
 			props: { open: true, signatureCount: 1 },

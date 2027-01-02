@@ -7,13 +7,14 @@
  * Angular port of the React `KeepAnnotationsDialog` component
  * (`packages/react/src/viewer/components/KeepAnnotationsDialog.tsx`). Composes
  * {@link ModalDialogComponent}. Offers to persist the drawn annotations as ink
- * elements on their slides, or discard them. Dismissing the modal is treated as a
- * discard (exit) to match the React close semantics. Drops react-i18next in
- * favour of the English fallback copy.
+ * elements on their slides, or discard them. The shared `answerInkQuestion` decides what
+ * Escape, the close button and a press outside the dialog mean.
  */
 
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
+import { answerInkQuestion } from 'ooxml-ui/pptx';
+import type { InkQuestionExit } from 'ooxml-ui/pptx';
 
 import { DialogFooterComponent } from './dialog-footer.component';
 import type { DialogFooterActionSpec } from './dialog-footer.component';
@@ -28,7 +29,8 @@ import { ModalDialogComponent } from './modal-dialog.component';
 		<pptx-modal-dialog
 			[open]="open()"
 			[title]="'pptx.keepAnnotations.title' | translate"
-			(close)="discard.emit()"
+			[focusPanel]="true"
+			(dismiss)="leave($event)"
 		>
 			<div class="pptx-ng-keep">
 				<div class="pptx-ng-keep-badge">&#128393;</div>
@@ -43,7 +45,7 @@ import { ModalDialogComponent } from './modal-dialog.component';
 			<div footer>
 				<pptx-dialog-footer
 					[actions]="footerActions"
-					(action)="$event === 'keep' ? keep.emit() : discard.emit()"
+					(action)="leave($event === 'keep' ? 'keep' : 'discard')"
 				/>
 			</div>
 		</pptx-modal-dialog>
@@ -92,9 +94,18 @@ export class KeepAnnotationsDialogComponent {
 	/** How many slides carry those annotations. */
 	readonly slideCount = input<number>(0);
 
-	/** Fired when the user keeps the annotations as ink on the slides. */
+	/** Fired when the user keeps the annotations as ink on the slides (also on Escape). */
 	readonly keep = output<void>();
 
-	/** Fired when the user discards the annotations (also on dismiss). */
+	/** Fired when the user discards the annotations. */
 	readonly discard = output<void>();
+
+	protected leave(exit: InkQuestionExit): void {
+		const answer = answerInkQuestion(exit);
+		if (answer === 'keep') {
+			this.keep.emit();
+		} else if (answer === 'discard') {
+			this.discard.emit();
+		}
+	}
 }

@@ -107,6 +107,22 @@ describe('activateModalFocus', () => {
 		release();
 	});
 
+	it('takes an Escape that is held down without closing for it', () => {
+		const { panel } = setup();
+		const onEscape = vi.fn();
+		const release = activateModalFocus(panel, { onEscape });
+		const held = new KeyboardEvent('keydown', {
+			key: 'Escape',
+			repeat: true,
+			bubbles: true,
+			cancelable: true,
+		});
+		document.dispatchEvent(held);
+		expect(held.defaultPrevented).toBeTruthy();
+		expect(onEscape).not.toHaveBeenCalled();
+		release();
+	});
+
 	it('leaves Escape to an open select popup so the dialog stays open', () => {
 		const { panel } = setup();
 		const select = document.createElement('pptx-ui-select');

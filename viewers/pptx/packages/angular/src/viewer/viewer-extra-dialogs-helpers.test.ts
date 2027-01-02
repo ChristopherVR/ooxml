@@ -17,6 +17,7 @@ import {
 	collectUsedFontFamilies,
 	countAnnotationStrokes,
 	resolveViewerExtraAddinStatus,
+	withAnnotationInk,
 } from './viewer-extra-dialogs-helpers';
 
 function slideWith(elements: PptxElement[]): PptxSlide {
@@ -114,6 +115,18 @@ describe('annotationMapToInkInserts', () => {
 	it('skips strokes that cannot form an ink element (fewer than 2 points)', () => {
 		const map: SlideAnnotationMap = new Map([[0, [stroke({ points: [{ x: 1, y: 1 }] })]]]);
 		expect(annotationMapToInkInserts(map)).toStrictEqual([]);
+	});
+});
+
+describe('withAnnotationInk', () => {
+	it('puts the kept strokes on their own slides, and returns the deck itself without any', () => {
+		const slides = [slideWith([]), slideWith([])];
+		const next = withAnnotationInk(slides, new Map([[1, [stroke(), stroke({ id: 'l' })]]]));
+		expect(next[0]).toBe(slides[0]);
+		expect(next[1].elements.map((element) => element.type)).toStrictEqual(['ink', 'ink']);
+		expect(slides[1].elements).toHaveLength(0);
+		expect(withAnnotationInk(slides, new Map())).toBe(slides);
+		expect(withAnnotationInk(slides, new Map([[7, [stroke()]]]))).toBe(slides);
 	});
 });
 

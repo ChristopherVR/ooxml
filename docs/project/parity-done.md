@@ -5011,6 +5011,13 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and slide show
 
+- [x] **P3** The question about ink at the end of a show answers alike in all five PowerPoint viewers:
+      Escape and the close button keep the ink (one Undo takes it back), a press outside answers
+      nothing, and only Discard removes it. A key still held from the show answers nothing. Desktop
+      PowerPoint was not measured. Evidence (written, not yet run): `presentation-ink-question.test.ts`,
+      `modal-focus.test.ts`, a dialog test per binding, `e2e/pptx/show-ink-question.spec.ts`
+      (2027-01-02).
+
 - [x] **P3** Arabic letters on curved WordArt are joined in PDFs made from the page's drawing. The
       letters of text on a path are placed one by one, and each Arabic one now keeps the glyph of
       the form it takes in its word (from the font's features or its presentation forms), as on

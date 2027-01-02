@@ -1,12 +1,16 @@
-import { activateModalFocus } from 'ooxml-ui/pptx';
+import { activateModalFocus, answerInkQuestion } from 'ooxml-ui/pptx';
+import type { InkQuestionAnswer, InkQuestionExit } from 'ooxml-ui/pptx';
 
 import type { Translator } from '../i18n';
 import { appendDialogFooter } from '../ui/dialog-footer';
 import { mountPortal } from '../ui/portal';
 
-export type KeepAnnotationsChoice = 'keep' | 'discard';
+export type KeepAnnotationsChoice = InkQuestionAnswer;
 
-/** Open the exit prompt used when a slide show contains temporary ink. */
+/**
+ * Open the exit prompt used when a slide show contains temporary ink. `answerInkQuestion` decides
+ * what Escape means; a press outside the dialog answers nothing.
+ */
 export function promptKeepAnnotations(
 	doc: Document,
 	t: Translator,
@@ -22,6 +26,8 @@ export function promptKeepAnnotations(
 		dialog.setAttribute('aria-modal', 'true');
 		const title = doc.createElement('h2');
 		title.textContent = t('pptx.keepAnnotations.title');
+		dialog.setAttribute('aria-label', title.textContent);
+		dialog.tabIndex = -1;
 		const body = doc.createElement('div');
 		body.className = 'pptxv-parity-body';
 		body.textContent = t('pptx.keepAnnotations.description', {
@@ -31,24 +37,29 @@ export function promptKeepAnnotations(
 		const footer = doc.createElement('footer');
 		footer.className = 'pptxv-parity-footer';
 		let releaseFocus: (() => void) | undefined;
-		const finish = (choice: KeepAnnotationsChoice): void => {
-			releaseFocus?.();
-			backdrop.remove();
-			resolve(choice);
+		const leave = (exit: InkQuestionExit): void => {
+			const choice = answerInkQuestion(exit);
+			if (choice) {
+				releaseFocus?.();
+				backdrop.remove();
+				resolve(choice);
+			}
 		};
-		const actions = appendDialogFooter(
+		appendDialogFooter(
 			doc,
 			footer,
 			[
 				{ id: 'discard', label: t('pptx.keepAnnotations.discard') },
 				{ id: 'keep', label: t('pptx.keepAnnotations.keep'), variant: 'primary' },
 			],
-			(id) => finish(id === 'keep' ? 'keep' : 'discard'),
+			(id) => leave(id === 'keep' ? 'keep' : 'discard'),
 		);
 		dialog.append(title, body, footer);
 		backdrop.append(dialog);
 		mountPortal(doc, t, backdrop);
-		releaseFocus = activateModalFocus(dialog, { onEscape: () => finish('discard') });
-		queueMicrotask(() => actions.focusAction('keep'));
+		releaseFocus = activateModalFocus(dialog, {
+			initialFocus: dialog,
+			onEscape: () => leave('escape'),
+		});
 	});
 }

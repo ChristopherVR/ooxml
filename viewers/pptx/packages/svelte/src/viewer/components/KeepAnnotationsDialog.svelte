@@ -1,6 +1,7 @@
 <script lang="ts">
 	import PenTool from '@lucide/svelte/icons/pen-tool';
-	import { activateModalFocus } from 'ooxml-ui/pptx';
+	import { activateModalFocus, answerInkQuestion } from 'ooxml-ui/pptx';
+	import type { InkQuestionExit } from 'ooxml-ui/pptx';
 
 	import { useTranslator } from '../../i18n/context';
 	import DialogFooter from './DialogFooter.svelte';
@@ -14,9 +15,20 @@
 		$props();
 	const t = useTranslator();
 
-	// Escape does nothing here: the same key ended the show, and held down it would discard the ink.
+	// A press outside the dialog answers nothing.
+	function leave(exit: InkQuestionExit): void {
+		const answer = answerInkQuestion(exit);
+		if (answer === 'keep') {
+			onkeep();
+		} else if (answer === 'discard') {
+			ondiscard();
+		}
+	}
 	function modalFocus(node: HTMLElement): { destroy(): void } {
-		const release = activateModalFocus(node, { initialFocus: node, onEscape: () => undefined });
+		const release = activateModalFocus(node, {
+			initialFocus: node,
+			onEscape: () => leave('escape'),
+		});
 		return { destroy: release };
 	}
 </script>
@@ -53,7 +65,7 @@
 						icon: 'pen',
 					},
 				]}
-				onaction={(id) => (id === 'keep' ? onkeep() : ondiscard())}
+				onaction={(id) => leave(id === 'keep' ? 'keep' : 'discard')}
 			/>
 		</footer>
 	</section>

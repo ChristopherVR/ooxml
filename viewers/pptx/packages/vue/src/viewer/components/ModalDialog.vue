@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { X } from '@lucide/vue';
 import { activateModalFocus } from 'ooxml-ui/pptx';
-import type { ViewerDialogRegionId } from 'ooxml-ui/pptx';
+import type { ModalCloseReason, ViewerDialogRegionId } from 'ooxml-ui/pptx';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -21,7 +21,7 @@ import ViewerRegion from './ViewerRegion.vue';
  *  - Renders a full-screen backdrop plus a centered panel with a header
  *    (title + close `×`), a default `<slot>` for the body, and a `footer`
  *    slot for action buttons.
- *  - Emits `close` on backdrop click, on the `×` button, and on `Escape`.
+ *  - Emits `close` on backdrop click, on the `×` button, and on `Escape`; `dismiss` says which.
  *
  * The component is presentational: the parent owns the `open` flag and
  * decides what `close` means (typically setting `open` back to `false`).
@@ -46,6 +46,8 @@ const props = defineProps<{
 	closeDisabled?: boolean;
 	/** Expose an in-flight action to assistive technology. */
 	busy?: boolean;
+	/** Start with the focus on the dialog itself, where a key that is still held presses nothing. */
+	focusPanel?: boolean;
 	/**
 	 * The host-replaceable region this dialog is (`dialog.share`, ...). When the
 	 * host registered a renderer for it, the frame (backdrop, title, close
@@ -56,25 +58,29 @@ const props = defineProps<{
 
 const emit = defineEmits<{
 	(e: 'close'): void;
+	/** The same moment as `close`, for a dialog that does not treat every way out alike. */
+	(e: 'dismiss', reason: ModalCloseReason): void;
 }>();
 
 const { t, locale } = useI18n();
 
 const region = useRegion(() => props.region);
-const regionContext = computed(() => region.context(requestClose));
+const regionContext = computed(() => region.context(() => requestClose()));
 
-function requestClose(): void {
+function requestClose(reason: ModalCloseReason = 'close'): void {
 	if (props.closeDisabled) {
 		return;
 	}
+	emit('dismiss', reason);
 	emit('close');
 }
 
 // Swipe-down-to-dismiss for touch users — drag the header down past the
 // threshold to close. The drag is wired through the same composable the mobile
 // sheets use so the gesture feels identical.
-const { dragY, dragging, onPointerDown, onPointerMove, onPointerUp } =
-	useSheetDismissDrag(requestClose);
+const { dragY, dragging, onPointerDown, onPointerMove, onPointerUp } = useSheetDismissDrag(() =>
+	requestClose(),
+);
 
 /**
  * Only start a header drag for touch/pen, and never when the gesture begins on
@@ -97,7 +103,9 @@ let releaseFocus: (() => void) | undefined;
 function onDocumentKeydown(event: KeyboardEvent): void {
 	if (props.open && !releaseFocus && event.key === 'Escape') {
 		event.preventDefault();
-		requestClose();
+		if (!event.repeat) {
+			requestClose('escape');
+		}
 	}
 }
 
@@ -107,7 +115,7 @@ function onDocumentKeydown(event: KeyboardEvent): void {
  * ever fires for the backdrop itself.
  */
 function onBackdropClick(): void {
-	requestClose();
+	requestClose('outside');
 }
 
 watch(
@@ -118,7 +126,10 @@ watch(
 		if (isOpen) {
 			await nextTick();
 			if (panelRef.value) {
-				releaseFocus = activateModalFocus(panelRef.value, { onEscape: requestClose });
+				releaseFocus = activateModalFocus(panelRef.value, {
+					initialFocus: props.focusPanel ? panelRef.value : null,
+					onEscape: () => requestClose('escape'),
+				});
 			}
 		}
 	},
@@ -172,7 +183,7 @@ onMounted(() => document.addEventListener('keydown', onDocumentKeydown));
 						class="pptx-vue-modal-close inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 max-md:h-11 max-md:w-11"
 						:aria-label="t('pptx.settings.close')"
 						:disabled="props.closeDisabled"
-						@click="requestClose"
+						@click="requestClose()"
 					>
 						<X class="h-4 w-4 max-md:h-6 max-md:w-6" aria-hidden="true" />
 					</button>

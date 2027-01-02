@@ -1,8 +1,11 @@
 /**
  * KeepAnnotationsDialog: Prompted when the user exits presentation mode
  * with ink annotations present. Offers to persist annotations as ink
- * elements on the respective slides, or discard them.
+ * elements on the respective slides, or discard them; the shared `answerInkQuestion` decides what
+ * Escape means. A press outside the dialog answers nothing.
  */
+import { answerInkQuestion } from 'ooxml-ui/pptx';
+import type { InkQuestionExit } from 'ooxml-ui/pptx';
 import React, { useId, useRef } from 'react';
 import { LuPenTool } from 'react-icons/lu';
 
@@ -36,8 +39,15 @@ export function KeepAnnotationsDialog({
 	const { t } = useTranslation();
 	const panelRef = useRef<HTMLDivElement>(null);
 	const titleId = useId();
-	// Escape does nothing here: the same key ended the show, and held down it would discard the ink.
-	useModalFocus(isOpen, panelRef, () => undefined, panelRef);
+	const leave = (exit: InkQuestionExit): void => {
+		const answer = answerInkQuestion(exit);
+		if (answer === 'keep') {
+			onKeep();
+		} else if (answer === 'discard') {
+			onDiscard();
+		}
+	};
+	useModalFocus(isOpen, panelRef, () => leave('escape'), panelRef);
 
 	if (!isOpen) {
 		return null;
@@ -90,7 +100,7 @@ export function KeepAnnotationsDialog({
 								icon: 'pen',
 							},
 						]}
-						onAction={(id) => (id === 'keep' ? onKeep() : onDiscard())}
+						onAction={(id) => leave(id === 'keep' ? 'keep' : 'discard')}
 					/>
 				</div>
 			</div>

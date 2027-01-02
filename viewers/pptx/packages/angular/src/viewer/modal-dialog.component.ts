@@ -40,6 +40,7 @@ import {
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { activateModalFocus } from 'ooxml-ui/pptx';
+import type { ModalCloseReason } from 'ooxml-ui/pptx';
 
 import { IsMobileService } from './is-mobile';
 
@@ -288,8 +289,14 @@ export class ModalDialogComponent {
 	/** Expose an in-flight action to assistive technology. */
 	readonly busy = input(false);
 
+	/** Start with the focus on the dialog itself, where a key that is still held presses nothing. */
+	readonly focusPanel = input(false);
+
 	/** Fired on backdrop click, the `×` button, and `Escape`. */
 	readonly close = output<void>();
+
+	/** The same moment as `close`, for a dialog that does not treat every way out alike. */
+	readonly dismiss = output<ModalCloseReason>();
 
 	/** Reactive viewport / pointer flags (drives the bottom-sheet layout). */
 	protected readonly mobile = inject(IsMobileService);
@@ -307,16 +314,20 @@ export class ModalDialogComponent {
 			this.releaseFocus?.();
 			this.releaseFocus =
 				open && panel
-					? activateModalFocus(panel, { onEscape: () => this.requestClose() })
+					? activateModalFocus(panel, {
+							initialFocus: this.focusPanel() ? panel : null,
+							onEscape: () => this.requestClose('escape'),
+						})
 					: undefined;
 		});
 		inject(DestroyRef).onDestroy(() => this.releaseFocus?.());
 	}
 
-	requestClose(): void {
+	requestClose(reason: ModalCloseReason = 'close'): void {
 		if (this.closeDisabled()) {
 			return;
 		}
+		this.dismiss.emit(reason);
 		this.close.emit();
 	}
 
@@ -325,7 +336,7 @@ export class ModalDialogComponent {
 	 * stopped in the template, so this only ever fires for the backdrop itself.
 	 */
 	onBackdropClick(): void {
-		this.requestClose();
+		this.requestClose('outside');
 	}
 
 	// ── Swipe-down-to-dismiss (touch/pen only) ─────────────────────────────────

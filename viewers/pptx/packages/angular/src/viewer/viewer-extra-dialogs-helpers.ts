@@ -131,6 +131,23 @@ export function annotationMapToInkInserts(map: SlideAnnotationMap): AnnotationIn
 	return inserts;
 }
 
+/** The slides with the kept ink of a show on them, for one edit; `slides` itself without any. */
+export function withAnnotationInk(
+	slides: readonly PptxSlide[],
+	map: SlideAnnotationMap,
+): readonly PptxSlide[] {
+	const inserts = annotationMapToInkInserts(map).filter(({ slideIndex }) => slides[slideIndex]);
+	if (inserts.length === 0) {
+		return slides;
+	}
+	return slides.map((slide, index) => {
+		const ink = inserts.filter(({ slideIndex }) => slideIndex === index);
+		return ink.length === 0
+			? slide
+			: { ...slide, elements: [...slide.elements, ...ink.map((insert) => insert.ink)] };
+	});
+}
+
 /**
  * Real runtime availability for the Options > Add-ins pane, for the catalog
  * ids this host can answer cheaply. Every other id (emfConverter,

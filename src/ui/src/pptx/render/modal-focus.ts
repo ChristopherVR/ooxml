@@ -79,7 +79,10 @@ export function activateModalFocus(
 			}
 			event.preventDefault();
 			event.stopPropagation();
-			options.onEscape();
+			// Held since before the modal opened (the press that ended a show): no answer to it.
+			if (!event.repeat) {
+				options.onEscape();
+			}
 			return;
 		}
 		if (event.key !== 'Tab') {
