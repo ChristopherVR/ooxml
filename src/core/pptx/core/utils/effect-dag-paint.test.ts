@@ -33,6 +33,7 @@ describe('the effect graph of a style', () => {
 			{ glowColor: '#00FF00', glowRadius: 5 },
 			{ softEdgeRadius: 3 },
 			{ shadowColor: undefined },
+			{ effectListXml: {} },
 			{ dagDuotone: { color1: '#111111', color2: '#FFFFFF' } },
 		];
 		for (const edit of edits) {

@@ -2003,16 +2003,24 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (see the done list). Not painted as written, and listed per shape in
       `effectDagApproximations`: the scale and skew of `a:xfrm` and of an outer shadow, `a:effect`
       references to only the fill, line or children, `a:fill` and overlays that are not one solid
-      colour, `clrChange`, `alphaInv`, `alphaOutset`, preset shadows, and a reflection inside a
-      chain (it mirrors the finished picture). Not listed: a DAG with the same effect twice around
-      another one loses that order, because the object tree groups elements of one name (also when it
-      is saved). One list of effects is painted instead of the graph for a shape with 3-D
-      formatting or effects of its line, a clipped shape that cannot be drawn unclipped, and after
-      an effect or the theme colours were changed. SVG and PDF exports without a browser always
-      paint the list and warn about it. Morph fades between two graphs instead of moving their layers,
-      and video posters do not paint one. An edited effect is saved as an `a:effectLst` next to the
-      old DAG, where the schema allows one of them. DAGs of text runs are kept, not painted. No
-      committed deck holds an effect DAG, and nothing was compared with PowerPoint output.
+      colour, `clrChange`, `alphaInv`, `alphaOutset`, preset shadows, a reflection inside a chain
+      (it mirrors the finished picture), and `alphaRepl` after a soft edge, shadow or glow (it
+      multiplies the alpha there). One list of effects is painted instead of the graph, and listed,
+      for lines, connectors, arcs and brackets, for a shape with 3-D formatting or effects of its
+      line, and for a graph that is too much work (more than eight blurs, glows and soft edges, or
+      too large for the size of the shape). Not listed: a DAG with the same effect twice around
+      another one loses that order, because the object tree groups elements of one name (also when
+      it is saved); `alphaRepl` leaves a translucent fill translucent; and an open custom path with
+      arrowheads, a clipped shape that cannot be drawn unclipped, and a shape whose size on the
+      slide (after resizing, or from its layout) is too much for its graph paint the list. The graph
+      filter covers the text of the shape too. Editing an effect, also in a shape whose DAG one list
+      paints, replaces the DAG by an `a:effectLst`: it keeps one effect of each kind and a
+      one-colour overlay, and drops chains, further effects of a kind, blends, offsets, references,
+      alpha masks and colour operations (grayscale, duotone, luminance, hue, tint, alpha). Undo
+      brings the DAG back. SVG and PDF exports without a browser always paint the list and warn
+      about it. Morph fades between two graphs instead of moving their layers, and video posters do
+      not paint one. DAGs of text runs are kept, not painted. No committed deck holds an effect DAG,
+      and nothing was compared with PowerPoint output.
 
 - [ ] **P2** A non-rectangular shape with a 3-D bevel, extrusion, material, light or turned camera
       still loses its outer shadow and glow (a clip-path cuts them off). One whose line has a shadow

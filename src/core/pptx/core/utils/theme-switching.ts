@@ -16,6 +16,7 @@
 import { normalizeHexColor } from '../../../color/color-primitives';
 import { applyDrawingColorTransforms } from '../color/color-transforms';
 import { resolveThemeColorRef, themeColorRefFromColorChoice } from '../color/theme-color-ref';
+import { recolorEffectDag } from '../core/builders/effect-dag-recolor';
 import type {
 	PptxSlide,
 	PptxElement,
@@ -208,7 +209,7 @@ function remapShapeStyleColors(
 		}
 	}
 
-	return patched;
+	return recolorEffectDag(style, patched, newColorMap);
 }
 
 /**
@@ -364,6 +365,13 @@ function remapElementColors(
 		// Group fill
 		if (element.groupFill) {
 			patched.groupFill = remapShapeStyleColors(element.groupFill, remap, newColorMap);
+		}
+		if (element.groupEffectStyle) {
+			patched.groupEffectStyle = remapShapeStyleColors(
+				element.groupEffectStyle,
+				remap,
+				newColorMap,
+			);
 		}
 	}
 

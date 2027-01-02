@@ -21,6 +21,15 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const presetShadowXml = shapeStyle.presetShadowName
 			? this.buildPresetShadowXml(shapeStyle)
 			: undefined;
+		// The overlay of a DAG has fields of its own; an edited DAG is saved as a list, with its overlay.
+		const overlay: ShapeStyle =
+			shapeStyle.effectDagXml && !shapeStyle.shapeFillOverlayColor
+				? {
+						shapeFillOverlayColor: shapeStyle.dagFillOverlayColor,
+						shapeFillOverlayOpacity: shapeStyle.dagFillOverlayOpacity,
+						shapeFillOverlayBlend: shapeStyle.dagFillOverlayBlend,
+					}
+				: shapeStyle;
 		writeShapeEffects(spPr, shapeStyle, {
 			outerShadowXml: presetShadowXml ? undefined : this.buildOuterShadowXml(shapeStyle),
 			presetShadowXml,
@@ -29,7 +38,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			softEdgeXml: this.buildSoftEdgeXml(shapeStyle),
 			reflectionXml: this.buildReflectionXml(shapeStyle),
 			blurXml: this.buildBlurXml(shapeStyle),
-			fillOverlayXml: this.buildFillOverlayXml(shapeStyle),
+			fillOverlayXml: this.buildFillOverlayXml(overlay),
 		});
 	}
 }

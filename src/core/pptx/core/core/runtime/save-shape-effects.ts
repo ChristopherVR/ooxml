@@ -50,23 +50,43 @@ export function writeShapeEffects(
 		return;
 	}
 
-	// The effect fields of an untouched DAG only approximate it, and a shape has one of the two
-	// (EG_EffectProperties): a list next to the DAG would be invalid.
-	if (!effectDagAsLoaded(shapeStyle) || effectChild(spPr, 'effectLst')) {
-		writeEffectList(spPr, shapeStyle, ctx);
-	}
-	writeEffectDag(spPr, shapeStyle);
+	writeEffectProperties(spPr, shapeStyle, ctx);
 	writeScene3d(spPr, shapeStyle);
 	writeShape3d(spPr, shapeStyle);
 }
 
-/** Write the `a:effectDag` child from the typed graph (preferred) or its preserved raw XML. */
-function writeEffectDag(spPr: XmlObject, shapeStyle: ShapeStyle): void {
+/**
+ * Write the effects as an `a:effectLst` or an `a:effectDag`: a shape has one of the two
+ * (EG_EffectProperties), and with both the DAG would win when the file is opened again.
+ *
+ * The effect fields of an untouched DAG only approximate it, so the DAG is written from the typed
+ * graph (preferred) or its preserved XML. An edited effect replaces the DAG by the list of effects
+ * that is painted from then on. Each way clears what an earlier save left in the retained `spPr`.
+ */
+function writeEffectProperties(
+	spPr: XmlObject,
+	shapeStyle: ShapeStyle,
+	ctx: ShapeEffectsContext,
+): void {
 	const effectDagXml = shapeStyle.effectDagTree
 		? serializeEffectDagContainer(shapeStyle.effectDagTree)
 		: shapeStyle.effectDagXml;
-	if (effectDagXml) {
+	if (!effectDagXml) {
+		writeEffectList(spPr, shapeStyle, ctx);
+		// A style replaced as a whole no longer knows of the DAG its `spPr` was read with.
+		if (effectChild(spPr, 'effectLst')) setEffectChild(spPr, 'effectDag', undefined);
+		return;
+	}
+	setEffectChild(spPr, 'effectLst', undefined);
+	if (!shapeStyle.effectDagPaint || effectDagAsLoaded(shapeStyle)) {
 		setEffectChild(spPr, 'effectDag', effectDagXml);
+		return;
+	}
+	setEffectChild(spPr, 'effectDag', undefined);
+	writeEffectList(spPr, shapeStyle, ctx);
+	if (!effectChild(spPr, 'effectLst')) {
+		// An empty list says "no effects"; without one a theme effect would come back.
+		setEffectChild(spPr, 'effectLst', {});
 	}
 }
 

@@ -675,9 +675,20 @@ describe('effect DAGs survive a save', () => {
 		expect(Object.keys(spPr)).toEqual(['a:effectDag']);
 	});
 
-	it('writes an edited effect', () => {
+	it('writes an edited effect as a list instead of the DAG', () => {
 		const spPr = writeEffects({ 'a:effectDag': dag }, { ...style(), glowColor: '#FF00FF' });
+		expect(Object.keys(spPr)).toEqual(['a:effectLst']);
 		const list = spPr['a:effectLst'] as XmlObject;
 		expect((list['a:glow'] as XmlObject)['a:srgbClr']).toMatchObject({ '@_val': 'FF00FF' });
+	});
+
+	it('brings the DAG back alone when the edit is undone after a save', () => {
+		const spPr = writeEffects({ 'a:effectDag': dag }, { ...style(), glowColor: '#FF00FF' });
+		expect(writeEffects(spPr, style())).toEqual({ 'a:effectDag': dag });
+	});
+
+	it('writes an explicit empty list when no effect is left', () => {
+		const none = { ...style(), glowColor: undefined, glowRadius: undefined, effectListXml: {} };
+		expect(writeEffects({ 'a:effectDag': dag }, none)).toEqual({ 'a:effectLst': {} });
 	});
 });

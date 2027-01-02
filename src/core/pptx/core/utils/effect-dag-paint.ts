@@ -1,9 +1,13 @@
 import type { EffectDagPaint, EffectPaintGraph } from '../types/effect-dag';
 import type { ShapeStyle } from '../types/shape-style';
 
-/** The style fields an effect of the shape itself sets, without the source nodes kept for saving. */
+/**
+ * The style fields an effect of the shape itself sets, without the source nodes kept for saving.
+ * `effectListXml` counts: a shape with a DAG has none until an effect is picked or taken away, also
+ * where the DAG had nothing of that kind (No Shadow).
+ */
 const EFFECT_FIELD =
-	/^(?:shadow|innerShadow|presetShadow|glow|softEdge|reflection|blur|dag|shapeFillOverlay)(?!.*Xml$)/u;
+	/^effectListXml$|^(?:shadow|innerShadow|presetShadow|glow|softEdge|reflection|blur|dag|shapeFillOverlay)(?!.*Xml$)/u;
 
 /** The effect fields of a style that holds an effect DAG, to compare with later. */
 export function effectFieldsOf(style: ShapeStyle): EffectDagPaint['loaded'] {
