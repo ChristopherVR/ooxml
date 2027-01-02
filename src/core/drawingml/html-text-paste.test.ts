@@ -179,6 +179,10 @@ describe('formulas in HTML', () => {
 			['where ', math, ' is ', 'big'],
 		]);
 		expect(read(`<p>where ${math}</p>`)).toEqual([['where']]);
+		const prefixed = '<m:math><m:mi>x</m:mi></m:math>';
+		expect(read(`<p>where ${prefixed} is</p>`, { math: true })).toEqual([
+			['where ', prefixed, ' is'],
+		]);
 	});
 
 	it('leaves out the drawing beside one, and nothing else that is hidden', () => {

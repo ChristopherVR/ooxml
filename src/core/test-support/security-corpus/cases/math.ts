@@ -2,6 +2,7 @@ import { convertLatexToOmml, convertOmmlToMathMl, parseOmml } from '../../../mat
 import { buildUpEquation, unicodeMathToLatex } from '../../../math/equation-tools';
 import { editableEquation } from '../../../math/linear-format';
 import { convertMathmlToOmml, mathmlText } from '../../../math/mathml-to-omml';
+import { htmlToDrawingParagraphs } from '../../../drawingml/html-text-paste';
 import type { SecurityCase } from '../case';
 
 export const cases: readonly SecurityCase[] = [
@@ -84,6 +85,7 @@ export const cases: readonly SecurityCase[] = [
 				`${'<mo>∑</mo>'.repeat(9_000)}<mi>x</mi>`,
 				`<mtable><mtr>${'<mtd/>'.repeat(5_000)}</mtr>${'<mtr/>'.repeat(5_000)}</mtable>`,
 				`${'<a>'.repeat(120)}${'</b>'.repeat(25_000)}`,
+				'<mtable><mtr><mtd columnspan="99999999" rowspan="99999999"/></mtr></mtable>',
 			].map((content) => {
 				const formula = `<math>${content}</math>`;
 				return [convertMathmlToOmml(formula) === undefined, mathmlText(formula).length];
@@ -94,6 +96,21 @@ export const cases: readonly SecurityCase[] = [
 			[true, 18_001],
 			[true, 0],
 			[true, 0],
+			[true, 0],
 		],
+	},
+	{
+		// Each start looks for its end, which none of them has.
+		name: 'formulas and marked text without an end are read in linear time',
+		limits: { ms: 3000, heapMb: 256 },
+		run: () => {
+			const formulas = '<m:math>'.repeat(40_000);
+			const marked = `<math><mi>${'<![CDATA['.repeat(25_000)}</mi></math>`;
+			return [
+				htmlToDrawingParagraphs(formulas, undefined, { math: true }).paragraphs.length,
+				convertMathmlToOmml(marked) === undefined || mathmlText(marked).length > 0,
+			];
+		},
+		expected: [0, true],
 	},
 ];

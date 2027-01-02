@@ -13,8 +13,21 @@ export const run = (text: string, properties?: OmmlNode): OmmlNode => ({
 export const upright = (text: string): OmmlNode => run(text, { 'm:sty': value('p') });
 export const words = (text: string): OmmlNode => run(text, { 'm:nor': value('1') });
 
+/** The named spaces of MathML, in eighteenths of an em. */
+const NAMED_SPACES = [
+	'veryverythin',
+	'verythin',
+	'thin',
+	'medium',
+	'thick',
+	'verythick',
+	'veryverythick',
+];
+
 /** A length in ems, for a space; `undefined` for one that cannot be told. */
 export function ems(length = ''): number | undefined {
+	const name = /^(?<name>[a-z]{4,13})mathspace$/u.exec(length.trim())?.groups?.['name'];
+	if (name) return (NAMED_SPACES.indexOf(name) + 1) / 18 || undefined;
 	const { size, unit } =
 		/^(?<size>-?\d{0,6}(?:\.\d{1,6})?)(?<unit>em|ex|px|pt)$/u.exec(length.trim())?.groups ?? {};
 	if (!size) return undefined;

@@ -138,13 +138,27 @@ function withNamedCharacters(markup: string): string {
 const withReadableRoot = (markup: string): string =>
 	markup.replace(/<math(?=[\s/>])/i, '<mml:math');
 
+/** CDATA sections, which HTML does not have, as the text they hold. */
+function withReadableCdata(markup: string): string {
+	let read = '';
+	let at = 0;
+	for (;;) {
+		const start = markup.indexOf('<![CDATA[', at);
+		const end = start < 0 ? -1 : markup.indexOf(']]>', start + 9);
+		if (end < 0) return read + markup.slice(at);
+		const text = markup.slice(start + 9, end);
+		read += markup.slice(at, start) + text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+		at = end + 3;
+	}
+}
+
 /** The elements that only HTML has and that are never closed. */
 const VOID = new Set(['br', 'hr', 'img', 'input', 'link', 'meta', 'wbr']);
 
 /** The `<math>` element of `markup`. Throws when it goes past a limit; `undefined` without one. */
 export function parseMathml(markup: string): MathmlElement | undefined {
 	if (markup.length > MAX_MATHML_LENGTH) throw new Error('MathML exceeds the size limit');
-	const source = withNamedCharacters(withReadableRoot(markup));
+	const source = withNamedCharacters(withReadableRoot(withReadableCdata(markup)));
 	const tokens = tokenizeHtml(source, MAX_MATHML_TOKENS);
 	if (tokens.length >= MAX_MATHML_TOKENS) throw new Error('MathML exceeds the element limit');
 	const top: MathmlElement = { name: '', attrs: new Map(), children: [] };
@@ -179,6 +193,17 @@ export function parseMathml(markup: string): MathmlElement | undefined {
 export const isMathmlAnnotation = ({ name }: MathmlElement): boolean =>
 	name === 'annotation' || name === 'annotation-xml';
 
+/** The LaTeX of a `<semantics>` element, for one that shows nothing itself. */
+export function mathmlAnnotatedTex(element: MathmlElement): string {
+	const tex = element.children.find(
+		(child): child is MathmlElement =>
+			typeof child === 'object' &&
+			child.name === 'annotation' &&
+			/\btex\b|latex/i.test(child.attrs.get('encoding') ?? ''),
+	);
+	return (tex?.children.filter((child) => typeof child === 'string').join('') ?? '').trim();
+}
+
 /** The characters in `element`, with white space as MathML reads it. */
 export function mathmlTokenText(element: MathmlElement): string {
 	const pieces: string[] = [];
@@ -201,7 +226,9 @@ export function mathmlTokenText(element: MathmlElement): string {
 /** What a formula shows, as words: for where it cannot be an equation. */
 export function mathmlText(markup: string): string {
 	const words: string[] = [];
+	let annotated = '';
 	const collect = (node: MathmlElement): void => {
+		if (node.name === 'semantics') annotated ||= mathmlAnnotatedTex(node);
 		for (const child of node.children) {
 			if (typeof child === 'string') {
 				const word = child.replace(/[\u2061-\u2064]/g, '').trim();
@@ -218,5 +245,5 @@ export function mathmlText(markup: string): string {
 			if (token.kind === 'text' && token.text.trim()) words.push(token.text.trim());
 		}
 	}
-	return words.join(' ');
+	return words.join(' ') || annotated;
 }

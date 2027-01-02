@@ -6,13 +6,15 @@
  *
  * @module math/mathml-to-omml
  */
-import { mergeSiblings, NARY_MAP } from './index';
+import { convertLatexToOmml, mergeSiblings, NARY_MAP } from './index';
 import { mathLetters } from './mathml-letters';
 import { ems, enclosed, markedNode, root, run, upright, withScripts, words } from './mathml-build';
 import { type RowItem, delimited, rowContent, rowNodes, value } from './mathml-row';
+import { childElements, MAX_CELLS, MAX_COLUMNS, tableRows } from './mathml-table';
 import {
 	type MathmlElement,
 	isMathmlAnnotation,
+	mathmlAnnotatedTex,
 	mathmlTokenText,
 	parseMathml,
 } from './mathml-tree';
@@ -20,18 +22,14 @@ import type { OmmlNode } from './omml-node';
 
 export { mathmlText } from './mathml-tree';
 
-const MAX_COLUMNS = 64;
-/** The cells of all tables of a formula; a short row is filled up, so a few characters make many. */
-const MAX_CELLS = 1024;
+/** Characters of LaTeX read from a formula that shows nothing else. */
+const MAX_TEX_LENGTH = 8192;
 /** Deeper than this an equation is refused when someone else opens it (`plain-equation`). */
 const MAX_TREE_DEPTH = 200;
 
 /** The mark that a name is a function of what follows. */
 const APPLIES = '\u2061';
 const NARY = new Set([...Object.values(NARY_MAP), '∯', '∰', '⨁', '⨂', '⨀', '⨄', '⨆']);
-
-const childElements = ({ children }: MathmlElement): MathmlElement[] =>
-	children.filter((child): child is MathmlElement => typeof child === 'object');
 
 class MathmlReader {
 	/** The `mathvariant` that the elements around say. */
@@ -126,7 +124,7 @@ class MathmlReader {
 			case 'semantics':
 			case 'maction':
 				// The first child is what is shown; the others say or do something else.
-				return first && !isMathmlAnnotation(first) ? this.items(first) : [];
+				return first && !isMathmlAnnotation(first) ? this.items(first) : this.annotated(element);
 			case 'annotation':
 			case 'annotation-xml':
 			case 'maligngroup':
@@ -137,6 +135,20 @@ class MathmlReader {
 			default:
 				return this.group(element);
 		}
+	}
+
+	/** A formula that is only there as LaTeX. */
+	private annotated(element: MathmlElement): RowItem[] {
+		const tex = mathmlAnnotatedTex(element);
+		if (!tex || tex.length > MAX_TEX_LENGTH) return [];
+		try {
+			const display = convertLatexToOmml(tex)['m:oMathPara'] as OmmlNode | undefined;
+			const content = display?.['m:oMath'] as OmmlNode | undefined;
+			if (content && Object.keys(content).length > 0) return [{ nodes: [content] }];
+		} catch {
+			// Not LaTeX that is known here: what it says.
+		}
+		return [{ nodes: [words(tex)] }];
 	}
 
 	private token(element: MathmlElement): RowItem[] {
@@ -168,7 +180,7 @@ class MathmlReader {
 		return [
 			{
 				nodes: [run(styled)],
-				operator: text,
+				operator: barsOf(text),
 				...(isFence && { isFence }),
 				...(NARY.has(text) && { nary: { character: text, isStacked: false } }),
 			},
@@ -242,13 +254,7 @@ class MathmlReader {
 	}
 
 	private table(element: MathmlElement): OmmlNode {
-		const rows = childElements(element).map((line) => {
-			const isRow = line.name === 'mtr' || line.name === 'mlabeledtr';
-			const cells = isRow ? childElements(line) : [line];
-			// The label of a numbered line is written first and shown beside it.
-			if (line.name === 'mlabeledtr') cells.push(...cells.splice(0, 1));
-			return cells;
-		});
+		const rows = tableRows(element);
 		const columns = Math.max(1, ...rows.map((cells) => cells.length));
 		this.cells += columns * rows.length;
 		if (columns > MAX_COLUMNS || this.cells > MAX_CELLS)
@@ -282,21 +288,37 @@ class MathmlReader {
 
 	private fenced(element: MathmlElement): OmmlNode {
 		const { attrs } = element;
-		const mark = (name: string, usual: string) => (attrs.get(name) ?? usual).trim().slice(0, 4);
+		const mark = (name: string, usual: string) =>
+			barsOf((attrs.get(name) ?? usual).trim().slice(0, 16));
 		const contents = childElements(element).map((child) => this.content(child));
 		const separators = Array.from((attrs.get('separators') ?? ',').replace(/\s+/gu, ''));
 		const open = mark('open', '(');
 		const close = mark('close', ')');
-		if (contents.length < 2) return delimited(open, close, contents.length ? contents : [{}]);
-		if (separators.length === 1) return delimited(open, close, contents, separators[0]);
+		// Office Math has one character for a delimiter; a longer one is text beside what it holds.
+		const isLong = [open, close].some((text) => Array.from(text).length > 1);
+		const around = (pieces: OmmlNode[], separator?: string): OmmlNode =>
+			isLong
+				? mergeSiblings([
+						...(open ? [run(open)] : []),
+						...pieces.flatMap((piece, index) =>
+							index > 0 && separator ? [run(separator), piece] : [piece],
+						),
+						...(close ? [run(close)] : []),
+					])
+				: delimited(open, close, pieces, separator);
+		if (contents.length < 2) return around(contents.length ? contents : [{}]);
+		if (separators.length === 1) return around(contents, separators[0]);
 		// Office Math has one separator for a pair of delimiters; others are text.
 		const pieces = contents.flatMap((content, index) => {
 			const separator = index > 0 ? separators[Math.min(index, separators.length) - 1] : undefined;
 			return separator ? [run(separator), content] : [content];
 		});
-		return delimited(open, close, [mergeSiblings(pieces)]);
+		return around([mergeSiblings(pieces)]);
 	}
 }
+
+/** Two bars written as two characters are the one sign for them. */
+const barsOf = (text: string): string => (text === '||' ? '\u2016' : text);
 
 const stretchy = (script: MathmlElement): string | undefined =>
 	script.attrs.get('stretchy') ??

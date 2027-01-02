@@ -80,7 +80,10 @@ export interface HtmlTokenOptions {
 	noscript?: boolean;
 	/** Return an `<svg>` element as one self-closing `open` token with its `markup`. */
 	svg?: boolean;
-	/** Return a `<math>` element as one self-closing `open` token with its `markup`. */
+	/**
+	 * Return a `<math>` element as one self-closing `open` token with its `markup`, also one with a
+	 * namespace prefix (`<mml:math>`), which is named `math` too.
+	 */
 	math?: boolean;
 }
 
@@ -155,7 +158,7 @@ function tagEnd(
 
 const WHOLE_ELEMENTS = {
 	svg: /<(\/?)svg(?=[\s/>])/gi,
-	math: /<(\/?)math(?=[\s/>])/gi,
+	math: /<(\/?)(?:[a-z][\w-]{0,31}:)?math(?=[\s/>])/gi,
 };
 
 /**
@@ -238,9 +241,11 @@ export function tokenizeHtml(
 			continue;
 		}
 		const closing = next === '/';
-		const name = /^[a-zA-Z][\w:-]{0,63}/
+		let name = /^[a-zA-Z][\w:-]{0,63}/
 			.exec(html.slice(i + (closing ? 2 : 1), i + 70))?.[0]
 			.toLowerCase();
+		const { length } = name ?? '';
+		if (options.math && name?.endsWith(':math')) name = 'math';
 		let end = name ? tagEnd(html, i + 1, !closing && name === 'img') : -1;
 		const long = end === -2;
 		if (long && unclosed && (end = tagEnd(html, i + 1, false, html.length)) < 0) unclosed--;
@@ -255,7 +260,7 @@ export function tokenizeHtml(
 			i = end + 1;
 			continue;
 		}
-		const inner = html.slice(i + 1 + name.length, end);
+		const inner = html.slice(i + 1 + length, end);
 		const selfClosing = inner.trimEnd().endsWith('/');
 		const attrs = parseHtmlAttributes(long ? '' : inner);
 		const token: HtmlToken = { kind: 'open', name, attrs, selfClosing };
@@ -264,7 +269,9 @@ export function tokenizeHtml(
 			let after = selfClosing ? i : nested[name] ? elementEnd(html, i, name) : -1;
 			if (after < 0) {
 				nested[name] = false;
-				const close = html.slice(i).search(name === 'svg' ? /<\/svg[\s>]/i : /<\/math[\s>]/i);
+				const close = html
+					.slice(i)
+					.search(name === 'svg' ? /<\/svg[\s>]/i : /<\/(?:[a-z][\w-]{0,31}:)?math[\s>]/i);
 				after = close < 0 ? -1 : html.indexOf('>', i + close) + 1 || -1;
 			}
 			if (after >= 0) {

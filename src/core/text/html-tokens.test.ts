@@ -56,8 +56,16 @@ describe('tokenizeHtml and tags too long to read', () => {
 		]);
 		expect(formula).toMatchObject({ kind: 'open', name: 'math' });
 		expect(JSON.stringify(formula)).toContain('<math><mi>x</mi></math>');
-		expect(tokenizeHtml(html).some((token) => token.kind === 'open' && token.name === 'mi')).toBe(
-			true,
-		);
+		// Otherwise it is left out with its letters.
+		expect(tokenizeHtml(html).some((token) => token.kind === 'open')).toBe(false);
+	});
+
+	it('keeps one whose elements have a prefix, up to its own end', () => {
+		const html = 'a <mml:math xmlns:mml="m"><mml:mi>x</mml:mi></mml:math> b';
+		const tokens = tokenizeHtml(html, undefined, { math: true });
+		expect(tokens).toHaveLength(3);
+		expect(tokens[1]).toMatchObject({ kind: 'open', name: 'math' });
+		expect(JSON.stringify(tokens[1])).toContain('</mml:math>');
+		expect(tokens[2]).toEqual({ kind: 'text', text: ' b' });
 	});
 });

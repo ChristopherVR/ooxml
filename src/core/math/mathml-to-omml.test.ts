@@ -71,6 +71,28 @@ describe('convertMathmlToOmml', () => {
 		['what is there without showing', '<mphantom><mi>z</mi></mphantom>', '\\phantom{z}'],
 		['a box', '<menclose notation="box"><mi>a</mi></menclose>', '\\boxed{a}'],
 		['the children of an unknown element', '<foo><mi>a</mi></foo>', 'a'],
+		[
+			'a sign of two bars as one, which a bracket has room for',
+			'<mfenced open="||" close="||"><mi>x</mi></mfenced>',
+			'\\left\\|x\\right\\|',
+		],
+		[
+			'brackets of more characters as what they are',
+			'<mfenced open="&lt;&lt;" close="&gt;&gt;"><mi>x</mi><mi>y</mi></mfenced>',
+			'<<x,y>>',
+		],
+		['a space by its name', '<mi>a</mi><mspace width="thickmathspace"/><mi>b</mi>', 'a\u2005b'],
+		[
+			'cells over columns and rows',
+			'<mtable><mtr><mtd rowspan="2"><mi>a</mi></mtd><mtd><mi>x</mi></mtd></mtr><mtr><mtd><mi>b</mi></mtd></mtr><mtr><mtd columnspan="2"><mi>c</mi></mtd></mtr></mtable>',
+			'\\begin{matrix}a & x \\\\  & b \\\\ c & \\end{matrix}',
+		],
+		['marked text', '<mtext><![CDATA[a<b & c]]></mtext>', '\\text{a<b & c}'],
+		[
+			'the source of a formula that has nothing else',
+			'<semantics><annotation encoding="application/x-tex">x^2</annotation></semantics>',
+			'x^{2}',
+		],
 		['words', '<mi>x</mi><mtext>&nbsp;if&nbsp;</mtext>', 'x\\text{ if }'],
 	])('reads %s', (_name, content, expected) => {
 		expect(latex(content)?.replaceAll('\u00a0', ' ')).toBe(expected);
@@ -115,6 +137,11 @@ describe('convertMathmlToOmml', () => {
 		const wide = math('<mtable><mtr>' + '<mtd><mi>x</mi></mtd>'.repeat(65) + '</mtr></mtable>');
 		expect(convertMathmlToOmml(wide)).toBeUndefined();
 		expect(mathmlText(wide)).toBe(Array.from({ length: 65 }, () => 'x').join(' '));
+		const spanning = math(
+			'<mtable><mtr><mtd columnspan="99999999"><mi>a</mi></mtd></mtr></mtable>',
+		);
+		expect(convertMathmlToOmml(spanning)).toBeUndefined();
+		expect(mathmlText(spanning)).toBe('a');
 		expect(convertMathmlToOmml(math('<mrow>'.repeat(200) + '<mi>x</mi>'))).toBeUndefined();
 		expect(convertMathmlToOmml(math(`<mi>${'x'.repeat(262_145)}</mi>`))).toBeUndefined();
 	});
