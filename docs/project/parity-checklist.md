@@ -1142,14 +1142,20 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       Open: Word 2003 WordArt and other VML is pasted in its own document only; a drawing that only
       its markup describes, when it comes from another document or is SmartArt, is refused in a
       document that several people edit; one that was pasted before such a session starts is whole
-      only in a file that its own editor saves, and missing or text in what the others save (found
-      by saving the same model without its parts, not yet with two live editors); such a drawing is
+      only in a file that its own editor saves, and missing or text in what the others save, who are
+      told its name and that the person who pasted it has to save (its parts could go through the
+      room, with limits, and be checked on receipt as those of a paste are; not built); such a drawing is
       left out when it is inside a copied note or text box, and not copied by dragging with Ctrl when
       it is SmartArt or a chart of the file (Copy and Paste work); a link on such a drawing is not
       copied. In another tab such a drawing is missing when it has a picture other than PNG, JPEG or
       an SVG that only draws, when it names a folder or file of the device, or when it is copied
-      within a moment of selecting it (copy it again). A chart or SmartArt that an item added to a
+      within a moment of selecting it (copy it again). Preparing it saves the whole package after
+      the selection, which blocks the page for up to 0.7 s in a document of 50 MB. A chart or SmartArt that an item added to a
       repeating section repeats is saved once. A plain chart gets a new workbook with its data alone.
+      A shape, group or ink that is refused in a note or a text box gets the message of a paste also
+      when a command inserts it, and the message does not name the reason; one that a file has there
+      already stays, although Word cannot open or save that file. The workbook of a chart that
+      PowerPoint pastes keeps formulas that fetch from the web.
       Files saved as Strict Open XML are not covered. An equation that holds a tracked change, a
       field or a link is left out of the paste.
 

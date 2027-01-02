@@ -110,8 +110,11 @@ SmartArt, a box with a shadow and a group with a picture or a chart can be paste
 in another one and in another tab. A link on such a drawing is not copied. WordArt saved by Word 2003 is
 not pasted into another document. While several people edit a document, none of these can be pasted from
 another one, and SmartArt cannot be copied. A message says so. If you paste one from another document and
-then start to share, only the files that you save have it whole. To copy SmartArt use Copy and Paste, not
-dragging with Ctrl.
+then start to share, only the files that you save have it whole; the others are told which drawings their
+file lacks. To copy SmartArt use Copy and Paste, not dragging with Ctrl.
+
+A footnote, an endnote and a text box take pictures, charts and SmartArt, but no shapes, text boxes,
+groups or ink, as in Word, which cannot open or save a document that has them there. A message says so.
 
 Between tabs or after reloading the page, **Paste** on the ribbon or context menu keeps notes,
 comments, bookmarks and lists when the browser supplies the editor's clipboard format. Some

@@ -3390,11 +3390,14 @@ An item here works within the scope it describes. It is not a claim of Office pa
       its own pictures, chart with workbook and diagram parts under new names and relationship ids.
       A copied box no longer repeats its bookmarks; a cut one takes them along. What comes from the
       clipboard must be drawing markup of a known kind within size limits: links, macros, scripts,
-      embedded objects, outside addresses and workbooks with any of these are not taken. An SVG
+      embedded objects, outside addresses and workbooks with any of these are not taken; a cell whose
+      formula fetches from the web (`IMAGE`, `WEBSERVICE` and the like) keeps its value without the
+      formula. Relationships are read strictly, so a repeated id or a type with spaces hides nothing. An SVG
       picture is read as markup in UTF-8, so that an entity, a CSS escape or an animation hides
       none of these (`drawingml/plain-picture/still-svg.ts`). One with a DOCTYPE, a font or a web
       link in it is refused with its drawing. All drawings of one paste share limits for unpacked
-      bytes, tags and attributes (`docx/carried-limits.ts`); those beyond them are left out
+      bytes, text, tags, attributes and namespaces (`docx/carried-limits.ts`), so that the worst of
+      100 small files found takes about 1.3 s; those beyond them are left out
       (`docx/carried-drawings.ts`, `carried-drawings.test.ts`, `drawing-paste.test.ts`,
       `copied-transfer.test.ts`, security corpus `docx-carried-drawings`). A chart of the file also
       keeps its part when it moves to another paragraph, and is written once when the model of a host
@@ -3402,7 +3405,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       (`moved-drawings.test.ts`). On 2027-01-02 Word 16 opened without repair, and saved again, six files pasted through the editor: eight
       drawings made by Word and two groups built from its parts, put in a new document, in one that
       read them as another tab does, and in their own. Every effect, fill, picture, chart, workbook
-      and SmartArt text was still there. A canvas and a chart with a picture fill and a drawn shape,
+      and SmartArt text was still there. A co-author whose saved file lacks such drawings is told
+      which (`shared-drawings.ts`, `shared-save.test.ts`). A footnote, an endnote and a text box take
+      no shape, group, canvas or ink in any way: Word 16 stops on a file that has one with a text box
+      there, and opens but does not save one with any other (measured the same day with about 40 files).
+      Pictures, charts, SmartArt, locked canvases and VML artwork without text are taken there, and
+      such files opened and saved (`drawing-stories.ts`, `story-drawing-objects.test.ts`). A canvas and a chart with a picture fill and a drawn shape,
       pasted by the core alone, opened too.
 - [x] **P2** Word tables: column borders, table edges and row heights are dragged with mouse, touch
       or pen in the editing view and Print Layout, with Shift, Ctrl, a double-click to fit, Escape,
