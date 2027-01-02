@@ -5,7 +5,7 @@ import { strokeAttributes } from './chart-svg-analysis';
 import { formatChartNumber } from '../number-format';
 import { formatAxisValue } from './chart-scale';
 import { text, rect, fit, n, type Rect } from './chart-svg-util';
-import { categoryLevelRuns } from './chart-svg-category-levels';
+import { categoryParentRuns } from './chart-svg-category-levels';
 import type { ChartViewModel } from './chart-view';
 
 const rows = (model: ChartViewModel) => [
@@ -82,18 +82,15 @@ export function chartDataTableSvg(
 		if (header > rowH) border(x, top, x, top + rowH);
 		border(x, header > rowH ? top + header : top, x, bottom);
 	});
-	levels?.slice(1).forEach((level, row) => {
-		const rowTop = top + rowH * (row + 1);
-		if (source.showHorizontalBorder !== false) border(plot.x, rowTop, right, rowTop);
-		for (const { label: parent, start, end } of categoryLevelRuns(level, model.categories.length)) {
-			const width = cellW * (end - start + 1);
-			if (source.showVerticalBorder !== false && start > 0)
-				border(plot.x + start * cellW, rowTop, plot.x + start * cellW, rowTop + rowH);
-			// A run too narrow for a letter is left out, as it is beside an axis.
-			if (width >= fontSize)
-				label(plot.x + start * cellW + width / 2, rowTop + rowH / 2, parent, width - 4);
-		}
-	});
+	if (source.showHorizontalBorder !== false)
+		for (let row = 1; row < (levels?.length ?? 1); row++)
+			border(plot.x, top + rowH * row, right, top + rowH * row);
+	for (const run of categoryParentRuns(levels ?? [], model.categories.length, cellW, fontSize)) {
+		const x = plot.x + run.start * cellW;
+		const y = top + rowH * (run.row + 1);
+		if (source.showVerticalBorder !== false && run.start > 0) border(x, y, x, y + rowH);
+		label(x + run.width / 2, y + rowH / 2, run.label, run.width - 4);
+	}
 	if (source.showVerticalBorder !== false) border(plot.x, top, plot.x, bottom);
 	series.forEach((s, i) => {
 		const rowTop = top + header + rowH * i;

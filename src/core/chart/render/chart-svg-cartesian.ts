@@ -605,11 +605,7 @@ export function cartesianAxes(
 	);
 	const sparseSpans =
 		printOptions && !horizontal && categoryLabels && !dates
-			? sparsePowerpointLabelSpans(
-					model.categories,
-					step,
-					model.axes?.category?.source.tickLabelSkip,
-				)
+			? sparsePowerpointLabelSpans(leaves, step, model.axes?.category?.source.tickLabelSkip)
 			: undefined;
 	const categoryBaseline =
 		(waterfall ? zero : plot.y + plot.h) +

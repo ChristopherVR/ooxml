@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { renderChartSvg } from './chart-svg';
 import {
+	categoryLevelRow,
 	categoryLevelRuns,
 	categoryParentRoom,
+	categoryParentRuns,
 	fitCategoryLevels,
+	MAX_DRAWN_PARENTS,
 } from './chart-svg-category-levels';
 import { cartesianAxes } from './chart-svg-cartesian';
 import { chartSummaryView } from './chart-view';
@@ -135,6 +138,32 @@ describe('multi-level category axis', () => {
 			texts(summary(), height).flatMap(({ text }) => (/[a-z]/i.test(text) ? [text] : []));
 		expect(names(70)).toEqual([]);
 		expect(names(80)).toEqual(['North', 'South']);
+	});
+
+	it('bounds the parents whatever the size of the text and the chart', () => {
+		const level = Array.from({ length: 5000 }, () => 'a');
+		const levels = Array.from({ length: 64 }, () => level);
+		expect(categoryLevelRow(0)).toBe(6);
+		expect(categoryParentRuns(levels, 5000, 3.9, 0.01)).toEqual([]);
+		const runs = categoryParentRuns(levels, 5000, 4, 0.01);
+		expect(runs).toHaveLength(MAX_DRAWN_PARENTS);
+		expect(runs.every(({ row }) => row === 0)).toBe(true);
+	});
+
+	it('spreads printed leaves over the blank ones beside them, as for one level', () => {
+		const long = 'A long name of a month that one band cannot hold';
+		const levels = [
+			[long, '', ''],
+			['North', '', 'South'],
+		];
+		const shown = (chart: ChartSummary) =>
+			texts(chart, 300, { powerpointPrint: {} }).find(({ text }) => text.startsWith('A long'))!
+				.text;
+		const flat = summary({
+			series: [{ name: 'Pens', categories: levels[0]!, values: [1, 2, 3] }],
+			categoryLevels: [],
+		});
+		expect(shown(summary({ categoryLevels: levels }))).toBe(shown(flat));
 	});
 
 	it('keeps a quarter of the chart area for the plot, however many levels there are', () => {

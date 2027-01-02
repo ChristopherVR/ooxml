@@ -28,8 +28,14 @@ export const categoryParentRoom = (room: number, free: number): number =>
 export const fitCategoryLevels = (levels: string[][], room: number, row: number): string[][] =>
 	levels.slice(0, 1 + Math.max(0, Math.floor(room / row)));
 
+/** Parents of smaller text keep the room of this size, so that a tiny font cannot multiply them. */
+const LEAST_PARENT_SIZE = 4;
+/** The most parents one chart draws. No readable axis comes near it. */
+export const MAX_DRAWN_PARENTS = 4000;
+
 /** The height of one parent row, and the least width of a column. */
-export const categoryLevelRow = (fontSize: number): number => fontSize * 1.5;
+export const categoryLevelRow = (fontSize: number): number =>
+	Math.max(LEAST_PARENT_SIZE, fontSize) * 1.5;
 
 /** The runs of one level over `count` categories: a label and the categories it covers. */
 export function categoryLevelRuns(
@@ -46,6 +52,23 @@ export function categoryLevelRuns(
 	return runs;
 }
 
+/** The runs of the parents that have room for a letter, nearest the leaves first. */
+export function categoryParentRuns(
+	levels: readonly (readonly string[])[],
+	count: number,
+	bandSize: number,
+	fontSize: number,
+) {
+	const least = Math.max(LEAST_PARENT_SIZE, fontSize);
+	const runs: { label: string; start: number; end: number; width: number; row: number }[] = [];
+	for (let row = 0; row + 1 < levels.length && runs.length < MAX_DRAWN_PARENTS; row++)
+		for (const run of categoryLevelRuns(levels[row + 1]!, count)) {
+			const width = bandSize * (run.end - run.start + 1);
+			if (width >= least && runs.length < MAX_DRAWN_PARENTS) runs.push({ ...run, width, row });
+		}
+	return runs;
+}
+
 /** The parent rows below the leaf labels, whose baseline is `baseline`. */
 export function categoryLevelsSvg(
 	levels: readonly (readonly string[])[],
@@ -53,23 +76,16 @@ export function categoryLevelsSvg(
 	fontSize: number,
 	draw: DrawLabel,
 ): string {
-	const out: string[] = [];
-	levels.slice(1).forEach((level, row) => {
-		for (const { label, start, end } of categoryLevelRuns(level, axis.count)) {
-			const width = axis.bandSize * (end - start + 1);
-			// A run too narrow for a letter is left out, as a crowded leaf label is.
-			if (width < fontSize) continue;
-			out.push(
-				draw(
-					(axis.band(start) + axis.band(end)) / 2,
-					axis.baseline + (row + 1) * categoryLevelRow(fontSize),
-					label,
-					width,
-				),
-			);
-		}
-	});
-	return out.join('');
+	return categoryParentRuns(levels, axis.count, axis.bandSize, fontSize)
+		.map(({ label, start, end, width, row }) =>
+			draw(
+				(axis.band(start) + axis.band(end)) / 2,
+				axis.baseline + (row + 1) * categoryLevelRow(fontSize),
+				label,
+				width,
+			),
+		)
+		.join('');
 }
 
 /** The widths of the parent columns, nearest the leaves first, within `room`. */
@@ -95,22 +111,19 @@ export function categoryLevelColumnsSvg(
 	fontSize: number,
 	draw: DrawLabel,
 ): string {
-	const out: string[] = [];
 	let { right } = axis;
-	levels.slice(1).forEach((level, column) => {
-		const width = widths[column]!;
-		for (const { label, start, end } of categoryLevelRuns(level, axis.count)) {
-			if (axis.bandSize * (end - start + 1) < fontSize) continue;
-			out.push(
-				draw(
-					right - width / 2,
-					(axis.band(start) + axis.band(end)) / 2 + fontSize * 0.3,
-					label,
-					width - 4,
-				),
-			);
-		}
+	const centres = widths.map((width) => {
 		right -= width;
+		return right + width / 2;
 	});
-	return out.join('');
+	return categoryParentRuns(levels, axis.count, axis.bandSize, fontSize)
+		.map(({ label, start, end, row }) =>
+			draw(
+				centres[row]!,
+				(axis.band(start) + axis.band(end)) / 2 + fontSize * 0.3,
+				label,
+				widths[row]! - 4,
+			),
+		)
+		.join('');
 }
