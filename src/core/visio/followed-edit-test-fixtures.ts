@@ -1,4 +1,4 @@
-import JSZip from 'jszip';
+import { openZip } from '../opc/zip-limits';
 import { parseXml } from '../xml/index';
 import { editVsdx, type VisioEdit } from './edit';
 import { parseVsdx } from './parser';
@@ -20,7 +20,7 @@ export interface RecordedEdit {
 
 /** The saved cells of page `id`, by the names the recordings use. */
 export async function savedCells(bytes: Uint8Array, id: string): Promise<Map<string, Element>> {
-	const zip = await JSZip.loadAsync(bytes);
+	const zip = await openZip(bytes);
 	const xml = async (path: string) =>
 		parseXml(await zip.file(path)!.async('string')).documentElement;
 	const page = children(await xml('visio/pages/pages.xml'), 'Page').find(
