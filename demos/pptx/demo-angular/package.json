@@ -16,7 +16,7 @@
 		"@angular/platform-browser": "^22.3.4",
 		"@ngx-translate/core": "^18.2.0",
 		"ai": "^7.1.20",
-		"emf-converter": "5.1.3",
+		"emf-converter": "5.3.0",
 		"fast-xml-parser": "^5.12.2",
 		"html2canvas-pro": "^2.6.9",
 		"jspdf": "^4.2.1",
