@@ -2,7 +2,7 @@
 // release takes a group whose contents are others as a new one and loses the macros of its members,
 // so inserted rows must not change those: where the links moved is a value of its own, `{ from: to }`
 // by the text of a link in the contents. It also stays right when someone changes the group at the
-// same moment. A leaf module, for the workbook entry and the collaboration binding.
+// same moment.
 import { isCellLink, isRecord, sameJson } from './checks';
 
 type Fields = Record<string, unknown>;
