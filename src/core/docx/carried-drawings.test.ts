@@ -1,7 +1,7 @@
 // Drawings that only their markup describes, taken to a document they do not come from.
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { carryDrawings, type CarriedDrawing } from './carried-drawings';
+import { Allowance, carryDrawings, type CarriedDrawing } from './carried-drawings';
 import { createDocument, loadDocx, saveDocx } from './index';
 import { drawingTexts } from './drawing-stories';
 import type { InlineImage } from './inline-model';
@@ -109,7 +109,7 @@ async function holding(drawings: readonly string[], parts: Parts = {}): Promise<
 
 let serial = 0;
 const newName = () => `1-2-${++serial}`;
-const carry = async (drawing: string, parts?: Parts, received = false) =>
+const carry = async (drawing: string, parts?: Parts, received?: Allowance) =>
 	(await carryDrawings(await holding([drawing], parts), newName, loadDocx, received))[0];
 
 const paragraphs = (texts: readonly string[]): Block[] =>
@@ -193,6 +193,27 @@ describe('a drawing that is carried to another document', () => {
 		]);
 	});
 
+	it.each([
+		['SmartArt', smartArt, /<dgm:relIds /g],
+		['a group with a chart', group(chart), /<c:chart /g],
+	])(
+		'is written once when a model has one copy of %s in two places',
+		async (_name, drawing, mark) => {
+			const [original] = imagesOf((await loadDocx(await holding([drawing]))).model.blocks);
+			const { image, media } = (await carry(drawing))!.copy(
+				original!,
+				newName(),
+				(blocks) => blocks,
+			)!;
+			const blocks = ['a', 'b'].map((id): Block => ({
+				...{ type: 'paragraph', id, runs: [{ text: '', image }] },
+			}));
+			const zip = await JSZip.loadAsync(await saveDocx({ ...createDocument(), blocks }, media));
+			// Word does not open a file where two drawings share such parts.
+			expect((await zip.file('word/document.xml')!.async('string')).match(mark)).toHaveLength(1);
+		},
+	);
+
 	it('is not made with other boxes than it has, or when the text cannot be copied', async () => {
 		const carried = (await carry(box()))!;
 		const [original] = imagesOf((await loadDocx(await holding([box()]))).model.blocks);
@@ -213,6 +234,7 @@ describe('what a carried drawing does not bring', () => {
 		'word/media/p.svg': `<svg xmlns="http://www.w3.org/2000/svg">${content}</svg>`,
 	});
 	const svgGroup = group(picture('r:embed="rSvg"'));
+	const SCRIPT = '<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>';
 	const refused: [string, string, Parts?][] = [
 		['a picture on the web', group(picture('r:embed="rFar"'))],
 		['a link to a picture', group(picture('r:link="rFar"'))],
@@ -222,6 +244,11 @@ describe('what a carried drawing does not bring', () => {
 		['markup nobody knows', box(`${SHADOW}<x:y xmlns:x="urn:x"/>`)],
 		['a picture with a script', svgGroup, svg('<script/>')],
 		['a picture with an event', svgGroup, svg('<rect onclick="x"/>')],
+		[
+			'a picture with a script in another encoding',
+			svgGroup,
+			{ 'word/media/p.svg': Uint8Array.from([...SCRIPT].flatMap((c) => [c.charCodeAt(0), 0])) },
+		],
 		['a picture that loads another', svgGroup, svg('<image href="https://pictures.test/p"/>')],
 		['a part that is not what it is called', smartArt, { 'word/diagrams/data1.xml': CHART }],
 		['a picture that is too large', group(picture()), { 'word/media/p.png': new Uint8Array(17e6) }],
@@ -273,11 +300,12 @@ describe('what a carried drawing does not bring', () => {
 });
 
 describe('a drawing from another window', () => {
+	const received = () => new Allowance(true);
 	const isTaken = (drawing: CarriedDrawing | undefined) => Boolean(drawing?.file);
 
 	it('is read from the file that was made of it', async () => {
 		const sent = (await carry(group(picture())))!.file!;
-		const [got] = await carryDrawings(sent, newName, loadDocx, true);
+		const [got] = await carryDrawings(sent, newName, loadDocx, received());
 		expect(isTaken(got)).toBe(true);
 	});
 
@@ -287,11 +315,69 @@ describe('a drawing from another window', () => {
 		const here = await carry(named);
 		expect(here).toBeDefined();
 		expect(isTaken(here)).toBe(false);
-		expect(await carry(named, undefined, true)).toBeUndefined();
+		expect(await carry(named, undefined, received())).toBeUndefined();
 	});
 
 	it('is not read when it unpacks to more than a drawing has', async () => {
 		const file = await holding([box()], { 'word/media/p.png': new Uint8Array(60e6) });
-		await expect(carryDrawings(file, newName, loadDocx, true)).rejects.toThrow();
+		await expect(carryDrawings(file, newName, loadDocx, received())).rejects.toThrow();
+	});
+
+	it('is the only one in its file', async () => {
+		const file = await holding([box(), box()]);
+		expect(await carryDrawings(file, newName, loadDocx)).toHaveLength(2);
+		await expect(carryDrawings(file, newName, loadDocx, received())).rejects.toThrow(/one/);
+	});
+
+	it('leaves less for the others of the paste', async () => {
+		// A PNG whose pixels are zeros: it is some bytes as long as it is packed.
+		const length = 15e6;
+		const png = new Uint8Array(length + 32);
+		png.set(PNG.subarray(0, 8));
+		const view = new DataView(png.buffer);
+		view.setUint32(8, length);
+		png.set(
+			[...'IDAT'].map((char) => char.charCodeAt(0)),
+			12,
+		);
+		png.set(
+			[...'IEND'].map((char) => char.charCodeAt(0)),
+			length + 24,
+		);
+		const sent = await holding([group(picture())], { 'word/media/p.png': png });
+		const allowance = received();
+		const taken: boolean[] = [];
+		for (let at = 0; at < 5; at++)
+			taken.push(isTaken((await carryDrawings(sent, newName, loadDocx, allowance))[0]));
+		expect(taken).toEqual([true, true, true, false, false]);
+	});
+
+	it.each<[string, string, Parts?]>([
+		['comments', box(`${SHADOW}${'<!---->'.repeat(20_000)}`)],
+		['sounds', box(`${SHADOW}${'<a:snd/>'.repeat(20_000)}`)],
+		[
+			'attributes',
+			box(SHADOW, TEXT, Array.from({ length: 500 }, (_, at) => ` a${at}=""`).join('')),
+		],
+	])('is not read when it has too many %s', async (_name, drawing) => {
+		const file = await holding([drawing]);
+		const [got] = await carryDrawings(file, newName, loadDocx, received()).catch(() => []);
+		expect(got).toBeUndefined();
+	});
+
+	it('has a limit for the tags of all its parts together', () => {
+		const allowance = received();
+		allowance.countMarks('<a b="c">'.repeat(400_000));
+		expect(() => allowance.countMarks('<!---->'.repeat(300_000))).toThrow(/too much/);
+	});
+
+	it('brings a chart without a workbook that takes too much', async () => {
+		const folders = '<absPath/>'.repeat(2000);
+		const book = await workbook({ 'xl/workbook.xml': `<workbook>${folders}</workbook>` });
+		const sent = await holding([group(chart)], { 'word/embeddings/book.xlsx': book });
+		const [got] = await carryDrawings(sent, newName, loadDocx, received());
+		expect(isTaken(got)).toBe(true);
+		const zip = await JSZip.loadAsync(got!.file!);
+		expect(Object.keys(zip.files).filter((name) => name.endsWith('.xlsx'))).toEqual([]);
 	});
 });

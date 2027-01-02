@@ -2,6 +2,8 @@
 // It can come from the clipboard, where any page can write, and from a file of anybody: elements are
 // known by their namespace, and nothing that is kept runs, leads out of the document or names a part
 // of a kind that is not in the table below.
+import { Remover } from '../xml/remover';
+import { MAX_ATTRIBUTES } from './carried-limits';
 import { REL_NS, WORD_NS, isElement, makeW, type XmlElement } from './xml';
 
 /** The DrawingML vocabularies, and the extensions of them that Office writes. */
@@ -59,6 +61,7 @@ const refuse = (what: string): never => {
  */
 export function cleanMarkup(root: XmlElement): PartReference[] {
 	const references: PartReference[] = [];
+	const remover = new Remover();
 	const visitAttributes = (element: XmlElement, extension: XmlElement | undefined) => {
 		for (const attribute of Array.from(element.attributes)) {
 			const { namespaceURI: namespace, localName, value } = attribute;
@@ -85,8 +88,13 @@ export function cleanMarkup(root: XmlElement): PartReference[] {
 				element.removeAttributeNode(attribute);
 		}
 	};
-	const visit = (element: XmlElement, extension?: XmlElement): void => {
-		const { localName } = element;
+	/** `around` is how many namespaces the elements around it declare: writing it looks through them. */
+	const visit = (element: XmlElement, extension?: XmlElement, around = 0): void => {
+		const { localName, attributes } = element;
+		let declared = around;
+		if (attributes.length > MAX_ATTRIBUTES) refuse('attributes');
+		for (const { namespaceURI } of Array.from(attributes)) if (namespaceURI === XMLNS) declared++;
+		if (declared > MAX_ATTRIBUTES) refuse('namespaces');
 		if (!KNOWN.test(element.namespaceURI ?? '') || REFUSED.has(localName)) refuse(element.nodeName);
 		if (localName === 'graphicData' && !GRAPHICS.has(element.getAttribute('uri')))
 			refuse('graphic');
@@ -95,21 +103,22 @@ export function cleanMarkup(root: XmlElement): PartReference[] {
 		for (const child of Array.from(element.childNodes)) {
 			if (!isElement(child)) {
 				// Text, also in a CDATA section; no comments or instructions.
-				if (child.nodeType !== 3 && child.nodeType !== 4) element.removeChild(child);
-			} else if (DROPPED.has(child.localName)) element.removeChild(child);
+				if (child.nodeType !== 3 && child.nodeType !== 4) remover.remove(child);
+			} else if (DROPPED.has(child.localName)) remover.remove(child);
 			else if (child.localName === 'txbxContent' && child.namespaceURI === WORD_NS) {
 				// The model has the text, which is checked as all text is.
-				for (const node of Array.from(child.childNodes)) child.removeChild(node);
-				child.appendChild(makeW(child.ownerDocument, 'p'));
+				const empty = makeW(child.ownerDocument, 'txbxContent');
+				empty.appendChild(makeW(child.ownerDocument, 'p'));
+				remover.remove(child, empty);
 			} else if (child.localName === 'ext' && child.hasAttribute('uri')) {
 				const before = references.length;
 				try {
-					visit(child, child);
+					visit(child, child, declared);
 				} catch {
 					references.length = before;
-					element.removeChild(child);
+					remover.remove(child);
 				}
-			} else visit(child, extension);
+			} else visit(child, extension, declared);
 		}
 	};
 	visit(root);
@@ -123,8 +132,8 @@ export function declareNamedPrefixes(root: XmlElement, holder: XmlElement): void
 			if (localName !== 'Requires' && localName !== 'Ignorable') continue;
 			for (const prefix of value.split(/\s+/).filter(Boolean)) {
 				const namespace = element.lookupNamespaceURI(prefix);
-				if (namespace) holder.setAttributeNS(XMLNS, `xmlns:${prefix}`, namespace);
-				else refuse(`prefix ${prefix}`);
+				if (!namespace || holder.attributes.length > MAX_ATTRIBUTES) refuse(`prefix ${prefix}`);
+				else holder.setAttributeNS(XMLNS, `xmlns:${prefix}`, namespace);
 			}
 		}
 }

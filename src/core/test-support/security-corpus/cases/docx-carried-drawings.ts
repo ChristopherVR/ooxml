@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import { carryDrawings } from '../../../docx/carried-drawings';
+import { Allowance, carryDrawings } from '../../../docx/carried-drawings';
 import { createDocument, loadDocx, saveDocx } from '../../../docx/index';
 import type { SecurityCase } from '../case';
 
@@ -8,8 +8,20 @@ const R = `${MAIN}officeDocument/2006/relationships`;
 const A = `${MAIN}drawingml/2006`;
 const WPS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape';
 
+const WPG = 'http://schemas.microsoft.com/office/word/2010/wordprocessingGroup';
+
+const frame = (uri: string, graphic: string) =>
+	`<w:p><w:r><w:drawing><wp:inline><wp:extent cx="9" cy="9"/><wp:docPr id="1" name="D"><a:hlinkClick r:id="rFar"/></wp:docPr><a:graphic><a:graphicData uri="${uri}">${graphic}</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
 const box = (look: string, attributes = '') =>
-	`<w:p><w:r><w:drawing><wp:inline><wp:extent cx="9" cy="9"/><wp:docPr id="1" name="D"><a:hlinkClick r:id="rFar"/></wp:docPr><a:graphic><a:graphicData uri="${WPS}"><wps:wsp${attributes}><wps:cNvSpPr/><wps:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${look}<a:effectLst><a:glow rad="5"><a:srgbClr val="000000"/></a:glow></a:effectLst></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+	frame(
+		WPS,
+		`<wps:wsp${attributes}><wps:cNvSpPr/><wps:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${look}<a:effectLst><a:glow rad="5"><a:srgbClr val="000000"/></a:glow></a:effectLst></wps:spPr><wps:bodyPr/></wps:wsp>`,
+	);
+/** A group with the chart `rChart`. */
+const CHART_GROUP = frame(
+	WPG,
+	`<wpg:wgp xmlns:wpg="${WPG}"><wpg:cNvGrpSpPr/><wpg:grpSpPr/><wpg:graphicFrame><wpg:cNvPr id="2" name="c"/><wpg:cNvFrPr/><wpg:xfrm><a:off x="0" y="0"/><a:ext cx="9" cy="9"/></wpg:xfrm><a:graphic><a:graphicData uri="${A}/chart"><c:chart xmlns:c="${A}/chart" r:id="rChart"/></a:graphicData></a:graphic></wpg:graphicFrame></wpg:wgp>`,
+);
 const fill = (attribute: string) => `<a:blipFill><a:blip ${attribute}/><a:stretch/></a:blipFill>`;
 
 /** What a page can put on the clipboard as a copied drawing. */
@@ -31,14 +43,22 @@ async function sent(drawings: readonly string[], parts: Record<string, string | 
 			rel('rSvg', 'image', 'media/p.svg'),
 			rel('rObject', 'oleObject', 'embeddings/o.bin'),
 			rel('rUp', 'image', '../../../p.png'),
+			rel('rChart', 'chart', 'charts/c.xml'),
 		),
 	);
+	zip.file('word/charts/_rels/c.xml.rels', rels(rel('rBook', 'package', '../book.xlsx')));
 	for (const [name, content] of Object.entries(parts)) zip.file(name, content);
 	return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
 let serial = 0;
-const receive = (file: Uint8Array) => carryDrawings(file, () => `1-1-${++serial}`, loadDocx, true);
+const receive = (file: Uint8Array) =>
+	carryDrawings(file, () => `1-1-${++serial}`, loadDocx, new Allowance(true));
+const taken = async (file: Uint8Array) => Boolean((await receive(file).catch(() => []))[0]?.file);
+
+const svg = (content: string) => `<svg xmlns="http://www.w3.org/2000/svg">${content}</svg>`;
+const withSvg = (picture: string | Uint8Array) =>
+	sent([box(fill('r:embed="rSvg"'))], { 'word/media/p.svg': picture });
 
 export const cases: readonly SecurityCase[] = [
 	{
@@ -54,11 +74,14 @@ export const cases: readonly SecurityCase[] = [
 				box(fill('r:embed="rUp"')),
 				box('', ' macro="Run"'),
 			];
-			const svg = '<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>';
-			const found = await receive(await sent(drawings, { 'word/media/p.svg': svg }));
-			const taken = found.find(Boolean)!;
-			const image = taken.withTexts([])!;
-			const copy = taken.copy(image, '1-1-99', () => [])!;
+			const found = [];
+			for (const drawing of drawings)
+				found.push(
+					...(await receive(await sent([drawing], { 'word/media/p.svg': svg('<script/>') }))),
+				);
+			const carried = found.find(Boolean)!;
+			const image = carried.withTexts([])!;
+			const copy = carried.copy(image, '1-1-99', () => [])!;
 			const saved = await saveDocx(
 				{
 					...createDocument(),
@@ -92,5 +115,65 @@ export const cases: readonly SecurityCase[] = [
 			);
 		},
 		expected: 'refused',
+	},
+	{
+		// The picture was searched as UTF-8 text, where none of these is what it says.
+		name: 'an SVG of a drawing from the clipboard hides no script or address',
+		limits: { ms: 4000, heapMb: 256 },
+		async run() {
+			const far = 'https://tracker.test/p';
+			const wide = (text: string) =>
+				Uint8Array.from([0xff, 0xfe, ...[...text].flatMap((char) => [char.charCodeAt(0), 0])]);
+			const results: boolean[] = [];
+			for (const picture of [
+				wide(svg('<script/>')),
+				svg(`<rect style="fill:&#117;rl(${far}#a)"/>`),
+				svg(`<style>rect{fill:\\75 rl(${far}#a)}</style>`),
+				svg(`<image><set attributeName="href" to="${far}"/></image>`),
+				svg('<rect fill="url(#a)"/>'),
+			])
+				results.push(await taken(await withSvg(picture)));
+			return results;
+		},
+		expected: [false, false, false, false, true],
+	},
+	{
+		name: 'spaces in an SVG of a drawing from the clipboard are read in linear time',
+		limits: { ms: 3000, heapMb: 256 },
+		run: async () => taken(await withSvg(svg(`<use href=${' '.repeat(80_000)}"#a"/>`))),
+		expected: true,
+	},
+	{
+		name: 'comments in a drawing from the clipboard are not taken out one by one without end',
+		limits: { ms: 3000, heapMb: 384 },
+		run: async () => taken(await sent([box('<!---->'.repeat(80_000))])),
+		expected: false,
+	},
+	{
+		name: 'a file from the clipboard with more than one drawing is not read',
+		limits: { ms: 3000, heapMb: 384 },
+		run: async () => taken(await sent(Array.from({ length: 6000 }, () => box('')))),
+		expected: false,
+	},
+	{
+		name: 'the workbook of a chart from the clipboard is cleared in linear time',
+		limits: { ms: 3000, heapMb: 384 },
+		async run() {
+			const book = new JSZip();
+			const folder = '<AlternateContent><Choice><absPath/></Choice></AlternateContent>';
+			book.file('[Content_Types].xml', '<Types/>');
+			book.file('xl/workbook.xml', `<workbook>${folder.repeat(8000)}</workbook>`);
+			return taken(
+				await sent([CHART_GROUP], {
+					'word/charts/c.xml': `<c:chartSpace xmlns:c="${A}/chart" xmlns:r="${R}"><c:chart><c:plotArea/></c:chart><c:externalData r:id="rBook"/></c:chartSpace>`,
+					'word/book.xlsx': await book.generateAsync({
+						type: 'uint8array',
+						compression: 'DEFLATE',
+					}),
+				}),
+			);
+		},
+		// Without the workbook.
+		expected: true,
 	},
 ];

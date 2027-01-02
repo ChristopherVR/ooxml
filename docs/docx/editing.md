@@ -109,7 +109,8 @@ cells only.
 SmartArt, a box with a shadow and a group with a picture or a chart can be pasted in the same document,
 in another one and in another tab. A link on such a drawing is not copied. WordArt saved by Word 2003 is
 not pasted into another document. While several people edit a document, none of these can be pasted from
-another one, and SmartArt cannot be copied. A message says so. To copy SmartArt use Copy and Paste, not
+another one, and SmartArt cannot be copied. A message says so. If you paste one from another document and
+then start to share, only the files that you save have it whole. To copy SmartArt use Copy and Paste, not
 dragging with Ctrl.
 
 Between tabs or after reloading the page, **Paste** on the ribbon or context menu keeps notes,

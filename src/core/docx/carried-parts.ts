@@ -7,6 +7,7 @@ import { CHART_EX_PART_CONTENT_TYPE } from '../chart/ex/part-types';
 import { DIAGRAM_CONTENT_TYPES } from '../diagram/relationships';
 import { plainPicture } from '../drawingml/plain-picture/index';
 import { plainWorkbook } from '../drawingml/plain-picture/plain-workbook';
+import { isStillSvg, svgText } from '../drawingml/plain-picture/still-svg';
 import { namesPath } from '../drawingml/plain-picture/private-traces';
 import { PACKAGE_IMAGE_CONTENT_TYPES } from '../opc/package-image';
 import { RELATIONSHIP_TYPES } from '../opc/relationship-types';
@@ -16,17 +17,14 @@ import {
 	resolvePartPath,
 	type Relationship,
 } from '../opc/relationships';
-import { declaredEntrySize } from '../opc/zip-limits';
+import { Remover } from '../xml/remover';
+import { MAX_PARTS, MAX_TOTAL, type Allowance } from './carried-limits';
 import { cleanMarkup, type PartReference } from './carried-markup';
 import type { CarriedPart } from './kept-drawing';
 import { buildXml, parseXml, type XmlElement } from './xml';
 
-/** More than any drawing has, and little enough for the memory of a page. */
-export const MAX_PARTS = 100;
-const MAX_XML = 4 * 1024 * 1024;
 const MAX_PICTURE = 16 * 1024 * 1024;
 const MAX_WORKBOOK = 12 * 1024 * 1024;
-export const MAX_TOTAL = 24 * 1024 * 1024;
 export const OPEN_XML = 'application/vnd.openxmlformats-officedocument.';
 const MICROSOFT = 'http://schemas.microsoft.com/office/';
 
@@ -113,10 +111,6 @@ const KINDS: Readonly<Record<string, PartKind>> = {
 /** Parts of a chart that only its relationships name. */
 const UNNAMED: ReadonlySet<string> = new Set(['chartStyle', 'chartColorStyle', 'themeOverride']);
 
-/** What makes a picture of text more than a picture. */
-const ACTIVE_SVG =
-	/<!(?:DOCTYPE|ENTITY)|<(?:[\w-]+:)?(?:script|foreignObject|handler|iframe)\b|\son\w+\s*=|@import|javascript:|(?:href|src)\s*=\s*["']?\s*(?!["'#]|data:image\/(?:png|jpe?g|gif);)[^"'\s]|url\(\s*["']?\s*[^"'#\s)]/i;
-
 /** The part that markup is in, and where the parts that it names are noted. */
 export interface Owner {
 	part: string;
@@ -131,6 +125,8 @@ export class Carrier {
 	/** Whether nothing in it says where it comes from, so that other programs may read it. */
 	plain = true;
 	private readonly names = new Map<string, string>();
+	/** Parts that cannot come along: any number of places can name one. */
+	private readonly failed = new Set<string>();
 	private total = 0;
 	private ids = 0;
 
@@ -138,6 +134,7 @@ export class Carrier {
 		private readonly zip: JSZip,
 		private readonly host: Owner,
 		private readonly token: string,
+		private readonly allowance: Allowance,
 	) {}
 
 	private add(source: string, name: string, content: CarriedPart['content'], type: string) {
@@ -149,23 +146,19 @@ export class Carrier {
 		return part;
 	}
 
-	private async read(name: string, limit: number): Promise<Uint8Array> {
-		const entry = this.zip.file(name);
-		if (!entry || declaredEntrySize(entry) > limit) throw new Error(`No usable part ${name}.`);
-		const bytes = await entry.async('uint8array');
-		if (bytes.length > limit) throw new Error(`No usable part ${name}.`);
-		return bytes;
-	}
-
 	private async picture(name: string): Promise<void> {
 		const extension = /\.(\w+)$/.exec(name)?.[1]?.toLowerCase() ?? '';
 		const contentType = Object.hasOwn(PACKAGE_IMAGE_CONTENT_TYPES, extension)
 			? PACKAGE_IMAGE_CONTENT_TYPES[extension]!
 			: undefined;
 		if (!contentType) throw new Error(`No picture: ${name}`);
-		const bytes = await this.read(name, MAX_PICTURE);
-		if (extension === 'svg' && ACTIVE_SVG.test(new TextDecoder().decode(bytes)))
-			throw new Error('A drawing that is more than a picture.');
+		const bytes = await this.allowance.read(this.zip, name, MAX_PICTURE);
+		if (extension === 'svg') {
+			const text = svgText(bytes);
+			if (text !== undefined) this.allowance.countMarks(text);
+			if (text === undefined || !isStillSvg(text))
+				throw new Error('A drawing that is more than a picture.');
+		}
 		const plain = plainPicture(contentType, bytes);
 		if (!plain) this.plain = false;
 		this.add(name, `word/media/${this.nextName()}.${extension}`, plain ?? bytes, contentType);
@@ -173,21 +166,19 @@ export class Carrier {
 
 	private async workbook(name: string): Promise<void> {
 		if (!/\.xlsx$/i.test(name)) throw new Error(`No workbook: ${name}`);
-		const bytes = await plainWorkbook(await this.read(name, MAX_WORKBOOK));
+		const packed = await this.allowance.read(this.zip, name, MAX_WORKBOOK);
+		const bytes = await plainWorkbook(packed, this.allowance);
 		if (!bytes) throw new Error('A workbook with more than its data.');
 		const target = `word/embeddings/${this.nextName()}.xlsx`;
 		this.add(name, target, bytes, `${OPEN_XML}spreadsheetml.sheet`);
 	}
 
 	private async xml(name: string, { stem, contentType, root: expected }: PartKind): Promise<void> {
-		const text = new TextDecoder().decode(await this.read(name, MAX_XML));
-		const root = parseXml(text).documentElement;
+		const root = parseXml(await this.allowance.readText(this.zip, name)).documentElement;
 		if (root.localName !== expected) throw new Error(`Not a part of this kind: ${name}`);
 		const references = cleanMarkup(root);
 		const part = this.add(name, `${stem}-${this.nextName()}.xml`, '', contentType);
-		const relationships = parseRelationships(
-			await this.zip.file(relationshipsPartFor(name))?.async('string'),
-		);
+		const relationships = await relationshipsOf(this.zip, name, this.allowance);
 		const owner: Owner = {
 			...{ part: name, relationships, brought: part.relationships, prefix: 'rId' },
 		};
@@ -231,12 +222,14 @@ export class Carrier {
 		const name = resolvePartPath(owner.part, relationship.target);
 		const which = kindOf(relationship);
 		if (relationship.mode === 'External') throw new Error('A link is not a part.');
+		if (this.failed.has(name)) throw new Error(`No usable part ${name}.`);
 		if (!this.names.has(name)) {
 			const before = this.parts.length;
 			try {
 				await this.take(name, which);
 			} catch (error) {
 				this.forget(before);
+				this.failed.add(name);
 				throw error;
 			}
 		}
@@ -253,6 +246,7 @@ export class Carrier {
 	/** Brings what the markup of `owner` names, and names it there as it is called now. */
 	async resolve(references: readonly PartReference[], owner: Owner): Promise<void> {
 		const ids = new Map<string, string>();
+		const remover = new Remover();
 		for (const { attribute, kinds, ofDrawing, optional } of references)
 			try {
 				// Older files have the picture of SmartArt as a part of its data.
@@ -266,9 +260,19 @@ export class Carrier {
 				attribute.value = id;
 			} catch (error) {
 				if (!optional) throw error;
-				optional.parentNode?.removeChild(optional);
+				remover.remove(optional);
 			}
 	}
+}
+
+/** The relationships of the part `name`; none when it has no part for them. */
+export async function relationshipsOf(
+	zip: JSZip,
+	name: string,
+	allowance: Allowance,
+): Promise<Map<string, Relationship>> {
+	const part = relationshipsPartFor(name);
+	return parseRelationships(zip.file(part) ? await allowance.readText(zip, part) : undefined);
 }
 
 const kindOf = ({ type }: Relationship): string => type.slice(type.lastIndexOf('/') + 1);

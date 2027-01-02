@@ -152,13 +152,13 @@ function descendantNS(
 	local: string,
 ): XmlElement | undefined {
 	if (!parent) return undefined;
-	const stack: XmlElement[] = [parent];
-	while (stack.length) {
-		const node = stack.shift()!;
+	const queue: XmlElement[] = [parent];
+	// The loop goes on with what is added to the list meanwhile.
+	for (const node of queue) {
 		for (const child of Array.from(node.childNodes)) {
 			if (!isElement(child)) continue;
 			if (child.namespaceURI === ns && child.localName === local) return child;
-			stack.push(child);
+			queue.push(child);
 		}
 	}
 	return undefined;

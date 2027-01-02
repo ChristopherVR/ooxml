@@ -3390,11 +3390,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       its own pictures, chart with workbook and diagram parts under new names and relationship ids.
       A copied box no longer repeats its bookmarks; a cut one takes them along. What comes from the
       clipboard must be drawing markup of a known kind within size limits: links, macros, scripts,
-      embedded objects, outside addresses and workbooks with any of these are not taken
+      embedded objects, outside addresses and workbooks with any of these are not taken. An SVG
+      picture is read as markup in UTF-8, so that an entity, a CSS escape or an animation hides
+      none of these (`drawingml/plain-picture/still-svg.ts`). One with a DOCTYPE, a font or a web
+      link in it is refused with its drawing. All drawings of one paste share limits for unpacked
+      bytes, tags and attributes (`docx/carried-limits.ts`); those beyond them are left out
       (`docx/carried-drawings.ts`, `carried-drawings.test.ts`, `drawing-paste.test.ts`,
       `copied-transfer.test.ts`, security corpus `docx-carried-drawings`). A chart of the file also
-      keeps its part when it moves to another paragraph (`moved-drawings.test.ts`). On 2027-01-02
-      Word 16 opened without repair, and saved again, six files pasted through the editor: eight
+      keeps its part when it moves to another paragraph, and is written once when the model of a host
+      has it twice, as SmartArt is: Word does not open a file where two drawings share these parts
+      (`moved-drawings.test.ts`). On 2027-01-02 Word 16 opened without repair, and saved again, six files pasted through the editor: eight
       drawings made by Word and two groups built from its parts, put in a new document, in one that
       read them as another tab does, and in their own. Every effect, fill, picture, chart, workbook
       and SmartArt text was still there. A canvas and a chart with a picture fill and a drawn shape,

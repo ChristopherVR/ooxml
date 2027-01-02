@@ -6,10 +6,10 @@
 // `#carried-drawings` for the first copy or paste of one.
 import JSZip from 'jszip';
 import { RELATIONSHIP_TYPES } from '../opc/relationship-types';
-import { parseRelationships, relationshipsPartFor } from '../opc/relationships';
 import { openZip } from '../opc/zip-limits';
+import { Allowance, MAX_PARTS, MAX_TOTAL } from './carried-limits';
 import { cleanMarkup, declareNamedPrefixes } from './carried-markup';
-import { Carrier, MAX_PARTS, MAX_TOTAL, OPEN_XML, type Owner } from './carried-parts';
+import { Carrier, OPEN_XML, relationshipsOf, type Owner } from './carried-parts';
 import { drawingTexts, mapDrawingStories } from './drawing-stories';
 import type { InlineImage } from './inline-model';
 import { isKeptDrawing, type CarriedPart, type CarriedSource } from './kept-drawing';
@@ -17,6 +17,8 @@ import type { Block, LoadedDocument, PendingMediaPart } from './model';
 import { locateMainDocumentPart } from './package-parts';
 import { placeCarriedParts } from './place-carried';
 import { children, elements, first, makeW, parseXml, WORD_NS, type XmlElement } from './xml';
+
+export { Allowance };
 
 const RECEIVED_LIMITS = {
 	maxInputBytes: MAX_TOTAL,
@@ -130,26 +132,41 @@ const tokenFor = (name: string) => `c${name}x`;
 
 /**
  * The drawings of `file`, a document with one in each paragraph; undefined for one that cannot go to
- * another document whole. `received` is for a file of another window, which may hold nothing that a
- * copy made here would not. `load` is `loadDocx`, which the page has already.
+ * another document whole. `received` is for a file of another window, which has one drawing and may hold
+ * nothing that a copy made here would not; it is what is left for all files of the paste. `load` is
+ * `loadDocx`, which the page has already.
  */
 export async function carryDrawings(
 	file: Uint8Array,
 	newName: () => string,
 	load: (file: Uint8Array) => Promise<LoadedDocument>,
-	received = false,
+	received?: Allowance,
 ): Promise<(CarriedDrawing | undefined)[]> {
 	const zip = await openZip(file, received ? RECEIVED_LIMITS : {});
+	// What tells where the document is counts too.
+	for (const name of ['[Content_Types].xml', '_rels/.rels'])
+		if (received && zip.file(name)) await received.readText(zip, name);
 	const part = await locateMainDocumentPart(zip);
-	const document = parseXml((await zip.file(part)?.async('string')) ?? '');
-	const relationships = parseRelationships(
-		await zip.file(relationshipsPartFor(part))?.async('string'),
-	);
+	// The save of a whole document may be larger than one drawing.
+	const text = received
+		? await received.readText(zip, part)
+		: await zip.file(part)?.async('string');
+	const document = parseXml(text ?? '');
+	const relationships = await relationshipsOf(zip, part, received ?? new Allowance());
 	const body = first(document.documentElement, 'body');
+	const paragraphs = body ? children(body, 'p') : [];
+	if (received && paragraphs.length > 1) throw new Error('More than one copied drawing in a file.');
 	const found: (CarriedDrawing | undefined)[] = [];
-	for (const paragraph of body ? children(body, 'p') : [])
+	for (const paragraph of paragraphs)
 		found.push(
-			await carry(zip, { part, relationships }, drawingOf(paragraph), newName(), load).then(
+			await carry(
+				zip,
+				{ part, relationships },
+				drawingOf(paragraph),
+				newName(),
+				load,
+				received ?? new Allowance(),
+			).then(
 				(drawing) => (received && !drawing?.file ? undefined : drawing),
 				() => undefined,
 			),
@@ -163,11 +180,12 @@ async function carry(
 	drawing: XmlElement | undefined,
 	name: string,
 	load: (file: Uint8Array) => Promise<LoadedDocument>,
+	allowance: Allowance,
 ): Promise<CarriedDrawing | undefined> {
 	if (!drawing) return undefined;
 	const token = tokenFor(name);
 	const host: Owner = { ...from, brought: {}, prefix: `${token}r` };
-	const carrier = new Carrier(zip, host, token);
+	const carrier = new Carrier(zip, host, token, allowance);
 	const run = makeW(drawing.ownerDocument, 'r');
 	const [content, ...others] = elements(drawing);
 	if (!content || others.length) return undefined;

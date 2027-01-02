@@ -103,7 +103,8 @@ async function readCarried(
 ): Promise<void> {
 	const all = listOf(value).slice(0, MAX_CARRIED);
 	if (!all.length) return;
-	const { carryDrawings } = await loadCarriedDrawings();
+	const { Allowance, carryDrawings } = await loadCarriedDrawings();
+	const allowance = new Allowance(true);
 	let total = 0;
 	for (const each of all) {
 		const [token, base64, texts] = listOf(each);
@@ -111,7 +112,7 @@ async function readCarried(
 		const file = decodeBase64(base64);
 		total += file?.length ?? 0;
 		if (!file || total > MAX_CARRIED_BYTES) continue;
-		const [carried] = await carryDrawings(file, newToken, loadDocx, true).catch(() => []);
+		const [carried] = await carryDrawings(file, newToken, loadDocx, allowance).catch(() => []);
 		const read = listOf(selfContained(texts)).map((blocks) => textOf(listOf(blocks)));
 		const image = carried?.withTexts(read);
 		if (image) into.set(token, { image, pictures, carried: carried! });
