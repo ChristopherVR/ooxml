@@ -85,6 +85,15 @@ describe('vanilla building blocks', () => {
 		await runShowInkContract({ harness: vanillaHarness(), expect, Handler: PptxHandler });
 	}, 60000);
 
+	it('asks nothing about the ink of a show in a read-only deck', async () => {
+		await runShowInkContract({
+			harness: vanillaHarness(),
+			expect,
+			Handler: PptxHandler,
+			canEdit: false,
+		});
+	}, 60000);
+
 	it('passes the shared security bar contract', async () => {
 		await runExternalContentContract({
 			harness: vanillaHarness(),

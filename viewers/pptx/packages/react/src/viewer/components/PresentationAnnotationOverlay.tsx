@@ -177,6 +177,8 @@ export function PresentationAnnotationOverlay({
 				zIndex: annotationOverlayZIndex(blackout),
 				cursor: cursorForTool(presentationTool),
 				pointerEvents: isCapturing ? 'auto' : 'none',
+				// A finger draws; without this the browser takes the stroke for a pan of the slide.
+				touchAction: isCapturing ? 'none' : undefined,
 			}}
 		>
 			<svg

@@ -23,6 +23,7 @@ import {
 	output,
 	signal,
 } from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
 import { signatureStatusView, THEME_CATALOG } from 'ooxml-ui/pptx';
 import type {
 	DocumentStorage,
@@ -222,6 +223,7 @@ export class ViewerExtraDialogsComponent {
 	readonly localeSelect = output<string>();
 
 	protected readonly svc = inject(ViewerDialogsService);
+	private readonly translation = inject(TranslateService, { optional: true });
 	protected readonly customization = inject(ViewerCustomizationService, { optional: true });
 	protected readonly customFonts = inject(CustomFontsService);
 	protected readonly viewerOpts = inject(ViewerOptionsService);
@@ -308,7 +310,10 @@ export class ViewerExtraDialogsComponent {
 			const slides = this.editor.slides();
 			const next = withAnnotationInk(slides, map);
 			if (next !== slides) {
-				this.editor.applyReplacement(next, 'Keep ink annotations');
+				this.editor.applyReplacement(
+					next,
+					this.translation?.instant('pptx.undoAction.keepInkAnnotations') ?? 'Keep ink annotations',
+				);
 			}
 		}
 		this.pendingAnnotations.set(null);

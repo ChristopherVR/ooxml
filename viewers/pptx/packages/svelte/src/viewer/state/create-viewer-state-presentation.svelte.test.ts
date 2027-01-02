@@ -24,15 +24,16 @@ describe('presentation cluster: rehearse timings', () => {
 });
 
 describe('presentation cluster: prompt to keep ink annotations', () => {
-	it('gates the keep/discard dialog on the option', () => {
-		expect(source).toContain('optionsState.options.advanced.slideShowPromptKeepInkAnnotations');
+	it('gates the keep/discard dialog on the option, and on a deck that can keep the ink', () => {
+		const asks = /asksAboutInk\(\{(?<input>[\s\S]*?)\}\)/u.exec(source)?.groups?.['input'];
+		expect(asks).toContain(
+			'prompt: optionsState.options.advanced.slideShowPromptKeepInkAnnotations',
+		);
+		expect(asks).toMatch(/canEdit: untrack\(\(\) => editor\.editable\)/u);
 	});
 
-	it('discards the ink silently instead of opening the dialog when the option is off', () => {
-		const guard =
-			/if \(optionsState\.options\.advanced\.slideShowPromptKeepInkAnnotations\) \{(?<onBranch>[^}]*)\} else \{(?<offBranch>[^}]*)\}/u.exec(
-				source,
-			);
+	it('discards the ink silently instead of opening the dialog when it does not ask', () => {
+		const guard = /if \(asks\) \{(?<onBranch>[^}]*)\} else \{(?<offBranch>[^}]*)\}/u.exec(source);
 		expect(guard?.groups?.['onBranch']).toContain('parityUi.keepAnnotationsOpen = true');
 		expect(guard?.groups?.['offBranch']).toContain('parityUi.annotations.clear()');
 	});

@@ -173,6 +173,7 @@ const emit = defineEmits<{ 'toggle-captions': [] }>();
 		:authored-range="authoredRange"
 		:end-with-black-slide="endWithBlackSlide"
 		:prompt-keep-ink-annotations="promptKeepInkAnnotations"
+		:can-keep-ink="canEdit"
 		:show-menu-on-right-click="showMenuOnRightClick"
 		:show-popup-toolbar="showPopupToolbar"
 		:pixelate-mosaic-animation="pixelateMosaicAnimation"

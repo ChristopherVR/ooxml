@@ -1,4 +1,5 @@
 import {
+	asksAboutInk,
 	mayLeaveSlideShow,
 	playDeckSound,
 	presenterKeyPatch,
@@ -167,10 +168,14 @@ export function usePresentationCluster(deps: PresentationClusterDeps): Presentat
 	$effect(() => {
 		const presenting = viewer.isFullscreen;
 		if (wasPresenting && !presenting && parityUi.annotations.count > 0) {
-			// File > Options > Advanced > "Prompt to keep ink annotations when
-			// exiting": off discards the ink silently, no dialog (matches
-			// Vue/Angular; PowerPoint parity).
-			if (optionsState.options.advanced.slideShowPromptKeepInkAnnotations) {
+			// File > Options > Advanced > "Prompt to keep ink annotations when exiting": off discards
+			// the ink with no dialog, and so does a deck that is read-only and could not keep it.
+			const asks = asksAboutInk({
+				hasInk: true,
+				prompt: optionsState.options.advanced.slideShowPromptKeepInkAnnotations,
+				canEdit: untrack(() => editor.editable),
+			});
+			if (asks) {
 				parityUi.keepAnnotationsOpen = true;
 			} else {
 				parityUi.annotations.clear();

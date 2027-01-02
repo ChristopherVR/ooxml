@@ -834,6 +834,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			// Read lazily: the options controller is constructed further down.
 			shouldPromptKeepAnnotations: () =>
 				this.optionsController?.getOptions().advanced.slideShowPromptKeepInkAnnotations ?? true,
+			canEdit: () => this.canMutate(),
 		});
 		const notify = (toast: CompatibilityWarningToast): void =>
 			this.store.set({

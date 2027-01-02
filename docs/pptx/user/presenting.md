@@ -107,7 +107,7 @@ Annotations are kept per slide: move to another slide and back, and your ink is 
 
 ![Annotation drawn on a slide](/user-guide/presenting-annotation.jpg)
 
-When you end a show that has ink on it, a **Keep Annotations?** dialog asks whether to keep the drawings (they become ink elements on the slides) or discard them. Only **Discard** removes them: **Escape** and the dialog's close button keep the ink, which one **Undo** takes back. Clicking outside the dialog does nothing.
+When you end a show that has ink on it, a **Keep Annotations?** dialog asks whether to keep the drawings (they become ink elements on the slides) or discard them. Only **Discard** removes them: **Escape** and the dialog's close button keep the ink, which one **Undo** takes back. Clicking outside the dialog does nothing. In a presentation that is open read-only you can draw during the show, but the drawings are gone when it ends and no dialog asks about them.
 
 ## Rehearsing with timings
 

@@ -210,5 +210,7 @@ const laserStyle = computed<CSSProperties | undefined>(() => {
 	position: absolute;
 	inset: 0;
 	pointer-events: auto;
+	/* A finger draws; without this the browser takes the stroke for a pan of the show. */
+	touch-action: none;
 }
 </style>

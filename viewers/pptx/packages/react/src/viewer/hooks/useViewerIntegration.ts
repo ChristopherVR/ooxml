@@ -485,6 +485,7 @@ export function useViewerIntegration(input: UseViewerIntegrationInput): ViewerIn
 		setMode: state.setMode,
 		setSlides: state.setSlides,
 		promptKeepInkAnnotations,
+		canEdit,
 	});
 
 	// ── Recovery detection ────────────────────────────────────────

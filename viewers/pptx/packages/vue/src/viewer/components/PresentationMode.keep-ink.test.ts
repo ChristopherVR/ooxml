@@ -54,3 +54,21 @@ it('leaves full screen and goes below the question about the ink', async () => {
 	expect(wrapper.emitted('close')).toBeUndefined();
 	wrapper.unmount();
 });
+
+it('asks nothing about ink that a read-only deck cannot keep', async () => {
+	const wrapper = mount(PresentationMode, {
+		props: {
+			slides: [{ id: 'a', elements: [] } as unknown as PptxSlide],
+			canvasSize: { width: 960, height: 540 },
+			mediaDataUrls: new Map<string, string>(),
+			startIndex: 0,
+			canKeepInk: false,
+		},
+		attachTo: document.body,
+	});
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+	await nextTick();
+	expect(document.querySelector('[aria-modal="true"]')).toBeNull();
+	expect(wrapper.emitted('close')).toHaveLength(1);
+	wrapper.unmount();
+});

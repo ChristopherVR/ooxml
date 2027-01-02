@@ -1,5 +1,6 @@
 import { computed, inject, signal } from '@angular/core';
-import { resolveAuthoredSlideRange } from 'ooxml-ui/pptx';
+import { TranslateService } from '@ngx-translate/core';
+import { asksAboutInk, resolveAuthoredSlideRange } from 'ooxml-ui/pptx';
 import type { InkQuestionAnswer } from 'ooxml-ui/pptx';
 
 import type { SlideAnnotationMap } from '../viewer/presentation-annotations-helpers';
@@ -18,6 +19,7 @@ export class BuildingBlocksShow {
 	readonly mode = inject(ViewerPresentationModeService);
 	readonly customShows = inject(ViewerCustomShowsService);
 	readonly options = inject(ViewerOptionsService);
+	private readonly translation = inject(TranslateService, { optional: true });
 	/** The ink of the show that ended, while the question about it waits for an answer. */
 	readonly question = signal<SlideAnnotationMap | null>(null);
 	readonly strokeCount = computed(() => countAnnotationStrokes(this.question() ?? new Map()));
@@ -107,8 +109,11 @@ export class BuildingBlocksShow {
 
 	private ask(map: SlideAnnotationMap): void {
 		if (
-			countAnnotationStrokes(map) > 0 &&
-			this.options.options().advanced.slideShowPromptKeepInkAnnotations
+			asksAboutInk({
+				hasInk: countAnnotationStrokes(map) > 0,
+				prompt: this.options.options().advanced.slideShowPromptKeepInkAnnotations,
+				canEdit: this.shell.canEdit(),
+			})
 		) {
 			this.question.set(map);
 		}
@@ -125,7 +130,10 @@ export class BuildingBlocksShow {
 		const slides = editor.slides();
 		const next = withAnnotationInk(slides, map);
 		if (next !== slides) {
-			editor.applyReplacement(next, 'Keep ink annotations');
+			editor.applyReplacement(
+				next,
+				this.translation?.instant('pptx.undoAction.keepInkAnnotations') ?? 'Keep ink annotations',
+			);
 		}
 	}
 }

@@ -36,6 +36,8 @@ export function createPresentationAnnotationsHost(options: {
 	updateSnapshot(patch: Partial<PresentationSnapshot>): void;
 	/** File > Options > Advanced > "Prompt to keep ink annotations when exiting". */
 	shouldPromptKeepAnnotations?(): boolean;
+	/** Whether the deck can be edited, and so keep the ink. */
+	canEdit?(): boolean;
 }): PresentationAnnotationsHost {
 	const controller: PresentationAnnotationsController = createPresentationAnnotationsController({
 		doc: options.doc,
@@ -43,6 +45,7 @@ export function createPresentationAnnotationsHost(options: {
 		getSlides: () => options.store.get().slides,
 		commitSlides: (slides) => options.editor.commitSlides(slides),
 		shouldPromptKeepAnnotations: options.shouldPromptKeepAnnotations,
+		canEdit: options.canEdit,
 		onStrokesChange: (inkStrokes) => options.updateSnapshot({ inkStrokes }),
 		onPointerMove: ({ x, y }) =>
 			options.updateSnapshot({

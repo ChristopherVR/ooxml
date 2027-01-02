@@ -299,7 +299,8 @@ show needs for ink: the pen, highlighter, eraser and laser pointer, the auto-hid
 the black or white screen behind the Blackboard. Ctrl+P, Ctrl+L, Ctrl+E, Ctrl+A, E and Ctrl+M work as in
 `PowerPointViewer`. When the show ends with ink on its slides, the canvas asks whether to keep it.
 Escape keeps the ink, as one edit that Undo takes back; only Discard drops it. The **Prompt to keep
-ink annotations** option turns the question off, and the ink is then dropped.
+ink annotations** option turns the question off, and the ink is then dropped. A read-only
+deck cannot keep ink, so its show ends without the question and without the ink.
 
 A host that spreads `canvasProps` needs no change. To draw your own, pass
 `presentationInk={undefined}` after the spread and turn that option off, since the question is not

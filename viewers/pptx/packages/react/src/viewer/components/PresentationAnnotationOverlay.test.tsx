@@ -79,6 +79,8 @@ describe('presentationAnnotationOverlay', () => {
 		);
 		const overlayPen = container.querySelector('[data-pptx-annotation-overlay]') as HTMLElement;
 		expect(overlayPen.style.cursor).toBe('crosshair');
+		// A stroke by touch must not become a pan of the slide halfway.
+		expect(overlayPen.style.touchAction).toBe('none');
 	});
 
 	it.each([

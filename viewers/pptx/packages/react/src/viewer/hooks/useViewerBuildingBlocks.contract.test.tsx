@@ -91,6 +91,15 @@ test('draws the ink of a show and asks about it', async () => {
 	await runShowInkContract({ harness: reactHarness(), expect, Handler: PptxHandler });
 }, 60000);
 
+test('asks nothing about the ink of a show in a read-only deck', async () => {
+	await runShowInkContract({
+		harness: reactHarness(),
+		expect,
+		Handler: PptxHandler,
+		canEdit: false,
+	});
+}, 60000);
+
 test('passes the shared building-blocks contract', async () => {
 	await runBuildingBlocksContract({ harness: reactHarness(), expect, vi, Handler: PptxHandler, Y });
 }, 60000);

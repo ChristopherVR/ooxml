@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { answerInkQuestion } from './presentation-ink-question';
+import { answerInkQuestion, asksAboutInk } from './presentation-ink-question';
+
+describe('asksAboutInk', () => {
+	it('asks only about ink that the deck can keep', () => {
+		expect(asksAboutInk({ hasInk: true, prompt: true, canEdit: true })).toBe(true);
+		expect(asksAboutInk({ hasInk: true, prompt: true, canEdit: false })).toBe(false);
+		expect(asksAboutInk({ hasInk: true, prompt: false, canEdit: true })).toBe(false);
+		expect(asksAboutInk({ hasInk: false, prompt: true, canEdit: true })).toBe(false);
+	});
+});
 
 describe('answerInkQuestion', () => {
 	it('discards the ink only when that was asked for', () => {

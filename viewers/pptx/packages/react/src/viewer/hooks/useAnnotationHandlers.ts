@@ -1,4 +1,4 @@
-import { applyPresentationInk } from 'ooxml-ui/pptx';
+import { applyPresentationInk, asksAboutInk } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 /**
  * useAnnotationHandlers: Mode-switching callbacks that interact with
@@ -30,9 +30,11 @@ export interface UseAnnotationHandlersInput {
 	/**
 	 * Options > Advanced > "Prompt to keep ink annotations when exiting"
 	 * (default true). When false, exiting a slide show with annotations
-	 * skips the dialog and keeps them silently.
+	 * skips the dialog and discards them silently.
 	 */
 	promptKeepInkAnnotations?: boolean;
+	/** Whether the deck can be edited: without that the ink cannot be kept, and nothing is asked. */
+	canEdit: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -61,6 +63,7 @@ export function useAnnotationHandlers(input: UseAnnotationHandlersInput): Annota
 		setMode,
 		setSlides,
 		promptKeepInkAnnotations = true,
+		canEdit,
 	} = input;
 
 	const [showKeepAnnotationsDialog, setShowKeepAnnotationsDialog] = useState(false);
@@ -99,7 +102,7 @@ export function useAnnotationHandlers(input: UseAnnotationHandlersInput): Annota
 				presentation.enterPresentMode();
 			} else if (mode === 'present' && annotations.hasAnyAnnotations) {
 				stopAllPersistentAudio();
-				if (promptKeepInkAnnotations) {
+				if (asksAboutInk({ hasInk: true, prompt: promptKeepInkAnnotations, canEdit })) {
 					pendingModeAfterAnnotationsRef.current = nextMode;
 					setShowKeepAnnotationsDialog(true);
 					// A full screen shows the slide only, not the question.
@@ -107,7 +110,7 @@ export function useAnnotationHandlers(input: UseAnnotationHandlersInput): Annota
 						void document.exitFullscreen().catch(() => undefined);
 					}
 				} else {
-					// Option off: discard the ink silently, no dialog (PowerPoint parity).
+					// Option off, or a deck that cannot keep ink: discard it, no dialog.
 					annotations.clearAllAnnotations();
 					setMode(nextMode);
 				}
@@ -118,7 +121,7 @@ export function useAnnotationHandlers(input: UseAnnotationHandlersInput): Annota
 				setMode(nextMode);
 			}
 		},
-		[presentation, mode, annotations, promptKeepInkAnnotations, setMode],
+		[presentation, mode, annotations, promptKeepInkAnnotations, canEdit, setMode],
 	);
 
 	// ── Discard annotations ───────────────────────────────────────

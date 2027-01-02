@@ -91,6 +91,8 @@ export class PresentationAnnotationOverlayComponent {
 	protected readonly wrapperStyle = computed<Record<string, string>>(() => ({
 		cursor: cursorForTool(this.service.tool()),
 		'pointer-events': this.isArmed() ? 'auto' : 'none',
+		// A finger draws; without this the browser takes the stroke for a pan of the show.
+		'touch-action': this.isArmed() ? 'none' : 'auto',
 		'z-index': '60',
 	}));
 

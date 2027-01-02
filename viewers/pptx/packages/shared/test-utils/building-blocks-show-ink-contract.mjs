@@ -1,6 +1,7 @@
 /**
  * The ink of a show in every binding's building blocks: the show toolbar and the pen are there,
  * a stroke draws, and the end of the show asks about the ink. Escape on that question keeps it.
+ * A read-only deck cannot keep ink: there the pen draws too, and the show ends with no question.
  */
 import { buildingBlocksContractDeck } from './building-blocks-contract.mjs';
 
@@ -30,7 +31,7 @@ const press = (target, key, init = {}) =>
 	);
 
 /** Run the contract against `harness`; `expect` is the caller's Vitest. */
-export async function runShowInkContract({ harness, expect, Handler }) {
+export async function runShowInkContract({ harness, expect, Handler, canEdit = true }) {
 	const content = await buildingBlocksContractDeck(Handler);
 	const host = document.createElement('div');
 	document.body.append(host);
@@ -44,7 +45,7 @@ export async function runShowInkContract({ harness, expect, Handler }) {
 	try {
 		await harness.mount(host, {
 			content,
-			canEdit: true,
+			canEdit,
 			googleFonts: false,
 			onRequest: () => undefined,
 			onDirtyChange: () => undefined,
@@ -93,6 +94,16 @@ export async function runShowInkContract({ harness, expect, Handler }) {
 		await until(harness, () => document.querySelector(`${OVERLAY} path`), 'the stroke');
 
 		press(focused(), 'Escape');
+		if (!canEdit) {
+			await until(
+				harness,
+				() => question() || !document.querySelector('pptx-ui-present-toolbar'),
+				'the end of the show',
+			);
+			expect(question()).toBeNull();
+			expect(ink()).toBe(0);
+			return;
+		}
 		const dialog = await until(harness, question, 'the question about the ink');
 		expect(ink()).toBe(0);
 		press(dialog, 'Escape');

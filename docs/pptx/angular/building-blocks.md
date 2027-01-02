@@ -187,7 +187,8 @@ selects the show and shows its first slide.
 The show has its toolbar with the pen, the highlighter, the eraser and the laser pointer, as in the
 full viewer. When a show ends with ink on its slides, the block asks whether to keep it. Escape and
 the close button keep the ink, as one edit that Undo takes back; only Discard drops it. The
-**Prompt to keep ink annotations** option turns the question off, and the ink is then dropped.
+**Prompt to keep ink annotations** option turns the question off, and the ink is then dropped. A read-only
+deck cannot keep ink, so its show ends without the question and without the ink.
 Presenter View is not part of the block.
 
 ## Not included

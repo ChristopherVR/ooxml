@@ -19,8 +19,10 @@ afterEach(() => {
 	Reflect.deleteProperty(document, 'exitFullscreen');
 });
 
-function setup(more: { hasInk?: boolean; isFullscreen?: boolean; prompts?: boolean } = {}) {
-	const { hasInk = true, isFullscreen = true, prompts = true } = more;
+function setup(
+	more: { hasInk?: boolean; isFullscreen?: boolean; prompts?: boolean; canEdit?: boolean } = {},
+) {
+	const { hasInk = true, isFullscreen = true, prompts = true, canEdit = true } = more;
 	const exitFullscreen = vi.fn(async () => undefined);
 	Object.defineProperty(document, 'fullscreenElement', {
 		configurable: true,
@@ -41,6 +43,7 @@ function setup(more: { hasInk?: boolean; isFullscreen?: boolean; prompts?: boole
 		setMode,
 		setSlides: vi.fn(),
 		promptKeepInkAnnotations: prompts,
+		canEdit,
 	} as unknown as UseAnnotationHandlersInput);
 	unmount = hook.unmount;
 	return { hook, exitFullscreen, annotations, setMode };
@@ -69,6 +72,7 @@ it('asks just the same without a full screen', () => {
 it.each([
 	['without ink', { hasInk: false }],
 	['when the option is off', { prompts: false }],
+	['in a deck that cannot keep it', { canEdit: false }],
 ])('ends the show at once %s', (_name, more) => {
 	const { hook, setMode } = setup(more);
 	act(() => hook.result.current.handleSetMode('edit'));

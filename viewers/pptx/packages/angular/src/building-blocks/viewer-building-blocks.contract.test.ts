@@ -217,6 +217,15 @@ describe('angular building blocks', () => {
 		await runShowInkContract({ harness: angularHarness(), expect, Handler: PptxHandler });
 	}, 60000);
 
+	it('asks nothing about the ink of a show in a read-only deck', async () => {
+		await runShowInkContract({
+			harness: angularHarness(),
+			expect,
+			Handler: PptxHandler,
+			canEdit: false,
+		});
+	}, 60000);
+
 	it('leaves F5 to the host without the show block, and starts the show with it', async () => {
 		const content = await buildingBlocksContractDeck(PptxHandler);
 		const created = create({ content, canEdit: true });

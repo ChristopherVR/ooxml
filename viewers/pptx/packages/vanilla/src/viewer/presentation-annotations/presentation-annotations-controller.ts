@@ -1,6 +1,7 @@
 import {
 	annotationOverlayZIndex,
 	applyPresentationInk,
+	asksAboutInk,
 	createPresentationInkController,
 	presentationInkSlideCount,
 } from 'ooxml-ui/pptx';
@@ -32,6 +33,8 @@ export interface PresentationAnnotationsControllerOptions {
 	 * discarded silently, matching real PowerPoint (no dialog).
 	 */
 	shouldPromptKeepAnnotations?(): boolean;
+	/** Whether the deck can keep the ink; asked like the option above. Yes when omitted. */
+	canEdit?(): boolean;
 }
 
 export interface PresentationAnnotationStage {
@@ -185,7 +188,12 @@ export function createPresentationAnnotationsController(
 			if (strokes().length === 0) {
 				return 'none';
 			}
-			if (options.shouldPromptKeepAnnotations?.() === false) {
+			const asks = asksAboutInk({
+				hasInk: true,
+				prompt: options.shouldPromptKeepAnnotations?.() !== false,
+				canEdit: options.canEdit?.() !== false,
+			});
+			if (!asks) {
 				clear();
 				return 'discarded';
 			}

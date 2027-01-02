@@ -12,4 +12,6 @@ export function runShowInkContract(input: {
 	harness: ShowInkContractHarness;
 	expect: (actual: unknown, message?: string) => unknown;
 	Handler: typeof PptxHandler;
+	/** Whether the blocks may edit the deck, and so keep the ink. Yes when left out. */
+	canEdit?: boolean;
 }): Promise<void>;

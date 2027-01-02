@@ -7,6 +7,7 @@ import type {
 import {
 	ANIMATION_KEYFRAMES_CSS,
 	applyHighlightClickStyle,
+	asksAboutInk,
 	attachViewerHyperlinks,
 	confirmExternalHyperlinkDialog,
 	DEFAULT_VIEWER_OPTIONS,
@@ -115,6 +116,8 @@ const props = withDefaults(
 		/** File > Options > Advanced > Slide Show behavior flags. */
 		endWithBlackSlide?: boolean;
 		promptKeepInkAnnotations?: boolean;
+		/** Whether the deck can be edited: without that the ink cannot be kept, and nothing is asked. */
+		canKeepInk?: boolean;
 		showMenuOnRightClick?: boolean;
 		showPopupToolbar?: boolean;
 		/**
@@ -129,6 +132,7 @@ const props = withDefaults(
 		startInPresenterView: false,
 		endWithBlackSlide: true,
 		promptKeepInkAnnotations: true,
+		canKeepInk: true,
 		showMenuOnRightClick: true,
 		showPopupToolbar: true,
 		pixelateMosaicAnimation: false,
@@ -355,7 +359,7 @@ const annotatedSlideCount = computed(() => annotations.allSlideAnnotations.value
  * Request exit. When ink annotations were drawn, prompt to keep or discard them
  * before leaving; otherwise exit immediately. The prompt is skipped
  * (annotations silently discarded) when File > Options > Advanced > "Prompt to
- * keep ink annotations when exiting" is off. Hoisted (a function declaration)
+ * keep ink annotations when exiting" is off, and in a read-only deck. Hoisted (a function declaration)
  * so `nav`, created above it, can take it as its close callback.
  */
 function close(): void {
@@ -364,7 +368,13 @@ function close(): void {
 	if (!mayLeaveSlideShow()) {
 		return;
 	}
-	if (annotations.hasAnyAnnotations.value && props.promptKeepInkAnnotations) {
+	if (
+		asksAboutInk({
+			hasInk: annotations.hasAnyAnnotations.value,
+			prompt: props.promptKeepInkAnnotations,
+			canEdit: props.canKeepInk,
+		})
+	) {
 		showKeepPrompt.value = true;
 		// A full screen shows the slide only, not the question.
 		exitFullscreen();

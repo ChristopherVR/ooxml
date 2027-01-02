@@ -178,7 +178,8 @@ F5, Shift+F5 or `blocks.viewerState.onFullscreenToggle()` starts a slide show on
 highlighter, the eraser and the laser pointer, and Ctrl+P, Ctrl+L, Ctrl+E, Ctrl+A and E work as in the full
 viewer. When a show ends with ink on its slides, the canvas asks whether to keep it. Escape keeps
 the ink, as one edit that Undo takes back; only Discard drops it. The **Prompt to keep ink
-annotations** option turns the question off, and the ink is then dropped.
+annotations** option turns the question off, and the ink is then dropped. A read-only
+deck cannot keep ink, so its show ends without the question and without the ink.
 
 The end screen, Presenter View and the right-click menu of a show are not on the canvas block.
 

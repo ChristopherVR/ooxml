@@ -32,6 +32,22 @@ const footerButtons = (): HTMLButtonElement[] => [
 describe('createPresentationAnnotationsController', () => {
 	beforeEach(() => document.body.replaceChildren());
 
+	it('drops the ink of a read-only deck without a question', async () => {
+		const commitSlides = vi.fn();
+		const controller = createPresentationAnnotationsController({
+			doc: document,
+			t: createTranslator(),
+			getSlides: () => [slide('slide-1')],
+			commitSlides,
+			canEdit: () => false,
+		});
+		controller.setStrokes([stroke]);
+		await expect(controller.finishPresentation()).resolves.toBe('discarded');
+		expect(document.querySelector('.pptxv-keep-annotations')).toBeNull();
+		expect(controller.hasAnnotations()).toBe(false);
+		expect(commitSlides).not.toHaveBeenCalled();
+	});
+
 	it('persists accepted temporary strokes through the shared ink converter', async () => {
 		let slides = [slide('slide-1')];
 		const commitSlides = vi.fn((next: PptxSlide[]) => (slides = next));
