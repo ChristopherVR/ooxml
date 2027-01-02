@@ -25,7 +25,11 @@ export function autoFitTable(table: Table, mode: TableAutoFit): Table {
 	return next;
 }
 
-/** Sets the cells of selected grid columns to a width, or divides their existing total evenly. */
+/**
+ * Sets the selected grid columns to a width, or divides their existing total evenly. Starts from the
+ * columns as they are laid out and writes every cell: a fixed-layout table is sized from its cells,
+ * so one that disagreed with the grid would change the width that was asked for.
+ */
 export function resizeTableColumns(
 	table: Table,
 	first: number,
@@ -36,11 +40,11 @@ export function resizeTableColumns(
 ): Table {
 	const fallback = table.widthTwips ?? contentWidthTwips * (table.widthPercent ?? 1);
 	const space = tableCellSpacing(table, styles)?.[0] ?? 0;
-	const laidOut = space ? fixedTableGrid(table, undefined, space) : undefined;
+	const laidOut = fixedTableGrid(table, contentWidthTwips, space);
 	const columns = newTableGridWidths(laidOut ? { ...table, grid: laidOut } : table, fallback);
 	// The widths of the cells: the grid without the first row's cell spacing.
 	const added = space ? spacingAdditions(columns.length, space) : [];
-	const grid = space ? columns.map((value, col) => Math.max(1, value - added[col]!)) : [...columns];
+	const grid = columns.map((value, col) => Math.max(1, value - (added[col] ?? 0)));
 	const selected = grid.slice(first, last + 1);
 	if (first < 0 || last >= grid.length || !selected.length) return table;
 	const total = selected.reduce((sum, value) => sum + value, 0);
@@ -48,9 +52,7 @@ export function resizeTableColumns(
 	for (let col = first; col <= last; col++)
 		grid[col] = width ?? Math.max(1, even + Number(col - first < total % selected.length));
 	for (const [col, value] of added.entries()) grid[col] = grid[col]! + value;
-	// A file's cell widths can disagree with a grid that holds their spacing: write them all then.
-	const edited = space ? undefined : { first, last };
-	const next = setTableGridWidths(table, grid, edited, styles);
+	const next = setTableGridWidths(table, grid, undefined, styles);
 	next.widthTwips = twips(grid.reduce((sum, value) => sum + value, 0));
 	delete next.widthPercent;
 	next.layout = 'fixed';

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDocument, loadDocx, saveDocx, twips, type Table } from './index';
+import { fixedTableGrid } from './fixed-grid';
 import { repeatTableRows, resizeTableColumns } from './table-layout-edit';
 import {
 	evaluateTableFormula,
@@ -43,8 +44,8 @@ describe('Word table contextual operations', () => {
 		let table = expectTable(document.model.blocks[0]);
 		expect(table.layout).toBe('fixed');
 		expect(table.grid).toEqual([2250, 2250, 3900]);
-		expect(table.rows[1]?.map((cell) => cell.widthTwips)).toEqual([2250, 2250, undefined]);
-		expect(table.rows[1]?.[2]?.widthPercent).toBeCloseTo(1 / 3);
+		expect(table.rows[1]?.map((cell) => cell.widthTwips)).toEqual([2250, 2250, 3900]);
+		expect(table.rows[1]?.[2]?.widthPercent).toBeUndefined();
 		expect(table.rowProperties?.map((row) => row.heightTwips)).toEqual([310, 310, undefined]);
 		for (const mode of ['window', 'contents', 'fixed'] as const) {
 			document.model.blocks[0] = autoFitTable(table, mode);
@@ -60,17 +61,57 @@ describe('Word table contextual operations', () => {
 		}
 	});
 
-	it('resizes one grid column without mutating its source or the other cell widths', () => {
+	it('resizes one grid column without mutating its source or moving the other columns', () => {
 		const table = makeTable();
 		const resized = resizeTableColumns(table, 1, 1, 8400, 1440);
 		expect(table.grid).toEqual([1800, 2700, 3900]);
 		expect(resized.grid).toEqual([1800, 1440, 3900]);
 		expect(resized.widthTwips).toBe(7140);
-		for (let row = 0; row < table.rows.length; row++) {
-			expect(resized.rows[row]?.[0]).toEqual(table.rows[row]?.[0]);
-			expect(resized.rows[row]?.[1]?.widthTwips).toBe(1440);
-			expect(resized.rows[row]?.[2]).toEqual(table.rows[row]?.[2]);
+		expect(table.rows[0]?.[0]?.widthPercent).toBeCloseTo(1 / 3);
+		for (const row of resized.rows) {
+			expect(row.map((cell) => cell.widthTwips)).toEqual([1800, 1440, 3900]);
+			expect(row.some((cell) => cell.widthPercent !== undefined)).toBe(false);
 		}
+	});
+
+	const width = (value: number) => ({ widthTwips: twips(value) });
+	const share = (widthPercent: number) => ({ widthPercent });
+	it.each<[string, number[], object[], Partial<Table>, number[]]>([
+		// The cells disagree with the grid: the columns on the page are those of the cells.
+		['narrow cells', [2500, 2500], [width(1000), width(1000)], width(5000), [3000, 2500]],
+		['wide cells', [2000, 2000], [width(3000), width(3000)], width(4000), [3000, 2000]],
+		['halves', [4680, 4680], [share(0.5), share(0.5)], share(1), [3000, 4680]],
+		['small shares', [4680, 4680], [share(0.2), share(0.2)], { layout: 'autofit' }, [3000, 4680]],
+	])('lays a column out at the width typed for it: %s', (_name, grid, cells, own, expected) => {
+		const row = cells.map((cell) => ({ ...cell, paragraphs: [] }));
+		const table: Table = {
+			type: 'table',
+			id: 'table',
+			layout: 'fixed',
+			grid: grid.map(twips),
+			rows: [row, structuredClone(row)],
+			...own,
+		};
+		const resized = resizeTableColumns(table, 0, 0, 9360, 3000);
+		expect(resized.grid).toEqual(expected);
+		expect(fixedTableGrid(resized)).toEqual(expected);
+	});
+
+	it('sizes the columns that a row leaves empty with the others', () => {
+		const table: Table = {
+			type: 'table',
+			id: 'table',
+			layout: 'fixed',
+			grid: [1000, 2000, 2000, 900].map(twips),
+			rows: [[width(2000), width(2000)].map((cell) => ({ ...cell, paragraphs: [] }))],
+			rowProperties: [
+				{ gridBefore: 1, gridAfter: 1, widthBeforeTwips: twips(1000), widthAfterPercent: 0.1 },
+			],
+		};
+		const resized = resizeTableColumns(table, 1, 1, 9360, 3000);
+		expect(resized.rows[0]?.[0]?.widthTwips).toBe(3000);
+		expect(resized.rowProperties?.[0]?.widthAfterPercent).toBeUndefined();
+		expect(fixedTableGrid(resized)).toEqual(resized.grid);
 	});
 
 	it('persists the table style, all look flags, contiguous headers and cell alignment', async () => {

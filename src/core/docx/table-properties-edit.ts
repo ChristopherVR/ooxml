@@ -174,12 +174,20 @@ export function setTableGridWidths(
 	next.grid = normalized;
 	// A column also holds the first row's cell spacing: a cell is as wide as its own box.
 	const space = tableCellSpacing(table, styles)?.[0] ?? 0;
-	for (const row of next.rows) {
-		let col = 0;
+	const between = (start: number, end: number) =>
+		normalized.slice(start, end).reduce((total, width) => total + width, 0);
+	for (const [index, row] of next.rows.entries()) {
+		const gaps = next.rowProperties?.[index];
+		let col = gaps?.gridBefore ?? 0;
+		// The widths of the columns a row leaves empty size a fixed-layout table as cells do.
+		if (col && edited.first < col && (gaps?.widthBeforeTwips || gaps?.widthBeforePercent)) {
+			gaps.widthBeforeTwips = twips(between(0, col));
+			delete gaps.widthBeforePercent;
+		}
 		for (const cell of row) {
 			const end = col + spanOf(cell);
 			if (col <= edited.last && end > edited.first) {
-				const sum = normalized.slice(col, end).reduce((total, w) => total + w, 0);
+				const sum = between(col, end);
 				if (sum > 0) {
 					const outer = Number(col === 0) + Number(end === normalized.length);
 					cell.widthTwips = twips(Math.max(1, sum - space * (2 + outer)));
@@ -187,6 +195,16 @@ export function setTableGridWidths(
 				}
 			}
 			col = end;
+		}
+		const after = col + (gaps?.gridAfter ?? 0);
+		if (
+			after > col &&
+			edited.first < after &&
+			edited.last >= col &&
+			(gaps?.widthAfterTwips || gaps?.widthAfterPercent)
+		) {
+			gaps.widthAfterTwips = twips(between(col, after));
+			delete gaps.widthAfterPercent;
 		}
 	}
 	return next;
