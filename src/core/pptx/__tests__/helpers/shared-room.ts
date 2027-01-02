@@ -48,6 +48,8 @@ export function cleanUp(): void {
 interface Options {
 	maxBytes?: number;
 	mayWrite?: boolean;
+	/** A room that keeps files with the host only. */
+	isHostOnly?: boolean;
 	/** Whether their file is open by now. */
 	isOpen?: () => boolean;
 	/** A client of a release that knows nothing of parts. */
@@ -56,7 +58,7 @@ interface Options {
 
 /** Somebody with `file` open, or with a new presentation. */
 export async function person(file: Uint8Array<ArrayBuffer> | undefined, options: Options = {}) {
-	const { maxBytes, mayWrite = true, isOpen = () => true, isOld } = options;
+	const { maxBytes, mayWrite = true, isOpen = () => true, isOld, isHostOnly } = options;
 	const opened = file
 		? new PptxHandler()
 		: (await PptxHandler.create({ initialSlideCount: 1 })).handler;
@@ -64,6 +66,8 @@ export async function person(file: Uint8Array<ArrayBuffer> | undefined, options:
 	const doc = new Y.Doc();
 	const room = asDoc(doc);
 	if (maxBytes !== undefined) configureCollaborationMedia(room, { maxBytes });
+	if (isHostOnly)
+		configureCollaborationMedia(room, { storage: 'host-only', storeMedia: async () => 'stored' });
 	const leave = isOld
 		? () => {}
 		: attachRoomParts(room, {

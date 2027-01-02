@@ -2,6 +2,7 @@
 import JSZip from 'jszip';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { pixel } from '../../__tests__/helpers/package-collaboration';
 import {
 	cleanUp,
 	connect,
@@ -214,6 +215,26 @@ describe('the room', () => {
 		expect(await dangling(zip)).toStrictEqual([]);
 	}, 30_000);
 });
+
+it('never puts a picture of a master in a room that keeps them with the host', async () => {
+	const zip = await JSZip.loadAsync(read(DECK));
+	const master = 'ppt/slideMasters/_rels/slideMaster1.xml.rels';
+	const relationship =
+		'<Relationship Id="rId90" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/back.png"/>';
+	const rels = await zip.file(master)!.async('string');
+	zip.file(master, rels.replace('</Relationships>', `${relationship}</Relationships>`));
+	zip.file('ppt/media/back.png', pixel.split(',').at(-1)!, { base64: true });
+	const author = await person(await zip.generateAsync({ type: 'uint8array' }), {
+		isHostOnly: true,
+	});
+	const joiner = await person(undefined, { isHostOnly: true });
+	connect(author.doc, joiner.doc);
+	author.share();
+	await settled(() => expect(author.parts('c').size).toBe(5));
+
+	expect([...author.parts('c').values()].filter((entry) => entry === 0)).toHaveLength(1);
+	expect((await joiner.save()).lostLayouts).toHaveLength(4);
+}, 30_000);
 
 it('takes nothing for a layout that is not what was described', async () => {
 	const author = await person(read(DECK));

@@ -5,13 +5,15 @@
  * In the `pptx:parts` map, whoever gives a slide a layout says what it is (`l:<path in the room>`).
  * A page whose file has that layout, under any name, asks for nothing. Another one asks (`k:<id>`)
  * for the layout, and for the master if it lacks that as well, and somebody who has them answers
- * (`c:<id>`: the packed text, or only its size when it is too large for the room). An earlier
+ * (`c:<id>`: the packed text, or only its size when it is too large for the room, 0 when it may not
+ * be there at all). An earlier
  * release leaves all of this alone.
  *
  * Edits of a layout or master are not shared. Their author adds what the layout has become to the
  * description, so that the edited file counts as having the layout, like every other one.
  */
 import { type LayoutIds, readLayoutText, readMasterText } from '../../core/carried/layout-chain';
+import { readCarried } from '../../core/carried/format';
 import { isPartDigest } from '../../core/carried/part-manifest';
 import { LAYOUT_PART } from '../../core/carried/shared-layout';
 import { digestOf } from '../../core/carried/chart-digest';
@@ -174,6 +176,9 @@ export async function resolveLayouts(
 	return isChanged;
 }
 
+const hasPictures = (text: string): boolean =>
+	[...(readCarried(text)?.parts.keys() ?? [])].some((part) => !part.endsWith('.xml'));
+
 interface SessionTools {
 	readonly write: (change: () => void) => void;
 	readonly schedule: (delay: number) => void;
@@ -276,7 +281,8 @@ export function createLayoutsPass(
 			);
 			// Once more when the room got space since.
 			const isTooLarge =
-				needs > 0 && (needs > (media.space()?.left ?? Infinity) || retried.has(path));
+				sizes.includes(0) ||
+				(needs > 0 && (needs > (media.space()?.left ?? Infinity) || retried.has(path)));
 			if (needs > 0) retried.add(path);
 			if (isTooLarge || (waited >= GIVE_UP_MS && !isAdding)) {
 				layouts.missing.set(path, isTooLarge);
@@ -340,10 +346,13 @@ export function createLayoutsPass(
 				there !== undefined &&
 				(id === ids.layout ? await readLayoutText(there, ids) : await readMasterText(there, id));
 			if (isDisposed()) return;
-			const bytes = isThere ? undefined : packPart(text);
+			// Such a room keeps pictures with the host alone.
+			const isKeptOut = media.requiresHostStorage() && hasPictures(text);
+			const bytes = isThere || isKeptOut ? undefined : packPart(text);
 			const isFull = (): boolean => (bytes?.length ?? 0) > (media.space()?.left ?? Infinity);
 			if (isFull()) makeSpace(known);
 			write(() => {
+				if (isKeptOut) room.map().set(CONTENT + id, 0);
 				if (bytes) {
 					room.map().delete(CONTENT + id);
 					room.map().set(CONTENT + id, isFull() ? bytes.length : bytes);

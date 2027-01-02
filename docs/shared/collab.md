@@ -279,7 +279,7 @@ A slide in the room names its layout by the path in the file of whoever brought 
 
 - `l:<path in the room>`: `{ v: 1, f?, n?, ids }`: the file and the plain name of the layout, and up to eight pairs of digests, of the layout and of its master with the theme. About 150 characters for each layout the slides use, whatever the number of slides. Whoever gives a slide a layout writes this.
 - `k:<digest>`: somebody lacks that layout or master and asks for it.
-- `c:<digest>`: the answer, as for parts: the packed text, or its size when it does not fit in the room.
+- `c:<digest>`: the answer, as for parts: the packed text, or its size when it does not fit in the room (0 when it may not be there at all).
 
 **The digest is of what a layout says.** A save writes unchanged markup in another form, and two files can hold one layout under different names, so neither bytes nor part names count, nor the master's list of its layouts. Two layouts with one name and different content are two; the same layout in two files is one. A participant who has all of them, under any name, downloads nothing. Somebody who lacks one layout of a master they have gets only the layout.
 
@@ -287,7 +287,7 @@ A slide in the room names its layout by the path in the file of whoever brought 
 
 **Edits of a layout or master stay with their author**, as before. The description then tells both digests, so that an edited file and an unedited one count as having the layout, and nobody gets it twice. Somebody who lacks it gets it as it is now from its author, or after 6 seconds as it was from anybody else.
 
-**What does not arrive is said at the save.** A save waits up to 6 seconds, then puts the slide on the layout of the same name, else on another of this file, and lists the slide (`SAVE_SHARED_PART_LEFT_OUT` with `place.isLayout`). That does not stop an owner's write-back. Layouts with an ActiveX control or an embedded object, with more than 2 MiB of markup in one part, or larger than 12 MiB together are not described at all, so they are replaced in the same way, but without a notice. In a y-webrtc room (128 KiB) a master with a picture background rarely fits.
+**What does not arrive is said at the save.** A save waits up to 6 seconds, then puts the slide on the layout of the same name, else on another of this file, and lists the slide (`SAVE_SHARED_PART_LEFT_OUT` with `place.isLayout`). That does not stop an owner's write-back. Layouts with an ActiveX control or an embedded object, with more than 2 MiB of markup in one part, or larger than 12 MiB together are not described at all, so they are replaced in the same way, but without a notice. In a y-webrtc room (128 KiB) a master with a picture background rarely fits, and in a `host-only` room a layout or master with a picture is never sent, since such a room keeps pictures with the host alone; both are listed.
 
 **Nothing that arrives is used as it was sent.** It is read like a part of an own file, without what acts outside the presentation, without ways to slides and other layouts, and with exactly one theme; what comes out is written only when its digest is the one that was asked for. A file takes 400 layouts and 60 masters at most, a page looks at the layouts of its slides only (400 at most), and XML with a document type is refused. As with parts, this does not hold back somebody who may write to the room.
 
