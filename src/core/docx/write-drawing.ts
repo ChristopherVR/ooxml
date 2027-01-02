@@ -321,6 +321,7 @@ function writeImageRun(
 	if (!base && isKeptDrawing(image)) {
 		const source = sourceDrawing(allocator?.docPrIds, image);
 		if (source) {
+			if ('parts' in source) allocator?.addCarried(source.relationships);
 			writeSourceDrawing(
 				doc,
 				node,
@@ -329,7 +330,7 @@ function writeImageRun(
 			);
 			return deepEqual(source.image, image)
 				? node
-				: writeImageRun(doc, image, source.image, node, allocator, styles);
+				: createImageRun(doc, image, source.image, node, allocator, styles);
 		}
 		// What is known of a group is still a group.
 		if (!image.shape?.groupChildren) return writeDrawingText(doc, node, image);
@@ -343,7 +344,10 @@ function writeImageRun(
 		return node;
 	}
 	const diagram = diagramRun(doc, node, image, base, oldDrawing, oldContainer, allocator);
-	if (diagram) return diagram;
+	if (diagram) {
+		if (base && oldDrawing) patchArrangement(doc, oldDrawing, image, base);
+		return diagram;
+	}
 	const chart = chartRun(doc, node, image, base, oldDrawing, oldContainer, allocator);
 	if (chart) return chart;
 	// Kept ink keeps its drawing (its part is saved by ink-save.ts); new ink gets a part on save.

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { loadDocx } from './index';
+import { createDocument, loadDocx, newChartImage, newDocxChart, saveDocx } from './index';
 import type { Block, DocumentModel, InlineImage, Paragraph, TextRun } from './model';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -146,5 +146,21 @@ describe('a drawing that only the markup of the file describes', () => {
 		const again = (await loadDocx(saved)).model.blocks;
 		expect(again.findIndex(holds)).toBe(again.length - 1);
 		expect(imageOf(again.slice(-1)).diagram!.nodes).toEqual(imageOf([blocks[at]!]).diagram!.nodes);
+	});
+});
+
+describe('a chart of the file', () => {
+	it('keeps its part when it moves to another paragraph', async () => {
+		const chart: TextRun = { text: '', image: newChartImage(newDocxChart()) };
+		const loaded = await loadDocx(
+			await saveDocx({ ...createDocument(), blocks: [added({ text: 'One' }, chart)] }),
+		);
+		const [first] = loaded.model.blocks as [Paragraph];
+		const saved = await loaded.save({
+			...loaded.model,
+			blocks: [{ ...first, runs: first.runs.slice(0, 1) }, added(...first.runs.slice(1))],
+		});
+		const { model } = await loadDocx(saved);
+		expect(imageOf(model.blocks).chart?.partName).toBe(imageOf([first]).chart!.partName);
 	});
 });

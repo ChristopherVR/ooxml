@@ -191,6 +191,18 @@ export class RelationshipAllocator {
 		return id;
 	}
 
+	/** Registers the relationships of a carried drawing, whose parts name some of them by their ids. */
+	addCarried(relationships: Readonly<Record<string, { type: string; partName: string }>>): void {
+		for (const [id, { type, partName }] of Object.entries(relationships)) {
+			if (this.used.has(id)) continue;
+			this.used.add(id);
+			this.created.push({
+				...{ id, type, mode: 'Internal' },
+				target: partName.replace(/^word\//, ''),
+			});
+		}
+	}
+
 	/** Registers a part of a newly inserted diagram and returns its relationship id. */
 	addDiagramPart(part: NewDiagramPart): string {
 		const id = this.nextId();

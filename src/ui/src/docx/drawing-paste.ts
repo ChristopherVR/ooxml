@@ -1,19 +1,31 @@
 // The paste of a copied shape, text box, chart or linked picture (`drawing-copy.ts`): a new drawing
 // built from its model (`ooxml-core`'s `drawingCopy`), or why there is none. Loaded with the first
 // copy of one.
-import { withoutPictureImageLayer, type DocumentModel, type InlineImage } from 'ooxml-core/docx';
+import {
+	createDocument,
+	modelBookmarkNames,
+	withoutPictureImageLayer,
+	type DocumentModel,
+	type InlineImage,
+	type PendingMediaPart,
+} from 'ooxml-core/docx';
 import {
 	drawingCopy,
 	inlineNodeRun,
 	inlineRunFormattingAttrs,
 	isRepeatable,
+	isSharedDocument,
 	runToInlineNodes,
+	withoutBookmarks,
+	type DrawingCopyOptions,
 	type PastedReferences,
 } from 'ooxml-core/docx/ui';
 import type { Node } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { newToken, type CopiedDrawing } from './copied-parts';
+import { carriedCopy } from './drawing-carry';
 import { entryCopyOptions } from './glossary-copy';
+import { docToModel } from './model-adapter';
 import { schema } from './schema';
 
 /** The pictures of the document that a paste goes into. */
@@ -22,6 +34,8 @@ export interface PasteMedia {
 	has(partName: string, mark: string | undefined): boolean;
 	/** Brings the copied image `mark` into this document; its part, or undefined. */
 	bring(partName: string, contentType: string, mark: string): string | undefined;
+	/** Keeps the parts of a pasted drawing for the save of this document. */
+	keep(parts: ReadonlyMap<string, PendingMediaPart>): void;
 }
 export interface DrawingTarget extends PasteMedia {
 	view: EditorView;
@@ -67,6 +81,17 @@ function isCutSmartArt({ image, source, home }: CopiedDrawing, target: DrawingTa
 	return !held;
 }
 
+/** The drawing as the file of this document has it, which has the markup of what only that describes. */
+function inFile(drawing: CopiedDrawing, target: DrawingTarget): InlineImage | undefined {
+	const { image, source, home } = drawing;
+	if (isCutSmartArt(drawing, target)) return image;
+	if (source !== target.source || !isRepeatable(image)) return undefined;
+	const { doc, plugins } = target.view.state;
+	// A bookmark is in one place. Of a drawing that was cut here, it has gone from the text.
+	const used = home === plugins && modelBookmarkNames(docToModel(doc, createDocument()));
+	return withoutBookmarks(image, (name) => !used || used.has(name.toLowerCase()));
+}
+
 /**
  * The pasted `drawing` in place of the placeholder `node`; `unknown` when it was not copied here, and
  * `unwritable` when saving could not write it whole.
@@ -77,16 +102,22 @@ export function pastedDrawing(
 	target: DrawingTarget,
 ): Node | 'unknown' | 'unwritable' {
 	if (!drawing) return 'unknown';
-	const { view, model, references, source } = target;
-	// The file of this document has the markup of what only that describes.
-	const inFile =
-		(drawing.source === source && isRepeatable(drawing.image)) || isCutSmartArt(drawing, target);
-	const copy = drawingCopy(drawing.image, `paste-${newToken()}-`, {
+	const { view, model, references } = target;
+	const options: DrawingCopyOptions = {
 		...entryCopyOptions(view, model, false, () => {}),
 		...(references && { style: references.style, list: references.list }),
 		picture: (held) => adoptPicture(held, drawing.pictures.get(held.partName), target),
-	});
-	const image = copy ?? (inFile ? drawing.image : undefined);
+	};
+	const carried = () => {
+		// A room has no place for the parts.
+		const copy = isSharedDocument(view.state) ? undefined : carriedCopy(drawing, options);
+		if (copy) target.keep(copy.media);
+		return copy?.image;
+	};
+	const image =
+		drawingCopy(drawing.image, `paste-${newToken()}-`, options) ??
+		inFile(drawing, target) ??
+		carried();
 	const made = image && runToInlineNodes({ text: '', image }, schema)[0];
 	if (!made) return 'unwritable';
 	// The run around the drawing is what the clipboard says, with the comments on it.

@@ -24,6 +24,7 @@ import {
 	copiedMedia,
 	copiedNotes,
 	copyOrigin,
+	isCarrying,
 	COPY_ATTRIBUTE,
 	COPY_FORMAT,
 	keepCopy,
@@ -32,6 +33,7 @@ import {
 } from './copied-parts';
 import { loadPasteTools } from './paste-tools';
 import { copyDrawing, DRAWING, picturesIn } from './drawing-copy';
+import type { WriteDrawings } from './drawing-carry';
 import type { PasteMedia } from './drawing-paste';
 import { blockClipboardSpecs } from './paragraph-clipboard';
 import { tableClipboardSpecs } from './table-clipboard';
@@ -53,10 +55,16 @@ export interface PictureCopyHost {
 	imported?: boolean;
 	/** A copy may bring what its text names into another window, and take it from one. */
 	sharesCopies?(): boolean;
+	/** Saves drawings of the document as it is now; undefined for what has no file to save. */
+	drawingsWriter?(): WriteDrawings | undefined;
 	model(): DocumentModel;
 	locale(): EditorLocale;
 	reportError(error: Error): void;
 }
+
+/** Milliseconds until a selected drawing is prepared for a copy; longer while it is worked on. */
+const AFTER_SELECTION = 300;
+const AFTER_EDIT = 1500;
 
 const stamp = (bytes: Uint8Array) => `${crc32(bytes) >>> 0}-${bytes.length}`;
 
@@ -125,7 +133,16 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 			return undefined;
 		}
 	};
-	const media: PasteMedia = { has, bring };
+	const media: PasteMedia = {
+		has,
+		bring,
+		keep: (parts) => {
+			for (const [name, part] of parts) {
+				if (!part.drawing) host.stageMedia(name, part);
+				host.pendingMedia.set(name, part);
+			}
+		},
+	};
 	/** The pasted picture as this document can show and save it, or undefined. */
 	const adopt = (node: ProseMirrorNode): ProseMirrorNode | undefined => {
 		if (!pasted.canUse()) return undefined;
@@ -229,7 +246,7 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 	return new Plugin({
 		// Notes can be transformed after the drawing pass has finished. Use their own copy.
 		pasteMedia: (from: CopiedParts): PasteMedia => ({
-			has,
+			...media,
 			bring: (name, type, mark) => bring(name, type, mark, from),
 		}),
 		pasteSource: () => host.source(),
@@ -252,14 +269,33 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 				if (text) event.clipboardData?.setData(COPY_FORMAT, text);
 			};
 			const events = ['copy', 'cut'] as const;
+			// The event of a copy does not wait: a drawing that another window needs with its parts is
+			// prepared when it has been selected for a moment.
+			let soon: ReturnType<typeof setTimeout> | undefined;
+			const prepare = () => {
+				const { doc, selection } = view.state;
+				const write = sharesCopies() && host.drawingsWriter?.();
+				if (!write || selection.empty) return;
+				const nodes: ProseMirrorNode[] = [];
+				doc.nodesBetween(selection.from, selection.to, (node) => void nodes.push(node));
+				pasteTools()?.carryNodes(nodes, write);
+			};
 			for (const type of events) view.dom.addEventListener(type, send);
 			return {
 				destroy: () => {
+					clearTimeout(soon);
 					for (const type of events) view.dom.removeEventListener(type, send);
 				},
 				// Text is selected before it is copied: the code for that is then there. Offline, only a
 				// copy or a paste asks for it again.
-				update: ({ state }) => {
+				update: ({ state }, before) => {
+					const isEdit = !state.doc.eq(before.doc);
+					if (isEdit || !state.selection.eq(before.selection)) {
+						clearTimeout(soon);
+						soon = state.selection.empty
+							? undefined
+							: setTimeout(prepare, isEdit ? AFTER_EDIT : AFTER_SELECTION);
+					}
 					if (asked || state.selection.empty) return;
 					asked = true;
 					void loadPasteTools();
@@ -281,7 +317,8 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 					const origin = copyOrigin(view, html);
 					const sent =
 						origin === 'clipboard' ? event.clipboardData?.getData(COPY_FORMAT) : undefined;
-					if (!sent && (pasteTools() || origin !== 'known')) return false;
+					const isReady = () => pasteTools() && !isCarrying(html, host.source());
+					if (!sent && (origin !== 'known' || isReady())) return false;
 					event.preventDefault();
 					waiting.paste(view, html, event, sent);
 					return true;
@@ -296,8 +333,21 @@ export function pictureCopyPlugin(host: PictureCopyHost): Plugin {
 				);
 				dragged = false;
 				copied = slice;
-				void loadPasteTools();
 				const { parts } = copy;
+				const write = host.imported ? undefined : host.drawingsWriter?.();
+				const loaded = loadPasteTools();
+				if (write) {
+					let run: Promise<void> | undefined;
+					parts.carry = () =>
+						(run ??= loaded.then(async (tools) => {
+							// Offline: the next paste tries again.
+							if (!tools) return void (run = undefined);
+							await tools.carryParts(parts, write);
+							delete parts.carry;
+						}));
+					// Once the drawings in it have been noted.
+					void loaded.then(() => parts.carry?.());
+				}
 				wholeControls = wholeBlockControls(parts.doc, parts.from, parts.to);
 				const ids = new Set<string>();
 				slice.content.descendants(({ type, attrs }) => {

@@ -2,7 +2,12 @@
 // notes, comments, styles and lists that the copied text names, and the images and drawings in it.
 // The clipboard only has a random name for it, so that no markup of another page is read as one.
 import type { Comment, DocumentModel, InlineImage } from 'ooxml-core/docx';
-import { pastedCommentsOf, restoreNoteParts, type CutRanges } from 'ooxml-core/docx/ui';
+import {
+	pastedCommentsOf,
+	restoreNoteParts,
+	type CarriedDrawing,
+	type CutRanges,
+} from 'ooxml-core/docx/ui';
 import type { Node } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -15,6 +20,10 @@ export interface CopiedDrawing {
 	source?: object;
 	/** What stands for the editor in it: the body, a header, a note. */
 	home?: EditorState['plugins'];
+	/** What it was copied from in the text. */
+	node?: Node;
+	/** It with its markup and parts, for a document that has neither (`drawing-carry.ts`). */
+	carried?: CarriedDrawing;
 }
 
 export interface CopiedParts {
@@ -36,6 +45,8 @@ export interface CopiedParts {
 	/** It comes from another window, with nothing but what was copied and whole threads and ranges. */
 	foreign?: true;
 	ranges?: CutRanges | null;
+	/** Prepares its drawings for other documents; gone once that is done. */
+	carry?: () => Promise<void>;
 }
 
 /** Names the copy on the first element of its markup. */
@@ -124,6 +135,12 @@ export function copyOrigin(view: EditorView, html: string): 'known' | 'clipboard
 	if (!tokenOf(html)) return undefined;
 	if (copiedParts(html, view)) return 'known';
 	return sharesCopies(view) ? 'clipboard' : undefined;
+}
+
+/** Whether a paste of `html` into the document `source` must wait for a drawing (`CopiedParts.carry`). */
+export function isCarrying(html: string, source: object): boolean {
+	const parts = copiedParts(html);
+	return Boolean(parts?.carry && tools?.needsCarry(parts, source));
 }
 
 /** Keeps `parts`, which another window sent with `html`, for the pastes of it. */

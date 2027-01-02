@@ -3,21 +3,25 @@
 // file, relationship or picture address, and must save before any of it is used.
 import {
 	createDocument,
+	loadDocx,
 	saveDocx,
 	type Block,
 	type Comment,
 	type DocumentModel,
 	type NumberingCatalog,
+	type PendingMediaPart,
 	type StyleCatalogs,
 } from 'ooxml-core/docx';
 import {
 	drawingCopy,
+	loadCarriedDrawings,
 	parseClipboardData,
 	restoreNoteParts,
 	type CutRanges,
 } from 'ooxml-core/docx/ui';
 import { decodeBase64 } from 'ooxml-core/digest';
-import type { CopiedDrawing, CopiedParts } from './copied-parts';
+import { newToken, type CopiedDrawing, type CopiedParts } from './copied-parts';
+import { carriedCopy, MAX_CARRIED } from './drawing-carry';
 import { modelToDoc } from './model-adapter';
 import { schema } from './schema';
 import { soundSettings } from './shared-settings';
@@ -25,6 +29,7 @@ import {
 	isFields,
 	isText,
 	listOf,
+	MAX_CARRIED_BYTES,
 	MAX_LENGTH,
 	plain,
 	selfContained,
@@ -90,20 +95,51 @@ function readRanges(value: unknown): CutRanges | null {
 /** `lists` of notes as a co-author's are read. */
 const checkedNotes = (lists: unknown) => restoreNoteParts(JSON.stringify(lists), {});
 
+/** The drawings that came as small documents, each held to the rules of one that is copied here. */
+async function readCarried(
+	value: unknown,
+	pictures: ReadonlyMap<string, string>,
+	into: Map<string, CopiedDrawing>,
+): Promise<void> {
+	const all = listOf(value).slice(0, MAX_CARRIED);
+	if (!all.length) return;
+	const { carryDrawings } = await loadCarriedDrawings();
+	let total = 0;
+	for (const each of all) {
+		const [token, base64, texts] = listOf(each);
+		if (!isText(token) || !isText(base64)) continue;
+		const file = decodeBase64(base64);
+		total += file?.length ?? 0;
+		if (!file || total > MAX_CARRIED_BYTES) continue;
+		const [carried] = await carryDrawings(file, newToken, loadDocx, true).catch(() => []);
+		const read = listOf(selfContained(texts)).map((blocks) => textOf(listOf(blocks)));
+		const image = carried?.withTexts(read);
+		if (image) into.set(token, { image, pictures, carried: carried! });
+	}
+}
+
+/** The text of a box as that of a note is read; one without any has no paragraphs. */
+const textOf = (blocks: readonly unknown[]): readonly Block[] =>
+	blocks.length
+		? (checkedNotes({ footnotes: [{ id: '1', blocks }] }).footnotes?.[0]?.blocks ?? [])
+		: [];
+
 /** Makes sure that all of it can be shown and written: a document that cannot be saved is lost. */
 async function assertUsable(
 	model: DocumentModel,
 	drawings: ReadonlyMap<string, CopiedDrawing>,
 	images: ReadonlyMap<string, Uint8Array>,
 ): Promise<void> {
-	const media = new Map(
+	const media = new Map<string, PendingMediaPart>(
 		[...images].map(([mark, bytes]) => [mark, { bytes, contentType: 'image/png' }]),
 	);
-	const blocks: Block[] = [...drawings.values()].map(({ image }, at) => ({
-		type: 'paragraph',
-		id: `drawing-${at}`,
-		runs: [{ text: '', image }],
-	}));
+	const blocks: Block[] = [...drawings.values()].map((drawing, at) => {
+		const copy = drawing.carried && carriedCopy(drawing, { picture: (picture) => picture });
+		if (drawing.carried && !copy) throw new Error('Not a whole drawing');
+		for (const [name, part] of copy?.media ?? []) media.set(name, part);
+		const image = copy?.image ?? drawing.image;
+		return { type: 'paragraph', id: `drawing-${at}`, runs: [{ text: '', image }] };
+	});
 	for (const kind of ['footnote', 'endnote'] as const)
 		blocks.push({
 			type: 'paragraph',
@@ -145,6 +181,7 @@ export async function readCopy(input: string | Blob): Promise<CopiedParts | unde
 		const { stories, drawings, comments, styles, numbering, ranges } = selfContained({
 			...data,
 			images: undefined,
+			carried: undefined,
 		}) as Fields;
 		const lists = isFields(stories) ? stories : {};
 		const notes = checkedNotes({
@@ -178,6 +215,7 @@ export async function readCopy(input: string | Blob): Promise<CopiedParts | unde
 			const made = found && drawingCopy(found, 'd-', { picture: (picture) => picture });
 			if (made) read.set(token, { image: made, pictures });
 		}
+		await readCarried(data.carried, pictures, read);
 		await assertUsable(model, read, images);
 		return {
 			source: {},

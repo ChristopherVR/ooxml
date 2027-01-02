@@ -1,6 +1,6 @@
 // What a file says about the device and the documents it comes from: folders, file names, authors.
 // What is copied for another window must say none of it. What is known to be about the file alone is
-// taken out (`index.ts`, and `plain-workbook.ts` of PowerPoint); everything else is only looked at
+// taken out (`index.ts` and `plain-workbook.ts`); everything else is only looked at
 // here, and a trace that is left means that it does not leave the page.
 
 /** A folder or file of a device or a network: `C:\x`, `file:`, `\\server\share`, `/Users/x`. */

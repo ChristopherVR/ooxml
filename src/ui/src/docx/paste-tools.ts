@@ -1,7 +1,13 @@
 // Loads the code that brings copied parts into a document when text is first selected. Only the
 // editor itself imports this: a module that lazy code shares would repeat its list of files.
 import type { EditorView } from 'prosemirror-view';
-import { copyOrigin, keepReceived, setPasteTools, type PasteTools } from './copied-parts';
+import {
+	copiedParts,
+	copyOrigin,
+	keepReceived,
+	setPasteTools,
+	type PasteTools,
+} from './copied-parts';
 
 let loading: Promise<PasteTools | undefined> | undefined;
 
@@ -23,6 +29,9 @@ export async function prepareCopy(
 	const tools = await loadPasteTools();
 	if (!current()) return;
 	if (!tools) return incomplete?.();
+	// Not for long: it began with the copy.
+	await copiedParts(html, view)?.carry?.();
+	if (!current()) return;
 	if (!sent || copyOrigin(view, html) !== 'clipboard') return;
 	const parts = await tools.readCopy(sent);
 	if (parts && current() && copyOrigin(view, html) === 'clipboard') keepReceived(html, parts);

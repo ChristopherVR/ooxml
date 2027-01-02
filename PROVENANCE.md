@@ -3489,3 +3489,10 @@ each old module re-exports the new one:
 - `src/core/drawingml/plain-picture/` (`index.ts` and `private-traces.ts`), from
   `src/core/pptx/core/carried/plain-picture.ts` and `private-traces.ts` of this repository after
   `a4f4f4c0c0`, without a change of behaviour, so that Word clears what it copies as PowerPoint does.
+
+### The workbook of a copied chart (2027-01-02)
+
+- `src/core/drawingml/plain-picture/plain-workbook.ts`, from
+  `src/core/pptx/core/carried/plain-workbook.ts` of this repository after `134d046353`, so that Word
+  clears a workbook as PowerPoint does. It now also refuses macro and dialog sheets, and parts that
+  lead out of the workbook or run, by their relationship and not only by their name.

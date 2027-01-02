@@ -16,6 +16,7 @@ import type {
 	DocumentModel,
 	GlossaryEntry,
 	DrawingWrap,
+	InlineImage,
 	PendingMediaPart,
 	DocxLoadLimits,
 } from 'ooxml-core/docx';
@@ -119,6 +120,8 @@ export interface InsertControllerHost {
 	newMediaPartName?(contentType: string): string;
 	/** `customization.copyBetweenWindows`. */
 	sharesCopies?(): boolean;
+	/** Saves drawings of the document as it is now, in a document of their own (`editor-save.ts`). */
+	drawingsWriter?(): (drawings: readonly InlineImage[]) => Promise<Uint8Array>;
 	stageMedia?(partName: string, part: PendingMediaPart): void;
 	/** The Print Layout pages, while they are what is on screen, for a picture's preview. */
 	printedPages?(): PrintedPages | undefined;
@@ -476,6 +479,7 @@ export class InsertController {
 			source: () => (imported ? other : this.openDocument),
 			imported,
 			sharesCopies: () => this.host.sharesCopies?.() ?? false,
+			drawingsWriter: () => (imported ? undefined : this.host.drawingsWriter?.()),
 		});
 	}
 

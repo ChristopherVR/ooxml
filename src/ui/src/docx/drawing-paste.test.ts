@@ -9,7 +9,7 @@ import {
 } from 'ooxml-core/docx';
 import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
 	externalRel,
 	imageRel,
@@ -23,6 +23,7 @@ import {
 	setUpEditors,
 	textRun,
 } from './__fixtures__/picture-stories';
+import { prepareCopy } from './paste-tools';
 
 setUpEditors();
 
@@ -255,7 +256,7 @@ describe('a drawing that is copied and pasted', () => {
 	);
 });
 
-describe('a drawing that is not pasted', () => {
+describe('a drawing that only its markup describes', () => {
 	const gradient =
 		'<a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="FFFFFF"/></a:gs><a:gs pos="100000"><a:srgbClr val="000000"/></a:gs></a:gsLst></a:gradFill><a:effectLst><a:outerShdw blurRad="5"><a:srgbClr val="000000"/></a:outerShdw></a:effectLst>';
 	const member =
@@ -264,21 +265,53 @@ describe('a drawing that is not pasted', () => {
 		DGM,
 		`<dgm:relIds xmlns:dgm="${DGM}" r:dm="a" r:lo="b" r:qs="c" r:cs="d"/>`,
 	);
-	const inFile: [string, string][] = [
+	const unread: [string, string] = [
+		'a member that is not read',
+		drawing(WPG, group(`${wsp(PAINT)}<wpg:contentPart/>`), true),
+	];
+	const described: [string, string][] = [
 		['effects the writer does not know', drawing(WPS, wsp(gradient), true)],
 		['a picture in a group', drawing(WPG, group(wsp(PAINT) + member), true)],
-		['a member that is not read', drawing(WPG, group(`${wsp(PAINT)}<wpg:contentPart/>`), true)],
 	];
-	it.each([...inFile, ['SmartArt', smartArt]])('says so for %s', async (_name, object) => {
-		const from = await openPackage(await holding(object));
-		const to = await openPackage(
-			await packageOf({ body: paragraph(textRun('Other')), bodyRels: '' }),
-		);
-		pasteAtEnd(to.view, copy(from.view));
+	const inFile = [...described, unread];
+	const other = async () =>
+		openPackage(await packageOf({ body: paragraph(textRun('Other')), bodyRels: '' }));
+	/** When what the copy brings has been prepared, as both paste routes wait for it. */
+	const ready = (view: EditorView, html: string) => prepareCopy(view, html, undefined, () => true);
+
+	it(`says so for ${unread[0]}`, async () => {
+		const from = await openPackage(await holding(unread[1]));
+		const to = await other();
+		const html = copy(from.view);
+		await ready(to.view, html);
+		pasteAtEnd(to.view, html);
 		expect(drawings(to.view)).toHaveLength(0);
 		expect(to.errors).toEqual([expect.stringContaining('complete copy')]);
 		await to.save();
 	});
+
+	it.each([...described, ['SmartArt', smartArt]])(
+		'%s is pasted in another document, with its parts',
+		async (_name, object) => {
+			const from = await openPackage(await holding(object));
+			const to = await other();
+			const html = copy(from.view);
+			await ready(to.view, html);
+			pasteAtEnd(to.view, html);
+			pasteAtEnd(to.view, html);
+			expect(to.errors).toEqual([]);
+			const { zip } = await to.save();
+			const xml = await zip.file('word/document.xml')!.async('string');
+			expect(xml.match(/<a:graphic[ >]/g)).toHaveLength(2);
+			const ids = [...xml.matchAll(/ r:(?:embed|dm|lo|qs|cs)="([^"]*)"/g)].map(([, id]) => id!);
+			expect(new Set(ids).size).toBe(ids.length);
+			const rels = await zip.file('word/_rels/document.xml.rels')!.async('string');
+			for (const id of ids) {
+				const target = new RegExp(`Id="${id}"[^>]*Target="([^"]+)"`).exec(rels)![1]!;
+				expect(zip.file(`word/${target}`), target).not.toBeNull();
+			}
+		},
+	);
 
 	it.each(inFile)('%s is pasted in its own document, as its file has it', async (_name, object) => {
 		const opened = await openPackage(await holding(object));
@@ -295,28 +328,63 @@ describe('a drawing that is not pasted', () => {
 		expect(new Set(xml.match(/<wp:docPr id="\d+"/g)).size).toBe(2);
 	});
 
-	it('SmartArt is not pasted twice in one document, whose parts it has', async () => {
+	it('a second SmartArt in one document has parts of its own', async () => {
 		const opened = await openPackage(await holding(smartArt));
-		pasteAtEnd(opened.view, copy(opened.view));
-		expect(drawings(opened.view)).toHaveLength(1);
-		expect(opened.errors).toEqual([expect.stringContaining('complete copy')]);
-		await opened.save();
+		const html = copy(opened.view);
+		await ready(opened.view, html);
+		pasteAtEnd(opened.view, html);
+		expect(drawings(opened.view)).toHaveLength(2);
+		expect(opened.errors).toEqual([]);
+		const { zip } = await opened.save();
+		const xml = await zip.file('word/document.xml')!.async('string');
+		expect(new Set(xml.match(/r:dm="[^"]+"/g)).size).toBe(2);
+		expect(zip.file(/^word\/diagrams\/data/)).toHaveLength(2);
 	});
 
-	it('SmartArt that was cut goes back once, with the parts it has', async () => {
+	it('SmartArt that was cut goes back with the parts it has', async () => {
 		const opened = await openPackage(await holding(smartArt));
 		const cut = copy(opened.view, true);
 		expect(drawings(opened.view)).toHaveLength(0);
+		await ready(opened.view, cut);
 		pasteAtEnd(opened.view, cut);
 		expect(drawings(opened.view)).toHaveLength(1);
 		expect(opened.errors).toEqual([]);
-		pasteAtEnd(opened.view, cut);
-		expect(drawings(opened.view)).toHaveLength(1);
-		expect(opened.errors).toEqual([expect.stringContaining('complete copy')]);
 		const { zip } = await opened.save();
 		const xml = await zip.file('word/document.xml')!.async('string');
 		expect(xml.match(/<dgm:relIds/g)).toHaveLength(1);
-		expect(xml).not.toContain('r:dm=""');
+		expect(zip.file(/^word\/diagrams\/data/).map(({ name }) => name)).toEqual([
+			'word/diagrams/data1.xml',
+		]);
+	});
+
+	it('a bookmark in a box stays with the box that was copied, or goes with the one cut', async () => {
+		const marked = `<w:p><w:bookmarkStart w:id="5" w:name="Inside"/>${textRun('text')}<w:bookmarkEnd w:id="5"/></w:p>`;
+		const object = drawing(WPS, wsp(gradient, marked), true);
+		const count = async (cut: boolean) => {
+			const opened = await openPackage(await holding(object));
+			pasteAtEnd(opened.view, copy(opened.view, cut));
+			expect(drawings(opened.view)).toHaveLength(cut ? 1 : 2);
+			const { zip } = await opened.save();
+			const xml = await zip.file('word/document.xml')!.async('string');
+			return xml.split('w:name="Inside"').length - 1;
+		};
+		expect(await count(false)).toBe(1);
+		expect(await count(true)).toBe(1);
+	});
+
+	it('a paste right after the copy waits for the parts', async () => {
+		const from = await openPackage(await holding(smartArt));
+		const to = await other();
+		const html = copy(from.view);
+		const data: Record<string, string> = { 'text/html': html };
+		const event = new Event('paste', { bubbles: true, cancelable: true });
+		Object.defineProperty(event, 'clipboardData', {
+			value: { getData: (type: string) => data[type] ?? '', types: ['text/html'], files: [] },
+		});
+		to.view.dom.dispatchEvent(event);
+		expect(event.defaultPrevented).toBe(true);
+		await vi.waitFor(() => expect(drawings(to.view)).toHaveLength(1));
+		expect(to.errors).toEqual([]);
 	});
 
 	it('is not made from a name another page wrote', async () => {

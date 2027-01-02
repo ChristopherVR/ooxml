@@ -21,7 +21,7 @@ import { carriedPath, isCarriedPath, readCarried, writeCarried, type CarriedPart
 import { extensionOf, partKind, relationshipKind } from './part-kinds';
 import { renameParts, rootedTarget } from './part-names';
 import { plainPicture } from '../../../drawingml/plain-picture';
-import { plainWorkbook } from './plain-workbook';
+import { plainWorkbook } from '../../../drawingml/plain-picture/plain-workbook';
 import { isTransferLink, namesPath } from '../../../drawingml/plain-picture/private-traces';
 
 export { isTransferLink };

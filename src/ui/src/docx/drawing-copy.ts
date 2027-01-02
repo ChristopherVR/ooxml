@@ -37,10 +37,18 @@ export function copyDrawing(
 	const image = inlineNodeRun(node)?.image;
 	if (!image || !isModelledDrawing(image)) return undefined;
 	const token = newToken();
+	const texts = ({
+		textBoxContent,
+		shape,
+	}: Pick<InlineImage, 'textBoxContent' | 'shape'>): unknown[] => [
+		textBoxContent,
+		...(shape?.groupChildren ?? []).map(texts),
+	];
 	drawings.set(token, {
 		image,
-		pictures: picturesIn(image.textBoxContent, stamp),
+		pictures: picturesIn(texts(image), stamp),
 		source,
+		node,
 		...(home && { home }),
 	});
 	return `${DRAWING}#${token}`;

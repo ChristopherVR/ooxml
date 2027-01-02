@@ -1137,13 +1137,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       pasted as itself, with its text, pictures and comment, in the same document, in another editor
       on the page or in another browser tab (`docx/drawing-copy.ts`,
       `src/ui/src/docx/drawing-copy.ts`, `drawing-paste.test.ts`, `copied-between-windows.spec.ts`).
-      Open: drawings that only their markup describes (a shadow or other effects on a box, gradient
-      or picture fills of a shape, Word 2003 WordArt, drawing canvases, groups that hold a picture
-      or a chart) are pasted in their own document only, and another one refuses them with a
-      message; SmartArt can be moved but not copied; charts with drawn shapes, picture fills or more
-      points than were read are refused; a pasted chart gets a new workbook with its data alone; a
-      copied box of that kind repeats the bookmarks in it. An equation that holds a tracked change,
-      a field or a link is left out of the paste.
+      Effects, gradient and picture fills, canvases, groups with a picture or a chart, and SmartArt
+      go to other documents too (see parity-done.md).
+      Open: Word 2003 WordArt and other VML is pasted in its own document only; a drawing that only
+      its markup describes, when it comes from another document or is SmartArt, is refused in a
+      document that several people edit; such a drawing is left out when it is inside a copied note
+      or text box, and not copied by dragging with Ctrl when it is SmartArt or a chart of the file
+      (Copy and Paste work); a link on such a drawing is not copied. In another tab such a drawing is missing when it has a picture other than PNG, JPEG or SVG, when it
+      names a folder or file of the device, or when it is copied within a moment of selecting it
+      (copy it again). A plain chart gets a new workbook with its data alone. Files saved as Strict
+      Open XML are not covered. An equation that holds a tracked change, a field or a link is left
+      out of the paste.
 
 - [ ] **P1** Pictures: Picture Format > Crop with Word's crop handles (drag a side or corner, drag
       the picture under the crop, Enter, Escape or a click elsewhere applies it as one undo step),

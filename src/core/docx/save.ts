@@ -19,8 +19,10 @@ import JSZip from 'jszip';
 import { openZip } from '../opc/zip-limits';
 import { dropAddedFolders, entryNames } from '../opc/zip-folders';
 import { stripPackageSignatures } from '../opc/signature/package';
+import type { InlineImage } from './inline-model';
 import type { Block, DocumentModel, PendingMediaPart, SaveOptions } from './model';
 import { blockCopiesOf } from './block-copies';
+import { documentParagraphs } from './cell-blocks';
 import { withMergeMedia } from './merge-media';
 import { deepEqual } from './deep-equal';
 import { stampModified } from './save-modified';
@@ -46,9 +48,8 @@ import {
 } from './write-header-footer';
 import { applyNoteEdits } from './write-notes';
 import { withoutLostNotes } from './lost-notes';
-import { isKeptDrawing, rememberMoved } from './kept-drawing';
+import { isKeptDrawing, rememberMoved, type FindSourceDrawing } from './kept-drawing';
 import { documentRevisionBlockLists } from './document-paragraphs';
-import { forEachParagraph } from './annotation-ids';
 import { writeNewRelationships } from './part-relationships';
 import { pruneReleasedMedia } from './prune-media';
 import { releaseDeletedDrawings } from './released-drawings';
@@ -133,12 +134,12 @@ function headerFooterResults(model: DocumentModel): DocumentModel | undefined {
 	}
 }
 
-/** Whether a drawing is among `blocks` that only its markup describes. */
-function holdsKeptDrawing(blocks: Block[]): boolean {
-	let found = false;
-	forEachParagraph(blocks, ({ runs }) => {
-		found ||= runs.some(({ image }) => image && isKeptDrawing(image));
-	});
+/** The drawings of `model` that only their markup describes. */
+function keptDrawings(model: DocumentModel): InlineImage[] {
+	const found: InlineImage[] = [];
+	for (const blocks of documentRevisionBlockLists(model))
+		for (const { runs } of documentParagraphs(blocks))
+			for (const { image } of runs) if (image && isKeptDrawing(image)) found.push(image);
 	return found;
 }
 
@@ -237,13 +238,24 @@ export async function saveDocx(
 			'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
 		);
 	}
-	if (binding && documentRevisionBlockLists(model).some(holdsKeptDrawing)) {
+	const kept = keptDrawings(model);
+	/** The pasted drawings as they were copied: what was changed since is written as in any other. */
+	let carried: Block[] = [];
+	if (kept.length && (binding || pendingMedia)) {
 		const find = await import('#moved-drawings').then(
-			({ readMovedDrawings }) =>
-				readMovedDrawings(zip, mainPart, model, binding, {
-					stories: documentRevisionBlockLists,
-					isKept: isKeptDrawing,
-				}),
+			async ({ placeCarried, readMovedDrawings }): Promise<FindSourceDrawing | undefined> => {
+				const pasted = await placeCarried(zip, kept, pendingMedia ?? new Map());
+				carried = [...pasted].map(([id, { image }]) => ({
+					...{ type: 'paragraph', id, runs: [{ text: '', image }] },
+				}));
+				const moved =
+					binding &&
+					(await readMovedDrawings(zip, mainPart, model, binding, {
+						stories: documentRevisionBlockLists,
+						isKept: isKeptDrawing,
+					}));
+				return pasted.size ? (image) => pasted.get(image.drawingId ?? '') ?? moved?.(image) : moved;
+			},
 			// Offline: only a drawing that did move cannot be saved.
 			(cause) => () => {
 				throw cause;
@@ -342,8 +354,9 @@ export async function saveDocx(
 			import('./diagram-save'),
 			import('./diagram-cache'),
 		]);
-		if (binding) await applyDiagramEdits(zip, model.blocks, binding.base.blocks, pendingMedia);
-		await applyGeneratedDiagramCaches(zip, model.blocks, binding?.base.blocks ?? [], model.theme);
+		const before = [...(binding?.base.blocks ?? []), ...carried];
+		if (before.length) await applyDiagramEdits(zip, model.blocks, before, pendingMedia);
+		await applyGeneratedDiagramCaches(zip, model.blocks, before, model.theme);
 	}
 	await applyHeaderFooterEdits(
 		zip,
@@ -371,7 +384,18 @@ export async function saveDocx(
 	// Edited charts are written back with their workbooks; unedited chart parts are not touched.
 	if (hasDocxCharts(model) || (binding && hasDocxCharts(binding.base))) {
 		const { applyChartPartEdits } = await import('./chart-save');
-		await applyChartPartEdits(zip, model, binding?.base);
+		const before = binding?.base ?? {
+			...model,
+			blocks: [],
+			sections: [],
+			footnotes: [],
+			endnotes: [],
+		};
+		await applyChartPartEdits(
+			zip,
+			model,
+			carried.length ? { ...before, blocks: [...before.blocks, ...carried] } : binding?.base,
+		);
 	}
 	await applyInkPartEdits(zip, model, binding?.base, docPrIds.keptInk);
 	// A new document gets a whole settings part, which the single-setting writers below then patch.

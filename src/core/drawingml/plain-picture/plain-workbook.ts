@@ -6,26 +6,18 @@
  * people who commented, whose names stay with their comments. A workbook that names another file, or a
  * place on a device anywhere else, is refused.
  *
- * @module core/carried/plain-workbook
+ * @module drawingml/plain-picture/plain-workbook
  */
-import {
-	parseRelationships,
-	relationshipsPartFor,
-	resolvePartPath,
-} from '../../../opc/relationships';
-import { openZip } from '../../../opc/zip-limits';
-import { buildXml, parseXml, type XmlElement } from '../../../xml/index';
-import {
-	bytesNamePath,
-	isTransferLink,
-	namesPath,
-} from '../../../drawingml/plain-picture/private-traces';
+import { parseRelationships, relationshipsPartFor, resolvePartPath } from '../../opc/relationships';
+import { openZip } from '../../opc/zip-limits';
+import { buildXml, parseXml, type XmlElement } from '../../xml/index';
+import { bytesNamePath, isTransferLink, namesPath } from './private-traces';
 
 /** Parts about the file: its properties, those of a document library, and the preview of it. */
 const ABOUT = /^(?:docProps|docMetadata|customXml)\//iu;
 /** What leads to other files, runs, or holds another file. */
 const REFUSED =
-	/^xl\/(?:externalLinks|embeddings|activeX|ctrlProps|queryTables|revisions)\/|^xl\/connections\.xml$|vbaProject|\.vml$/iu;
+	/^xl\/(?:externalLinks|embeddings|activeX|ctrlProps|queryTables|revisions|macrosheets|dialogsheets)\/|^xl\/connections\.xml$|vbaProject|\.vml$/iu;
 const WORKBOOK = 'xl/workbook.xml';
 const TEXT = /\.(?:xml|rels)$/iu;
 
@@ -64,10 +56,16 @@ const forgetAccount = (person: XmlElement): void => {
 	person.setAttribute('providerId', 'None');
 };
 
-/** Whether a relationship leads out of the workbook to anything but the web. */
+/** What {@link REFUSED} are by their relationship, whatever the name of the part. */
+const REFUSED_TYPE =
+	/\/(?:externalLink\w*|connections|queryTable|oleObject|package|control\w*|ctrlProp|vbaProject|xl(?:Intl)?Macrosheet|dialogsheet|attachedToolbars)$/iu;
+
+/** Whether a relationship leads out of the workbook to anything but a link to the web, or runs. */
 const leadsToFile = (xml: string): boolean =>
 	[...parseRelationships(xml).values()].some(
-		({ mode, target }) => mode === 'External' && !isTransferLink(target),
+		({ type, mode, target }) =>
+			REFUSED_TYPE.test(type) ||
+			(mode === 'External' && !(type.endsWith('/hyperlink') && isTransferLink(target))),
 	);
 
 /** Remove the folder of the workbook, with the choice of markup that holds it alone, and who has it. */

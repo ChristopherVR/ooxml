@@ -375,6 +375,8 @@ export interface DocumentModel {
 export interface PendingMediaPart {
 	bytes: Uint8Array;
 	contentType: string;
+	/** No part itself, but a pasted drawing with the parts it brings, by its `drawingId`. */
+	drawing?: import('./kept-drawing').CarriedSource;
 }
 /** Options of a load. */
 export interface DocxLoadOptions {

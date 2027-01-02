@@ -88,7 +88,7 @@ En el mismo documento, la copia de una nota es una nota nueva, y el texto que co
 
 Un salto de sección no se copia, solo el texto que lo rodea. Una lista nunca se une a una del otro documento, una viñeta de imagen se convierte en un carácter y un control pierde su vínculo con los datos guardados en el archivo del que venía. Mientras varias personas editan un documento, no se añade un estilo que no tiene, y su texto queda sin formato. Una tabla cuyo estilo de tabla no tiene el documento conserva solo el formato de sus propias celdas.
 
-SmartArt, WordArt guardado por Word 2003, un cuadro con sombra y un grupo con una imagen no se pegan en otro documento, y un mensaje lo indica. En su propio documento puede moverlos arrastrándolos o con Cortar y Pegar, y copiar todos salvo SmartArt.
+SmartArt, un cuadro con sombra y un grupo con una imagen o un gráfico se pueden pegar en el mismo documento, en otro y en otra pestaña. El vínculo de un dibujo así no se copia. WordArt guardado por Word 2003 no se pega en otro documento. Mientras varias personas editan un documento, ninguno de ellos se puede pegar desde otro y SmartArt no se puede copiar. Un mensaje lo indica. Para copiar SmartArt use Copiar y Pegar, no lo arrastre con Ctrl.
 
 Entre pestañas o después de volver a cargar la página, **Pegar** en la cinta o en el menú contextual conserva las notas, los comentarios, los marcadores y las listas cuando el navegador ofrece el formato de portapapeles del editor. Algunos navegadores solo entregan todo lo copiado con Ctrl+C al pulsar Ctrl+V. Si solo aparece el número de una nota, deshaga el pegado y pulse Ctrl+V (Comando+V en Mac).
 

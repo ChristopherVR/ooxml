@@ -1,4 +1,11 @@
-import { carryMergeRecords, saveDocx, type DocumentModel, type SaveOptions } from 'ooxml-core/docx';
+import {
+	carryMergeRecords,
+	saveDocx,
+	type Block,
+	type DocumentModel,
+	type InlineImage,
+	type SaveOptions,
+} from 'ooxml-core/docx';
 import { docxCollaborationStack } from './collaboration-loader';
 import { checkedModel, outgoingModel } from './current-model';
 import type { EditorCore } from './editor-core';
@@ -43,6 +50,20 @@ export function saveEditorModel(
 		search: output !== 'doc',
 		tell: (messages) => docxCollaborationStack().reportLeftOut(core, messages),
 	});
+}
+
+/** Writes a document with nothing but drawings of this one, as it is now, for copies of them. */
+export function drawingsWriter(
+	core: EditorCore,
+): (drawings: readonly InlineImage[]) => Promise<Uint8Array> {
+	const write = writerOf(core, 'document');
+	const { sections: _sections, ...model } = core.model;
+	return (drawings) => {
+		const blocks = drawings.map((image, at): Block => ({
+			...{ type: 'paragraph', id: `drawing-${at}`, runs: [{ text: '', image }] },
+		}));
+		return write({ ...model, blocks });
+	};
 }
 
 /** Writes models as `output`, with the pictures staged now. */

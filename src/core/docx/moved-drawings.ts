@@ -4,10 +4,12 @@ import type JSZip from 'jszip';
 import { readDrawingSources } from './compare/drawing-source';
 import { parseRelationships, relationshipsPartFor, resolvePartPath } from '../opc/relationships';
 import { deepEqual } from './deep-equal';
+import { withoutBookmarks } from './drawing-stories';
 import type { InlineImage } from './inline-model';
-import type { FindSourceDrawing } from './kept-drawing';
-import type { Block, DocumentModel, Paragraph } from './model';
+import type { CarriedSource, FindSourceDrawing } from './kept-drawing';
+import type { Block, DocumentModel, Paragraph, PendingMediaPart } from './model';
 import type { PackageContext } from './parse';
+import { placeCarriedParts } from './place-carried';
 
 const paragraphsOf = (blocks: readonly Block[]): Paragraph[] =>
 	blocks.flatMap((block) =>
@@ -58,8 +60,13 @@ class Paragraphs {
 	}
 }
 
-/** What a drawing shows, without where it stands, how large it is and what it is called. */
-function artwork({
+/**
+ * What a drawing shows, without where it stands, how large it is, what it is called and its bookmarks,
+ * of which a copy in the same document has none.
+ */
+const artwork = (image: InlineImage) => unplaced(withoutBookmarks(image, () => true));
+
+function unplaced({
 	widthPx: _width,
 	heightPx: _height,
 	placement: _placement,
@@ -71,6 +78,22 @@ function artwork({
 	...image
 }: InlineImage) {
 	return image;
+}
+
+/** Puts the parts of the pasted drawings among `images` in `zip`, and returns how to write these. */
+export async function placeCarried(
+	zip: JSZip,
+	images: readonly InlineImage[],
+	pending: ReadonlyMap<string, PendingMediaPart>,
+): Promise<ReadonlyMap<string, CarriedSource>> {
+	const used = new Map<string, CarriedSource>();
+	for (const { drawingId } of images) {
+		const drawing = drawingId && pending.get(drawingId)?.drawing;
+		if (!drawing || used.has(drawingId)) continue;
+		used.set(drawingId, drawing);
+		await placeCarriedParts(zip, drawing.parts);
+	}
+	return used;
 }
 
 /** Reads how the opened file wrote the drawings, when one may have moved. */

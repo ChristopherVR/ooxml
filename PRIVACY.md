@@ -150,7 +150,10 @@ and pages that you let read it, can read.
   selected text uses: the text of its footnotes and endnotes, the comments on it when all the text
   they are on is selected (with their replies, authors and dates), its bookmarks, the definitions of
   its styles and lists, and its shapes, text boxes, charts (with the values they show, not their
-  workbook) and pictures.
+  workbook) and pictures. SmartArt, and a shape or group that the editor keeps as the file has it
+  (with a shadow, a picture or a chart, for example), comes as a small file with its parts; a chart in
+  it brings its whole workbook, so also cells that the chart does not show, without its author and
+  properties. Such a drawing is prepared, in memory only, when it has been selected for a moment.
 - When the browser uses the asynchronous clipboard API it can label this format
   `web application/x-ooxml-docx-copy+json`. The ribbon and context menu ask for it during
   **Paste** only when the same clipboard item contains HTML marked as a copy the page does

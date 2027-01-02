@@ -22,6 +22,7 @@ import { namesPath } from 'ooxml-core/drawingml/plain-picture';
 import type { Slice } from 'prosemirror-model';
 import { BOOKMARK_ANCHORS } from './bookmark-anchors';
 import { copiedNotes, type CopiedParts } from './copied-parts';
+import { boxTexts, carriedNow, MAX_CARRIED } from './drawing-carry';
 import { isText, MAX_LENGTH, plain, selfContained, VERSION, type Fields } from './transfer-data';
 
 /** Whether a drawing says where a file is on this device, as a chart does of its workbook. */
@@ -83,11 +84,18 @@ export function packCopy(parts: CopiedParts, slice: Slice): string | undefined {
 					picture: pictured(parts.pictures),
 				}),
 			}));
-	const drawings = [...parts.drawings].flatMap(([token, { image, pictures }]) => {
+	/** Those that come as a small document with their parts, and the text of their boxes. */
+	const carried: [token: string, file: string, texts: unknown][] = [];
+	const drawings = [...parts.drawings].flatMap(([token, drawing]) => {
+		const { image, pictures } = drawing;
 		if (image.linkedPicture) return [];
 		const options = { ...references, picture: pictured(pictures) };
 		const made = drawingCopy(image, `d${serial++}-`, options);
-		return made && !namesPlace(made) ? [[token, made]] : [];
+		if (made) return namesPlace(made) ? [] : [[token, made]];
+		const file = carriedNow(drawing)?.file;
+		const texts = file && boxTexts(image, `d${serial++}-`, options);
+		if (texts && carried.length < MAX_CARRIED) carried.push([token, encodeBase64(file), texts]);
+		return [];
 	});
 	for (const mark of parts.images.keys()) pack(mark);
 
@@ -111,6 +119,7 @@ export function packCopy(parts: CopiedParts, slice: Slice): string | undefined {
 	if (
 		!notes.size &&
 		!drawings.length &&
+		!carried.length &&
 		!images.size &&
 		!comments.length &&
 		!ranges &&
@@ -119,12 +128,18 @@ export function packCopy(parts: CopiedParts, slice: Slice): string | undefined {
 		!used.character.size
 	)
 		return undefined;
-	const text = JSON.stringify({
-		version: VERSION,
-		...(selfContained({ stories, drawings, comments, styles, numbering, ranges }) as Fields),
-		images: [...images],
-	});
-	return text.length > MAX_LENGTH ? undefined : text;
+	const write = (files: typeof carried) =>
+		JSON.stringify({
+			version: VERSION,
+			...(selfContained({ stories, drawings, comments, styles, numbering, ranges }) as Fields),
+			carried: files.map(([token, file, texts]) => [token, file, selfContained(texts)]),
+			images: [...images],
+		});
+	const text = write(carried);
+	if (text.length <= MAX_LENGTH) return text;
+	// Without those drawings rather than not at all.
+	const less = carried.length ? write([]) : text;
+	return less.length > MAX_LENGTH ? undefined : less;
 }
 
 /** The styles that are used with those they are based on, and the lists of those. */

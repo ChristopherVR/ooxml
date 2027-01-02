@@ -106,9 +106,11 @@ file it came from. While several people edit one document, a style that it does 
 and its text is plain. A table whose table style the document does not have keeps the formatting of its own
 cells only.
 
-SmartArt, WordArt saved by Word 2003, a box with a shadow and a group with a picture are not pasted into
-another document, and a message says so. In their own document you can move them, by dragging or with
-Cut and Paste, and copy all of them but SmartArt.
+SmartArt, a box with a shadow and a group with a picture or a chart can be pasted in the same document,
+in another one and in another tab. A link on such a drawing is not copied. WordArt saved by Word 2003 is
+not pasted into another document. While several people edit a document, none of these can be pasted from
+another one, and SmartArt cannot be copied. A message says so. To copy SmartArt use Copy and Paste, not
+dragging with Ctrl.
 
 Between tabs or after reloading the page, **Paste** on the ribbon or context menu keeps notes,
 comments, bookmarks and lists when the browser supplies the editor's clipboard format. Some

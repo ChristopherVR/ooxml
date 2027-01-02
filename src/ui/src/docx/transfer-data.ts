@@ -5,6 +5,8 @@ import { plainPicture } from 'ooxml-core/drawingml/plain-picture';
 export const VERSION = 1;
 /** Characters of the whole text, and of the pictures in it. */
 export const MAX_LENGTH = 32 * 1024 * 1024;
+/** Bytes of the drawings that come with their parts, compressed. */
+export const MAX_CARRIED_BYTES = 24 * 1024 * 1024;
 /** Objects in one another, more than a table in a table in a text box has. */
 const MAX_DEPTH = 200;
 /** Notes, comments, styles, lists, drawings or pictures: more than a paste of a whole book brings. */

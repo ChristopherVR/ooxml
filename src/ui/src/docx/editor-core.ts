@@ -37,6 +37,7 @@ import type { WordProofingCommand } from './proofing';
 import { syncInkButton } from './ink-visibility';
 import { syncProofingButtons } from './spelling';
 import type { loadDocument } from 'ooxml-core/docx/load';
+import { drawingsWriter } from './editor-save';
 import { refreshEditorControls } from './editor-controls';
 import { assignMissingParagraphIds, docToModel } from './model-adapter';
 import { currentModel, outgoingModel } from './current-model';
@@ -399,6 +400,7 @@ export class EditorCore {
 			},
 			userName: () => modifiedStamp(this.reviewAuthor).author,
 			sharesCopies: () => this.viewOptions.customization.copyBetweenWindows,
+			drawingsWriter: () => drawingsWriter(this),
 			newMediaPartName: (contentType) =>
 				this.collab.yjs?.media.partName(contentType) ?? newPicturePartName(contentType),
 			stageMedia: (name, part) => this.collab.yjs?.media.publish(name, part),

@@ -286,7 +286,11 @@ function bindRoom(
 	const own = [core.loaded?.model, before, model, ...(renumbered ? [seed] : [])];
 	const joining = {
 		...options,
-		initialMedia: new Map([...(options.initialMedia ?? []), ...core.inserts.pendingMedia]),
+		initialMedia: new Map([
+			...(options.initialMedia ?? []),
+			// What a pasted drawing needs for the save stays here: a room only holds pictures.
+			...[...core.inserts.pendingMedia].filter(([, { drawing }]) => !drawing),
+		]),
 		initialComments: seed.comments ?? [],
 	};
 	const doc = renumbered ? modelToDoc(seed) : state.doc;

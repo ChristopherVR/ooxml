@@ -3,8 +3,9 @@
 // page that puts something else there can do no harm with it.
 import { newChartImage, newDocxChart, type InlineImage, type Paragraph } from 'ooxml-core/docx';
 import { Fragment, Slice } from 'prosemirror-model';
+import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
 	blocksText,
 	copyText,
@@ -14,9 +15,16 @@ import {
 	sourcePackage,
 	targetPackage,
 } from './__fixtures__/copied-text';
-import { openPackage, setUpEditors } from './__fixtures__/picture-stories';
+import {
+	imageRel,
+	noisePng,
+	openPackage,
+	packageOf,
+	setUpEditors,
+} from './__fixtures__/picture-stories';
 import { COPY_ATTRIBUTE, copiedParts, keepReceived, newToken } from './copied-parts';
 import { packCopy } from './copied-transfer';
+import { carriedNow } from './drawing-carry';
 import { readCopy } from './received-copy';
 
 setUpEditors();
@@ -120,6 +128,74 @@ describe('a copy for another window', () => {
 		let slice = new Slice(Fragment.from(placeholder), 0, 0);
 		to.view.someProp('transformPasted', (change) => void (slice = change(slice, to.view, false)));
 		expect(slice.size).toBe(0);
+	});
+});
+
+describe('drawings that only their markup describes', () => {
+	const WPG = 'http://schemas.microsoft.com/office/word/2010/wordprocessingGroup';
+	const WPS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape';
+	const SIZE = 'cx="914400" cy="457200"';
+	const XFRM = `<a:xfrm><a:off x="0" y="0"/><a:ext ${SIZE}/></a:xfrm>`;
+	const drawn = `<w:r><w:drawing><wp:inline><wp:extent ${SIZE}/><wp:docPr id="7" name="G"/><a:graphic><a:graphicData uri="${WPG}"><wpg:wgp xmlns:wpg="${WPG}"><wpg:cNvGrpSpPr/><wpg:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext ${SIZE}/><a:chOff x="0" y="0"/><a:chExt ${SIZE}/></a:xfrm></wpg:grpSpPr><wps:wsp xmlns:wps="${WPS}"><wps:cNvSpPr/><wps:spPr>${XFRM}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:t>In the group</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp><pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="p"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId1"/><a:stretch/></pic:blipFill><pic:spPr>${XFRM}</pic:spPr></pic:pic></wpg:wgp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+	const word = (text: string) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`;
+	const holding = async () =>
+		openPackage(
+			await packageOf({
+				body: `<w:p><w:r><w:t>Source</w:t></w:r>${drawn}<w:r><w:t> end</w:t></w:r></w:p>${word('Other secret')}`,
+				bodyRels: imageRel('rId1', 'media/image1.png'),
+				parts: { 'word/media/image1.png': noisePng(8, 8) },
+			}),
+		);
+	/** A copy made once the drawing has been selected for a moment. */
+	async function sendDrawing(view: EditorView) {
+		send(view, 'Source', ' end');
+		await vi.waitFor(() => expect(send(view, 'Source', ' end').data).toContain('"carried":[['));
+		return send(view, 'Source', ' end');
+	}
+
+	it('come with their parts and the text of their boxes', async () => {
+		const from = await holding();
+		const to = await openPackage(await targetPackage());
+		const { html, data } = await sendDrawing(from.view);
+		expect(data).not.toContain('secret');
+		await receive(to.view, 'Target end', html, data);
+		expect(to.errors).toEqual([]);
+		const { zip } = await to.save();
+		const xml = await zip.file('word/document.xml')!.async('string');
+		expect(xml).toContain('In the group');
+		const id = /<pic:pic.*?<a:blip [^>]*r:embed="([^"]+)"/s.exec(xml)![1]!;
+		const rels = await zip.file('word/_rels/document.xml.rels')!.async('string');
+		const target = new RegExp(`Id="${id}"[^>]*Target="([^"]+)"`).exec(rels)![1]!;
+		expect(zip.file(`word/${target}`)).not.toBeNull();
+	});
+
+	it('are ready for the first copy when they have been selected for a moment', async () => {
+		const { view } = await holding();
+		let pos = -1;
+		view.state.doc.descendants((node, at) => void (node.type.name === 'image' && (pos = at)));
+		const node = view.state.doc.nodeAt(pos)!;
+		view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+		await vi.waitFor(
+			() =>
+				expect(
+					carriedNow({ image: {} as InlineImage, pictures: new Map(), node })?.file,
+				).toBeDefined(),
+			{ timeout: 5000 },
+		);
+		expect(send(view, 'Source', ' end').data).toContain('"carried":[[');
+	});
+
+	it('are left out when the file of one is not what a copy makes', async () => {
+		const from = await holding();
+		const { data } = await sendDrawing(from.view);
+		const sent = JSON.parse(data!) as { carried: [string, string, unknown[]][] };
+		const [[token, file, texts]] = sent.carried as [[string, string, unknown[]]];
+		const read = async (carried: unknown) =>
+			(await readCopy(JSON.stringify({ ...sent, carried })))?.drawings.size;
+		expect(await read([[token, file, texts]])).toBe(1);
+		expect(await read([[token, 'AAAA', texts]])).toBe(0);
+		expect(await read([[token, file, []]])).toBe(0);
+		expect(await read([[5, file, texts], 'x', null])).toBe(0);
 	});
 });
 

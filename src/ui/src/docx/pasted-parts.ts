@@ -33,6 +33,7 @@ import type { StagedParts } from './word-paste';
 export { packCopy } from './copied-transfer';
 export { readCopy } from './received-copy';
 export { pastedDrawing } from './drawing-paste';
+export { carryNodes, carryParts, needsCarry } from './drawing-carry';
 
 /** The spec field `field` of the plugin that has one. */
 const specOf = (view: EditorView, field: string) =>

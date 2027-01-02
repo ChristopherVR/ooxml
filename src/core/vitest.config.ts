@@ -54,6 +54,10 @@ const common = {
 				replacement: fileURLToPath(new URL('./docx/numbering-word-formats.ts', import.meta.url)),
 			},
 			{
+				find: /^#carried-drawings$/,
+				replacement: fileURLToPath(new URL('./docx/carried-drawings.ts', import.meta.url)),
+			},
+			{
 				find: /^#moved-drawings$/,
 				replacement: fileURLToPath(new URL('./docx/moved-drawings.ts', import.meta.url)),
 			},

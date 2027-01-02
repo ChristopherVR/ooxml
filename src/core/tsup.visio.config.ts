@@ -30,6 +30,7 @@ const common = {
 		'#xpath-runtime',
 		'#inkml-runtime',
 		'#list-number-formats',
+		'#carried-drawings',
 		'#moved-drawings',
 		'#section-binding',
 	],

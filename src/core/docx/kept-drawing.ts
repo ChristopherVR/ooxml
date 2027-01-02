@@ -15,7 +15,24 @@ interface SourceDrawing {
 	relationships: NonNullable<InlineImage['sourceRelationships']>;
 }
 
-export type FindSourceDrawing = (image: InlineImage) => SourceDrawing | undefined;
+/** A part that a drawing brings into a package, and the parts that one names in turn. */
+export interface CarriedPart {
+	name: string;
+	content: string | Uint8Array;
+	contentType: string;
+	relationships: Record<string, { type: string; partName: string }>;
+}
+
+/**
+ * A drawing of another document (`carried-drawings.ts`): its relationships keep their ids, which are
+ * in its parts too. `image.drawingId` says which drawing of a document it is.
+ */
+export interface CarriedSource extends SourceDrawing {
+	relationships: CarriedPart['relationships'];
+	parts: readonly CarriedPart[];
+}
+
+export type FindSourceDrawing = (image: InlineImage) => SourceDrawing | CarriedSource | undefined;
 
 /** The drawings that a save moves, by the allocator that all its parts share. */
 const moved = new WeakMap<DocPrIdAllocator, FindSourceDrawing>();
@@ -27,19 +44,25 @@ export const rememberMoved = (docPrIds: DocPrIdAllocator, find: FindSourceDrawin
 export const sourceDrawing = (
 	docPrIds: DocPrIdAllocator | undefined,
 	image: InlineImage,
-): SourceDrawing | undefined => docPrIds && moved.get(docPrIds)?.(image);
+): ReturnType<FindSourceDrawing> => docPrIds && moved.get(docPrIds)?.(image);
 
 /** Whether the group writer refuses `shape`, or would make a plain group of a canvas. */
 const isKeptGroup = ({ groupChildren, sourceOnly, lockedCanvas }: ShapeSpec): boolean =>
 	Boolean(sourceOnly || lockedCanvas) ||
-	(groupChildren ?? []).some(({ picture, shape }) => picture || (shape && isKeptGroup(shape)));
+	(groupChildren ?? []).some(
+		({ picture, chart, shape }) => picture || chart || (shape && isKeptGroup(shape)),
+	);
+
+const holdsChart = ({ groupChildren }: ShapeSpec): boolean =>
+	(groupChildren ?? []).some(({ chart, shape }) => chart || (shape && holdsChart(shape)));
 
 /** Whether no writer makes all of `image` anew: the model does not describe it, or not whole. */
 export const isKeptDrawing = ({ shape, ...image }: InlineImage): boolean =>
 	!image.partName &&
 	!image.sourceXml &&
 	!image.linkedPicture &&
-	!image.chart &&
+	// One that was not made here has more in its part than the model does.
+	!(image.chart && !image.chart.partName) &&
 	!image.ink &&
 	!image.textBoxEditable &&
 	!image.watermark &&
@@ -51,8 +74,9 @@ export const isKeptDrawing = ({ shape, ...image }: InlineImage): boolean =>
 		: !shape?.editable && !shape?.textBoxFrame);
 
 /**
- * Whether the file can have a second drawing like the kept drawing `image`: SmartArt has parts, which two
- * drawings cannot share, and one that the model says nothing of could be any of its kind.
+ * Whether the file can have a second drawing like the kept drawing `image`: SmartArt and charts have
+ * parts, which two drawings cannot share (Word does not open such a file), and one that the model says
+ * nothing of could be any of its kind.
  */
 export const isRepeatable = (image: InlineImage): boolean =>
-	isKeptDrawing(image) && Boolean(image.shape) && !image.diagram;
+	isKeptDrawing(image) && !!image.shape && !holdsChart(image.shape) && !image.diagram;

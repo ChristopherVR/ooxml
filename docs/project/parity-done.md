@@ -3383,6 +3383,22 @@ An item here works within the scope it describes. It is not a claim of Office pa
       picture keep their markup when they move (Enter in front of them, dragging, cut and paste).
       Before, the saved file had a relationship without a target and Word refused it
       (`docx/moved-drawings.ts`, `moved-drawings.test.ts`, `drawing-paste.test.ts`; opened in Word).
+- [x] **P2** Drawings that only their markup describes can be pasted in another document on the page
+      and in another tab: shapes and boxes with a shadow or other effects, gradient or picture
+      fills, drawing canvases, groups that hold a picture or a chart, charts with drawn shapes or
+      picture fills, and SmartArt, which can now also be copied in its own document. Each copy gets
+      its own pictures, chart with workbook and diagram parts under new names and relationship ids.
+      A copied box no longer repeats its bookmarks; a cut one takes them along. What comes from the
+      clipboard must be drawing markup of a known kind within size limits: links, macros, scripts,
+      embedded objects, outside addresses and workbooks with any of these are not taken
+      (`docx/carried-drawings.ts`, `carried-drawings.test.ts`, `drawing-paste.test.ts`,
+      `copied-transfer.test.ts`, security corpus `docx-carried-drawings`). A chart of the file also
+      keeps its part when it moves to another paragraph (`moved-drawings.test.ts`). On 2027-01-02
+      Word 16 opened without repair, and saved again, six files pasted through the editor: eight
+      drawings made by Word and two groups built from its parts, put in a new document, in one that
+      read them as another tab does, and in their own. Every effect, fill, picture, chart, workbook
+      and SmartArt text was still there. A canvas and a chart with a picture fill and a drawn shape,
+      pasted by the core alone, opened too.
 - [x] **P2** Word tables: column borders, table edges and row heights are dragged with mouse, touch
       or pen in the editing view and Print Layout, with Shift, Ctrl, a double-click to fit, Escape,
       one undo step and Track Changes. 160 of 165 random tables match Word 16 within 2 twips a

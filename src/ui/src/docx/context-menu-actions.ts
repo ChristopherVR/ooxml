@@ -90,7 +90,7 @@ export async function pasteClipboard(view: EditorView, plainText = false): Promi
 		const payload = { html: contents.html, text: contents.text ?? '' };
 		if (!plainText && contents.html !== null) {
 			const { html, custom } = contents;
-			if (custom || (!pasteTools() && copyOrigin(view, html) === 'known')) {
+			if (custom || copyOrigin(view, html) === 'known') {
 				await prepareCopy(view, html, custom, current);
 				if (!current()) return false;
 			}

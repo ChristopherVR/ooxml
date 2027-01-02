@@ -67,6 +67,11 @@
 			"import": "./dist/embedding/live-runtime.mjs",
 			"require": "./dist/embedding/live-runtime.cjs"
 		},
+		"#carried-drawings": {
+			"types": "./dist/docx/carried-drawings.d.ts",
+			"import": "./dist/docx/carried-drawings.mjs",
+			"require": "./dist/docx/carried-drawings.cjs"
+		},
 		"#moved-drawings": {
 			"types": "./dist/docx/moved-drawings.d.ts",
 			"import": "./dist/docx/moved-drawings.mjs",

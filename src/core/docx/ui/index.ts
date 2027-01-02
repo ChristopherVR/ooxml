@@ -75,7 +75,9 @@ export * from './link-commands';
 export * from './run-format-command';
 export * from './note-parts';
 export { levelsForCopy } from '../list-levels';
-export { drawingCopy, storyCopy } from '../drawing-copy';
+export { drawingCopy, storyCopy, type DrawingCopyOptions } from '../drawing-copy';
+export { drawingTexts, withoutBookmarks } from '../drawing-stories';
+export type { CarriedCopy, CarriedDrawing } from '../carried-drawings';
 export { copiedRanges, type CutRanges } from './cut-anchors';
 export { fromRoom, isPasteOrDrop } from './pasted-ranges';
 export {
@@ -182,6 +184,9 @@ export { EQUATION_GALLERY, type GalleryEquation } from '../../math/equation-gall
 export { EQUATION_LABELS } from '../../math/equation-labels';
 export { EQUATION_UI_STRINGS } from '../../math/equation-strings';
 /** Load table editing tools and gallery presets when a table command needs them. */
+/** Loads the code that takes drawings which only their markup describes to another document. */
+export const loadCarriedDrawings = () => import('#carried-drawings');
+
 export const loadWordTableTools = () => import('./table-tools');
 export type WordTableTools = Awaited<ReturnType<typeof loadWordTableTools>>;
 export type {
