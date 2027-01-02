@@ -114,7 +114,7 @@ export function editRuleDialog(
 	});
 }
 
-/** Keeps what the editor does not show (data bar extension id, stop-if-true, priority, PivotTable). */
+/** Keeps what the editor does not show (extension id, stop-if-true, priority, PivotTable). */
 function keepExtras(rule: ConditionalRule, original: ConditionalRule | undefined): ConditionalRule {
 	if (!original) return rule;
 	rule.priority = original.priority;
@@ -124,6 +124,8 @@ function keepExtras(rule: ConditionalRule, original: ConditionalRule | undefined
 		if (original.showValue !== undefined) rule.showValue = original.showValue;
 	}
 	if (rule.type === 'iconSet' && original.type === 'iconSet') {
+		if (original.extensionId) rule.extensionId = original.extensionId;
+		if (original.stopIfTrue) rule.stopIfTrue = true;
 		if (rule.thresholds.length === original.thresholds.length)
 			original.thresholds.forEach(({ gte }, i) => {
 				if (gte === false) rule.thresholds[i]!.gte = false;

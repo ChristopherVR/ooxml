@@ -1,4 +1,4 @@
-import type { ConditionalFormat, ConditionalRule, IconChoice } from './model';
+import type { CfvoThreshold, ConditionalFormat, ConditionalRule, IconChoice } from './model';
 
 /** SpreadsheetML icon sets in BIFF12 KPISets order. */
 export const ICON_SETS: readonly string[] = [
@@ -44,9 +44,27 @@ export const areIconChoices = (raw: unknown, count: number): raw is (IconChoice 
 /** The id of an `x14` rule; one without an id goes by its number. */
 export const isRuleId = (id: string): boolean => /^[-\d{}a-f]{1,40}$/i.test(id);
 
-/** A rule only the `x14` extension of the sheet can hold. */
-export const isX14IconRule = (rule: Extract<ConditionalRule, { type: 'iconSet' }>): boolean =>
+type IconRule = Extract<ConditionalRule, { type: 'iconSet' }>;
+
+/** A rule with a set, icons or a formula that the plain rules of a sheet have no words for. */
+export const hasX14Icons = (rule: IconRule): boolean =>
 	isX14IconSet(rule.iconSet) || rule.icons !== undefined || rule.formula !== undefined;
+
+/**
+ * Whether a threshold is on another sheet. A `!` outside quotes says so, and it is in the error that
+ * a deleted sheet leaves (`#REF!`) too: the extension can hold anything a plain rule can, so what is
+ * not clear goes there.
+ */
+const isOnSheet = ({ value }: CfvoThreshold): boolean =>
+	!!value?.includes('!') && value.replace(/"[^"]*"|'[^']*'/g, '').includes('!');
+
+/** A rule of an older set that is in the `x14` extension for nothing but its thresholds. */
+export const isSheetIconRule = (rule: ConditionalRule): rule is IconRule =>
+	rule.type === 'iconSet' && !hasX14Icons(rule) && rule.thresholds.some(isOnSheet);
+
+/** A rule only the `x14` extension of the sheet can hold. */
+export const isX14IconRule = (rule: IconRule): boolean =>
+	hasX14Icons(rule) || isSheetIconRule(rule);
 
 /** Whether one of the conditional formats shows icons of a set. */
 export const showsIconSet = (formats: readonly ConditionalFormat[], set: string): boolean =>

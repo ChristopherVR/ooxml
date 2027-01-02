@@ -481,6 +481,8 @@ type ConditionalRuleKind =
 			icons?: (IconChoice | null)[];
 			/** Shows the icons only where it is not zero (`x14:cfRule/xm:f`, `@activePresent`). */
 			formula?: string;
+			/** The id in the file of a rule that is in the `x14` extension for its thresholds alone. */
+			extensionId?: string;
 	  }
 	| {
 			type: 'top10';

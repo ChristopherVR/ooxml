@@ -503,12 +503,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       rule that stays as read when the rules around it change. Two rules added to a sheet at once
       have one priority until the rules are edited again (Excel opens such a file and numbers them
       in file order), and a new rule cannot be undone once a co-author added another one after it.
-      Open: a rule of the older sets that is in the extension for another reason (a threshold on
-      another sheet) is drawn, printed, sorted and filtered by, but stays as read too: it is not
-      listed, edited, cleared or seen by others in a room; an `.xlsb` file's rules of a PivotTable
-      are not read; an earlier release in a room shows the icons of the plain set and would save
-      those. In a room that an older release started, the list of rules has none of the `x14` rules,
-      and it replaces the one of a newcomer.
+      Open: a rule of the older sets that is in the extension without a threshold on another sheet,
+      or with content the model does not hold, stays as read too (drawn where it can be, not listed
+      or edited); an `.xlsb` file's rules of a PivotTable are not read; an earlier release in a room
+      shows the icons of the plain set and would save those. In a room that an older release
+      started, the list of rules has none of the `x14` rules with icons or a formula, and it
+      replaces the one of a newcomer. A rule with a threshold on another sheet goes around that: an
+      earlier release in the room keeps the copy of its own file and does not see it edited, deleted
+      or added, nor the other rules of the same format, and one that such a release adds itself is
+      saved by that release as a plain rule. An `.ods` file leaves out an icon rule whose threshold
+      of the type Number, Percent or Percentile is a formula, with a notice. Rules with a threshold
+      on another sheet that were written here have not been opened in Excel.
 - [ ] **P2** Insert cells and delete cells (a band). Allow Edit Ranges can split when crossed and
       now saves pieces in Excel 16.0's measured order (`xlsx/edit/shift-protected-ranges.test.ts`).
       Ignored errors move with their existing cells, leaving inserted cells unflagged, including

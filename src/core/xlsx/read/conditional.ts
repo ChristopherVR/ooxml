@@ -15,7 +15,14 @@ import { parseColor } from './style-parts';
 import { parseDxf } from './styles';
 import { att, boolAttr, numAttr, xChildren, xFirst } from './xml-util';
 
-const CFVO_TYPES = new Set(['min', 'max', 'num', 'percent', 'percentile', 'formula']);
+export const CFVO_TYPES: ReadonlySet<string> = new Set([
+	'min',
+	'max',
+	'num',
+	'percent',
+	'percentile',
+	'formula',
+]);
 
 function cfvo(node: XmlElement): CfvoThreshold {
 	const type = att(node, 'type') ?? 'num';

@@ -5,6 +5,7 @@ import { formatAddress } from '../address';
 import type {
 	ChartObject,
 	Comment,
+	ConditionalFormat,
 	DrawingObject,
 	ImageObject,
 	InkObject,
@@ -24,6 +25,7 @@ import {
 	commentSpec,
 	conditionalSpec,
 	inkSpec,
+	isLateFormat,
 	linkSpec,
 	replySpec,
 	tableSpec,
@@ -75,6 +77,20 @@ const picturesOf = (sheet: Worksheet, media: PictureMedia): ImageObject[] =>
 const chartsOf = (sheet: Worksheet): ChartObject[] =>
 	sheet.drawings.filter((d): d is ChartObject => d.kind === 'chart');
 
+/**
+ * The conditional formats of `xlsx:cf` and those of `xlsx:rules`. One with an entry stays in its
+ * list: an earlier release can have put any rule in the first.
+ */
+function formatsOf(sheet: Worksheet, { ids }: PartHost) {
+	const [cf, rules] = [ids('cf').byItem, ids('rules').byItem];
+	const isLate = (format: ConditionalFormat): boolean =>
+		rules.has(format) || (!cf.has(format) && isLateFormat(format));
+	return {
+		cf: sheet.conditionalFormats.filter((format) => !isLate(format)),
+		rules: sheet.conditionalFormats.filter(isLate),
+	};
+}
+
 /** The drawings of a list of the workbook entry that a room can carry, with how it carries them. */
 function kitList(sheet: Worksheet, part: KitList, host: PartHost) {
 	const list = drawingShareState.kit?.lists[part];
@@ -103,7 +119,9 @@ export function writeSheetParts(sheet: Worksheet, host: PartHost, wants: Wants):
 		() => allReplies(sheet.comments),
 		replySpec(repliesOwners(sheet.comments), new Map()),
 	);
-	put('cf', () => sheet.conditionalFormats, conditionalSpec);
+	const formats = wants('cf') || wants('rules') ? formatsOf(sheet, host) : undefined;
+	put('cf', () => formats!.cf, conditionalSpec);
+	put('rules', () => formats!.rules, conditionalSpec);
 	put('dv', () => sheet.dataValidations, validationSpec);
 	put('links', () => sheet.hyperlinks, linkSpec);
 	put('tables', () => sheet.tables, tableSpec);
@@ -188,7 +206,19 @@ export function applySheetParts(sheet: Worksheet, host: PartHost, wants: Wants):
 			changed = true;
 		}
 	}
-	swap('cf', sheet.conditionalFormats, conditionalSpec, inPlace(sheet.conditionalFormats));
+	// Everybody has the formats of the second list after those of the first.
+	if (wants('cf')) {
+		const { cf, rules } = formatsOf(sheet, host);
+		swap('cf', cf, conditionalSpec, (next) =>
+			inPlace(sheet.conditionalFormats)([...next, ...rules]),
+		);
+	}
+	if (wants('rules')) {
+		const { cf, rules } = formatsOf(sheet, host);
+		swap('rules', rules, conditionalSpec, (next) =>
+			inPlace(sheet.conditionalFormats)([...cf, ...next]),
+		);
+	}
 	swap('dv', sheet.dataValidations, validationSpec, inPlace(sheet.dataValidations));
 	swap('links', sheet.hyperlinks, linkSpec, inPlace(sheet.hyperlinks));
 	// Two added at once can have one id or name: `separateTables` tells them apart after this.

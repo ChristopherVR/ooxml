@@ -132,6 +132,67 @@ describe('new formatting rule dialog', () => {
 		expect(formats(ctx)[0]!.rules[0]).toMatchObject({ formula: 'C2>0' });
 	});
 
+	it('shows and takes a limit of an icon on another sheet, whatever its type', async () => {
+		const ctx = setup();
+		const session = ctx.session()!;
+		session.addSheet('Limits');
+		session.addConditionalFormat(0, {
+			ranges: [{ start: { row: 1, col: 1 }, end: { row: 8, col: 1 } }],
+			rules: [
+				{
+					type: 'iconSet',
+					iconSet: '3Arrows',
+					thresholds: [
+						{ type: 'percent', value: '0' },
+						{ type: 'num', value: '3' },
+						{ type: 'num', value: 'Limits!$A$1' },
+					],
+					priority: 1,
+					stopIfTrue: true,
+					extensionId: '{11111111-2222-4333-8444-555555555555}',
+				},
+			],
+		});
+		const original = structuredClone(formats(ctx)[0]!.rules[0]!);
+		let result = ctx.dialogs.open('cf-rule', { format: 0, rule: 0 });
+		let dialog = await waitForDialog(ctx, 'cf-rule');
+		expect(inputByLabel(dialog, 'Icon 2 value').value).toBe('3');
+		expect(inputByLabel(dialog, 'Icon 3 value').value).toBe('=Limits!$A$1');
+		clickButton(dialog, 'OK');
+		await result;
+		expect(formats(ctx)[0]!.rules[0]).toEqual(original);
+
+		ctx.workbook()!.refMode = 'R1C1';
+		result = ctx.dialogs.open('cf-rule', { format: 0, rule: 0 });
+		dialog = await waitForDialog(ctx, 'cf-rule');
+		expect(inputByLabel(dialog, 'Icon 3 value').value).toBe('=Limits!R1C1');
+		// Without an equals sign it is meant to be a number.
+		setValue(inputByLabel(dialog, 'Icon 2 value'), 'Limits!R2C1');
+		clickButton(dialog, 'OK');
+		await tick();
+		expect(ctx.toasts.at(-1)?.message).toBe('Enter a valid number.');
+		setValue(inputByLabel(dialog, 'Icon 2 value'), '=Limits!R2C1');
+		clickButton(dialog, 'OK');
+		await result;
+		expect(formats(ctx)[0]!.rules[0]).toMatchObject({
+			thresholds: [{}, { type: 'num', value: 'Limits!$A$2' }, { value: 'Limits!$A$1' }],
+		});
+	});
+
+	it('takes only a number for a limit of the type Number of a colour scale', async () => {
+		const ctx = setup();
+		const result = ctx.dialogs.open('cf-rule');
+		const dialog = await waitForDialog(ctx, 'cf-rule');
+		setValue(inputByLabel<HTMLSelectElement>(dialog, 'Minimum type'), 'num');
+		setValue(inputByLabel(dialog, 'Minimum value'), '=Limits!$A$1');
+		clickButton(dialog, 'OK');
+		await tick();
+		expect(ctx.toasts.at(-1)?.message).toBe('Enter a valid number.');
+		clickButton(dialog, 'Cancel');
+		await result;
+		expect(formats(ctx)).toHaveLength(0);
+	});
+
 	it('builds data bars and icon sets', async () => {
 		const ctx = setup();
 		let result = ctx.dialogs.open('cf-rule');

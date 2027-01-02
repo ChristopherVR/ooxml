@@ -27,7 +27,7 @@ import {
 	stampOf,
 } from './schema';
 import { applySheetParts } from './sheet-parts';
-import { applySettings } from './settings';
+import { applySettings, numberRules } from './settings';
 import { applyBook } from './book';
 import { applySlicers } from './slicer-spec';
 import { holdTables, separateTables, tablesInFormulas } from './table-ids';
@@ -152,6 +152,13 @@ export function applyShared(
 		if (wants('pivots')) reports = true;
 		const host = { ...partHost(shared, keys, key, pictures, refuse), ...(unsent && { unsent }) };
 		if (applySheetParts(sheet, host, wants)) sheetsTouched.add(index);
+		if (
+			props &&
+			shares(shared, 'settings') &&
+			(full || part.settings || wants('cf') || wants('rules')) &&
+			numberRules(props, sheet)
+		)
+			sheetsTouched.add(index);
 		// A view names tables and the AutoFilter, so it is matched to them again when they change.
 		if (full || part.settings || part.parts.has('views') || part.parts.has('tables'))
 			viewed.add(key);

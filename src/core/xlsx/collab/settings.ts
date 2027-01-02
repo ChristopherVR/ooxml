@@ -14,12 +14,14 @@
 //   print  print options (gridlines, headings, centring)
 //   prot   sheet protection (flags, allowed actions, password hashes)
 //   kept   the priorities now of the conditional rules that stay in a peer's package as read, by
-//          rule id: an edit of the shared rules numbers these with them
+//          rule id: an edit of the shared rules numbers these with them. The icon rules of
+//          `xlsx:rules` are among them, since an earlier release keeps those as read too
 // They are read only from a room stamped `meta.settings = 1` (see write.ts), so a room written by
 // an older build leaves each peer's own settings alone. Entries are validated on read.
 import { isRuleId } from '../conditional-icons';
 import { freezeFrom } from '../freeze';
 import type * as Y from 'yjs';
+import { isAmount } from './style-checks';
 import type { AutoFilter, SheetProtection, SheetView, Worksheet } from '../model';
 import { createWorksheet } from '../workbook';
 import { isColumns, isSort } from './filter-checks';
@@ -221,11 +223,47 @@ const isKept = (raw: unknown): raw is Record<string, number> =>
 	small(raw, 262_144) &&
 	Object.entries(raw).every(([id, now]) => isRuleId(id) && isPriority(now));
 
+/** The icon rules of the model that an earlier release has as read, by their ids. */
+const namedRules = (sheet: Worksheet) =>
+	sheet.conditionalFormats.flatMap(({ rules }) =>
+		rules.flatMap((rule) =>
+			rule.type === 'iconSet' && rule.extensionId && isRuleId(rule.extensionId)
+				? [[rule.extensionId, rule] as const]
+				: [],
+		),
+	);
+
+/**
+ * Gives the icon rules that an earlier release has as read the numbers `kept` has for them: that is
+ * where such a release writes them when somebody there changes the other rules. Call it after the
+ * rules and the settings were read; returns whether a number changed.
+ */
+export function numberRules(props: Y.Map<unknown>, sheet: Worksheet): boolean {
+	const kept = props.get(KEPT.key);
+	const named = isKept(kept) ? namedRules(sheet) : [];
+	if (!named.length) return false;
+	const shared = new Map(Object.entries(kept as Record<string, number>));
+	const others = new Map(Object.entries(sheet.keptRules ?? {}));
+	let changed = false;
+	for (const [id, rule] of named) {
+		// It is a rule of the model here, and not one of somebody else's package.
+		if (others.get(id)?.[0] === 0) others.delete(id);
+		const now = shared.get(id);
+		if (now === rule.priority || !isAmount(now)) continue;
+		rule.priority = now!;
+		changed = true;
+	}
+	if (sheet.keptRules && others.size < Object.keys(sheet.keptRules).length)
+		sheet.keptRules = Object.fromEntries(others);
+	return changed;
+}
+
 const KEPT: Setting = {
 	key: 'kept',
-	read: ({ keptRules = {} }) => {
-		const kept = Object.entries(keptRules).map(([id, [, now]]) => [id, now] as const);
-		return kept.length ? Object.fromEntries(kept) : undefined;
+	read: (sheet) => {
+		const kept = Object.entries(sheet.keptRules ?? {}).map(([id, [, now]]) => [id, now] as const);
+		const all = [...kept, ...namedRules(sheet).map(([id, rule]) => [id, rule.priority] as const)];
+		return all.length ? Object.fromEntries(all) : undefined;
 	},
 	decode: (raw) => (isKept(raw) ? raw : undefined),
 	put: (sheet, value) => {

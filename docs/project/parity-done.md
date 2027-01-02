@@ -1520,6 +1520,16 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `src/core/xlsx/write/pivot-rules.test.ts`, `src/core/xlsx/edit/pivot-icon-rules.test.ts`,
       `src/core/xlsx/collab/share-rules.test.ts`, `src/ui/src/xlsx/dialogs/cf-rule.test.ts`.
 
+- [x] **P2** An icon rule of an older set with a threshold on another sheet, which a file keeps in
+      the `x14` extension, is a rule of the sheet: it is listed in the rules manager, edited,
+      duplicated, copied, cleared, renumbered and undone, its thresholds follow rows, renamed and
+      deleted sheets, and others in a room see it. A save puts it in the extension with its id while
+      a threshold is on another sheet, and among the plain rules otherwise. The rule dialog takes a
+      formula (`=Limits!$A$1`) for an icon's value of any type. Nothing written was opened in Excel.
+      Evidence: `src/core/xlsx/edit/sheet-icon-rules.test.ts`,
+      `src/core/xlsx/collab/share-icon-rules.test.ts`, `src/ui/src/xlsx/dialogs/cf-rule.test.ts`,
+      `src/ui/src/xlsx/dialogs/cf-manager.test.ts`.
+
 - [x] **P2** The rule dialog of an icon set has a field for the formula that turns the icons on
       (`x14:cfRule/xm:f`): it is shown, changed and cleared there, read in R1C1 when the workbook
       uses it, and an equals sign alone is refused as in the other formula fields. A rule made here

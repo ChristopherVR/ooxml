@@ -1,12 +1,12 @@
 import { NS, buildXml, children, elements, first, parseXml, type XmlElement } from '../xml/index';
-import { areIconChoices, isIconSet, isRuleId, isX14IconRule } from './conditional-icons';
-import type { CfvoThreshold, ConditionalFormat, ConditionalRule, Worksheet } from './model';
+import { iconRuleXml, isPlainGroup, isWholeIconRule, readIconRule } from './conditional-icon-xml';
+import { isRuleId, isX14IconRule } from './conditional-icons';
+import type { ConditionalFormat, ConditionalRule, Worksheet } from './model';
 import { formatRange } from './address';
 import { readExtendedConditionalFormula } from './read/conditional';
-import { readFormulaText, writeFormulaText } from './read/formula-text';
 import { parseSqref } from './read/sheet-props';
 import { boolAttr, descendants, keptElement, numAttr, selfContainedXml } from './read/xml-util';
-import { el, escapeText, inlineFragment } from './write/xml-out';
+import { inlineFragment } from './write/xml-out';
 
 const URI = '{78C0D931-6437-407d-A8EE-F0AAD7539E65}';
 
@@ -106,62 +106,6 @@ function writeSettings(
 	}
 }
 
-type IconRule = Extract<ConditionalRule, { type: 'iconSet' }>;
-
-const ofPivot = (node: XmlElement): boolean =>
-	boolAttr(node.parentNode as XmlElement | null, 'pivot') === true;
-
-/** An icon rule of the extension, or undefined for one with content the model does not hold. */
-function readIconRule(node: XmlElement): IconRule | undefined {
-	const set = first(node, 'iconSet', NS.x14);
-	const iconSet = set?.getAttribute('iconSet') ?? '3TrafficLights1';
-	const priority = numAttr(node, 'priority') ?? 0;
-	const formulas = children(node, 'f', NS.xm);
-	if (
-		!set ||
-		!isIconSet(iconSet) ||
-		priority <= 0 ||
-		formulas.length > 1 ||
-		elements(node).length > formulas.length + 1
-	)
-		return undefined;
-	const cfvos = children(set, 'cfvo', NS.x14);
-	const cfIcons = children(set, 'cfIcon', NS.x14);
-	const custom = boolAttr(set, 'custom') === true;
-	if (
-		custom !== cfIcons.length > 0 ||
-		cfvos.length !== Number(iconSet[0]) ||
-		cfvos.length + cfIcons.length !== elements(set).length ||
-		cfvos.some((cfvo) => elements(cfvo).some((child) => child.localName !== 'f'))
-	)
-		return undefined;
-	const icons = cfIcons.map((icon) => {
-		const name = icon.getAttribute('iconSet') ?? '';
-		return name === 'NoIcons' ? null : { set: name, index: numAttr(icon, 'iconId') ?? -1 };
-	});
-	if (custom && !areIconChoices(icons, cfvos.length)) return undefined;
-	const formula = formulas[0] && readFormulaText(formulas[0].textContent ?? '');
-	return {
-		type: 'iconSet',
-		iconSet,
-		priority,
-		thresholds: cfvos.map((cfvo) => {
-			const value = first(cfvo, 'f', NS.xm)?.textContent;
-			return {
-				type: (cfvo.getAttribute('type') ?? 'num') as CfvoThreshold['type'],
-				...(value ? { value } : {}),
-				...(boolAttr(cfvo, 'gte') === false ? { gte: false } : {}),
-			};
-		}),
-		...(custom ? { icons } : {}),
-		...(formula ? { formula } : {}),
-		// Excel ignores it on icons of the user's own choice (MS-XLSX, CT_IconSet).
-		...(!custom && boolAttr(set, 'reverse') ? { reverse: true } : {}),
-		...(boolAttr(set, 'showValue') === false ? { showValue: false } : {}),
-		...(boolAttr(node, 'stopIfTrue') ? { stopIfTrue: true } : {}),
-	};
-}
-
 const NO_FORMATS: readonly ConditionalFormat[] = [];
 const keptFormats = new WeakMap<
 	Worksheet,
@@ -175,8 +119,8 @@ const keptFormats = new WeakMap<
 /**
  * The icon rules that stay in the extension as read, which are drawn all the same. Those of a
  * PivotTable stay because the report names each one by its priority, so editing them here would
- * take them from their report; those of an older set because the plain rules of the sheet could not
- * hold them (a threshold on another sheet).
+ * take them from their report; others because the model does not hold all that is in them, or
+ * because nothing in them says what they are in the extension for (`readConditionalExtensions`).
  */
 function keptIconFormats(sheet: Worksheet): readonly ConditionalFormat[] {
 	const xml = (sheet.preserved.get('extLst') ?? []).filter((text) => text.includes('iconSet'));
@@ -214,45 +158,6 @@ export function shownConditionalFormats(sheet: Worksheet): readonly ConditionalF
 	return kept.length ? [...sheet.conditionalFormats, ...kept] : sheet.conditionalFormats;
 }
 
-const iconRuleXml = (rule: IconRule): string =>
-	el(
-		'x14:cfRule',
-		{
-			'xmlns:x14': NS.x14,
-			'xmlns:xm': NS.xm,
-			type: 'iconSet',
-			priority: rule.priority,
-			stopIfTrue: rule.stopIfTrue || undefined,
-			activePresent: rule.formula === undefined ? undefined : true,
-		},
-		(rule.formula === undefined
-			? ''
-			: `<xm:f>${escapeText(writeFormulaText(rule.formula))}</xm:f>`) +
-			el(
-				'x14:iconSet',
-				{
-					iconSet: rule.iconSet,
-					showValue: rule.showValue === false ? false : undefined,
-					reverse: (!rule.icons && rule.reverse) || undefined,
-					custom: rule.icons ? true : undefined,
-				},
-				rule.thresholds
-					.map(({ type, value, gte }) =>
-						el(
-							'x14:cfvo',
-							{ type, gte: gte === false ? false : undefined },
-							value === undefined ? '' : `<xm:f>${escapeText(value)}</xm:f>`,
-						),
-					)
-					.join('') +
-					(rule.icons ?? [])
-						.map((icon) =>
-							el('x14:cfIcon', { iconSet: icon?.set ?? 'NoIcons', iconId: icon?.index ?? 0 }),
-						)
-						.join(''),
-			),
-	);
-
 /** Move x14 data-bar records and icon rules into the rule model; leave other extensions intact. */
 export function readConditionalExtensions(sheet: Worksheet): void {
 	const rules = new Map<string, Extract<ConditionalRule, { type: 'dataBar' }>>();
@@ -260,6 +165,13 @@ export function readConditionalExtensions(sheet: Worksheet): void {
 		for (const rule of format.rules)
 			if (rule.type === 'dataBar' && rule.extensionId) rules.set(rule.extensionId, rule);
 	const kept: string[] = [];
+	const ids = new Set<string>();
+	const groups = new Map<XmlElement, boolean>();
+	const isSheetGroup = (group: XmlElement | null): boolean => {
+		if (!group) return false;
+		if (!groups.has(group)) groups.set(group, isPlainGroup(group));
+		return groups.get(group)!;
+	};
 	const numbers: Record<string, [number, number]> = {};
 	/** A room has to know of the rules that stay as read, to number them with the others. */
 	const stays = (node: XmlElement): void => {
@@ -273,10 +185,15 @@ export function readConditionalExtensions(sheet: Worksheet): void {
 		for (const node of descendants(doc.documentElement, 'cfRule', NS.x14)) {
 			const parent = node.parentNode;
 			const type = node.getAttribute('type');
-			const read = type === 'iconSet' && !ofPivot(node) ? readIconRule(node) : undefined;
-			// A plain rule of an older set is here for a reason (a threshold on another sheet): it stays,
-			// and `keptIconFormats` draws it.
-			const icons = read && isX14IconRule(read) ? read : undefined;
+			const read =
+				type === 'iconSet' && isSheetGroup(parent as XmlElement | null)
+					? readIconRule(node)
+					: undefined;
+			// What a rule holds decides where a save puts it, so it has to say why it is here: an icon, a
+			// formula or a threshold that only the extension can hold. A rule without any of those is
+			// here for a reason we do not know, which a plain rule would lose: it stays as read, and
+			// `keptIconFormats` draws it.
+			const icons = read && isX14IconRule(read) && isWholeIconRule(node) ? read : undefined;
 			const rule = rules.get(node.getAttribute('id') ?? '');
 			if (icons) {
 				const group = parent as XmlElement | null;
@@ -286,6 +203,9 @@ export function readConditionalExtensions(sheet: Worksheet): void {
 					stays(node);
 					continue;
 				}
+				// An id names one rule.
+				if (icons.extensionId && ids.has(icons.extensionId)) delete icons.extensionId;
+				if (icons.extensionId) ids.add(icons.extensionId);
 				sheet.conditionalFormats.push({ ranges, rules: [icons] });
 			} else {
 				if (!rule || type !== 'dataBar') {

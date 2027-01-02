@@ -122,6 +122,41 @@ describe('rules manager', () => {
 		);
 	});
 
+	it('lists, duplicates and deletes an icon rule with a limit on another sheet', async () => {
+		const ctx = setup();
+		ctx.session()!.addConditionalFormat(0, {
+			ranges: [A],
+			rules: [
+				{
+					type: 'iconSet',
+					iconSet: '3Arrows',
+					thresholds: ['0', '3', 'Limits!$A$1'].map((value) => ({ type: 'num' as const, value })),
+					priority: 1,
+					extensionId: '{11111111-2222-4333-8444-555555555555}',
+				},
+			],
+		});
+		const ids = () =>
+			ctx
+				.workbook()!
+				.sheets[0]!.conditionalFormats.flatMap(({ rules }) => rules)
+				.flatMap((r) => (r.type === 'iconSet' ? [r.extensionId] : []));
+		const press = async (button: string) => {
+			const result = ctx.dialogs.open('cf-manager');
+			rowOf(await waitForDialog(ctx, 'cf-manager'), '3Arrows').click();
+			clickButton(dialogEl(ctx, 'cf-manager'), button);
+			clickButton(dialogEl(ctx, 'cf-manager'), 'OK');
+			await result;
+		};
+		await press('Duplicate Rule');
+		// An id names one rule.
+		expect(ids()).toHaveLength(2);
+		expect(ids().filter(Boolean)).toHaveLength(1);
+		await press('Delete Rule');
+		await press('Delete Rule');
+		expect(ids()).toEqual([]);
+	});
+
 	it('rejects an invalid Applies to; Cancel and Escape change nothing', async () => {
 		const ctx = setup();
 		void ctx.dialogs.open('cf-manager');

@@ -28,6 +28,7 @@ import { isSort } from './filter-checks';
 import { isDrawing, keepLocal, nameOf, type PartSpec } from './keyed';
 import { isRecord } from './schema';
 import { isConditionalRule } from './rule-checks';
+import { isSheetIconRule } from '../conditional-icons';
 import { asShared } from './shown-as';
 import {
 	type Checks,
@@ -204,6 +205,14 @@ export function replySpec(
 		},
 	};
 }
+
+/**
+ * Whether a format goes in `xlsx:rules`, and not with the others in `xlsx:cf`: one with an icon rule
+ * that is in the `x14` extension for a threshold on another sheet. Earlier releases keep such a rule
+ * as read, so in `xlsx:cf` they would have it twice, and save it there as a plain rule, which Excel
+ * does not allow.
+ */
+export const isLateFormat = ({ rules }: ConditionalFormat): boolean => rules.some(isSheetIconRule);
 
 const isConditionalFormat = (raw: unknown): boolean =>
 	isRecord(raw) && rangeList(raw.ranges) && every(raw.rules, 1024, isConditionalRule);

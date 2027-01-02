@@ -30,6 +30,8 @@ const hex = (c: Color | undefined, fallback: string): string =>
 	`#${(c?.rgb ?? fallback).slice(-6)}`;
 const argb = (css: string): Color => ({ rgb: `FF${css.replace('#', '').toUpperCase()}` });
 
+const isNumber = (text: string): boolean => Number.isFinite(Number(text));
+
 interface Point {
 	element: HTMLElement;
 	type: HTMLSelectElement;
@@ -66,12 +68,17 @@ function point(
 	return { element: row(ctx, ...fields), type, value, color: pick };
 }
 
-const readPoint = (p: Point): CfvoThreshold | { error: string; control: HTMLElement } => {
+/** With `formulas`, a value can be a formula whatever its type, as in Excel: it starts with `=`. */
+const readPoint = (
+	p: Point,
+	formulas: boolean,
+): CfvoThreshold | { error: string; control: HTMLElement } => {
 	const type = p.type.value as CfvoType;
 	if (type === 'min' || type === 'max') return { type };
-	const raw = p.value.value.trim().replace(/^=/, '');
+	const typed = p.value.value.trim();
+	const raw = typed.replace(/^=/, '');
 	if (!raw) return { error: 'Enter a value.', control: p.value };
-	if (type !== 'formula' && !Number.isFinite(Number(raw)))
+	if (type !== 'formula' && !isNumber(raw) && !(formulas && raw !== typed))
 		return { error: 'Enter a valid number.', control: p.value };
 	return { type, value: raw };
 };
@@ -137,18 +144,22 @@ function iconPicks(ctx: EditorContext) {
 
 /** The value scales; the relative references of their formulas are measured from `base`. */
 export function valuesPanel(ctx: EditorContext, base: CellAddress = { row: 0, col: 0 }): RulePanel {
-	const loadAt = (p: Point, cfvo: CfvoThreshold | undefined, color?: Color): void =>
+	const isFormula = ({ type, value }: CfvoThreshold): boolean =>
+		!!value && (type === 'formula' || !isNumber(value));
+	const loadAt = (p: Point, cfvo: CfvoThreshold | undefined, color?: Color): void => {
+		const shown = cfvo && isFormula(cfvo) ? formulaShown(ctx, cfvo.value!, base) : undefined;
 		loadPoint(
 			p,
-			cfvo?.type === 'formula' && cfvo.value
-				? { ...cfvo, value: formulaShown(ctx, cfvo.value, base).slice(1) }
+			cfvo && shown !== undefined
+				? { ...cfvo, value: cfvo.type === 'formula' ? shown.slice(1) : shown }
 				: cfvo,
 			color,
 		);
-	const readAt = (p: Point): ReturnType<typeof readPoint> => {
-		const read = readPoint(p);
-		return 'type' in read && read.type === 'formula' && read.value
-			? { ...read, value: formulaTyped(ctx, read.value, base) }
+	};
+	const readAt = (p: Point, formulas = false): ReturnType<typeof readPoint> => {
+		const read = readPoint(p, formulas);
+		return 'type' in read && isFormula(read)
+			? { ...read, value: formulaTyped(ctx, read.value!, base) }
 			: read;
 	};
 	const style = select(
@@ -281,7 +292,7 @@ export function valuesPanel(ctx: EditorContext, base: CellAddress = { row: 0, co
 			if (v === 'iconSet') {
 				const thresholds: CfvoThreshold[] = [{ type: 'percent', value: '0' }];
 				for (const p of icons) {
-					const r = readAt(p);
+					const r = readAt(p, true);
 					if ('error' in r) return r;
 					thresholds.push(r);
 				}

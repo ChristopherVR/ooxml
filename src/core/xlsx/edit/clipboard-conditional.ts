@@ -80,10 +80,8 @@ export function pasteConditionalFormats(
 		const next = structuredClone(format);
 		// Copies need independent identities for their linked x14 settings.
 		for (const rule of next.rules)
-			if (rule.type === 'dataBar') {
-				if (rule.extensionXml) rule.extensionId = createOfficeGuid();
-				else delete rule.extensionId;
-			}
+			if (rule.type === 'dataBar' && rule.extensionXml) rule.extensionId = createOfficeGuid();
+			else if (rule.type === 'dataBar' || rule.type === 'iconSet') delete rule.extensionId;
 		const height = transpose ? cells.cols : cells.rows;
 		const width = transpose ? cells.rows : cells.cols;
 		next.ranges = format.ranges.flatMap((r) => {

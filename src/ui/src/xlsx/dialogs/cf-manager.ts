@@ -173,6 +173,7 @@ export function cfManagerDialog(ctx: EditorContext): Promise<ConditionalFormat[]
 		const copy = structuredClone(entry);
 		// The report keeps the rule it has.
 		delete copy.rule.pivot;
+		if (copy.rule.type === 'iconSet') delete copy.rule.extensionId;
 		entries.splice(selected, 0, copy);
 		render();
 	});

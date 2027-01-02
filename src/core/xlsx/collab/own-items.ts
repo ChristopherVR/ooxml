@@ -4,6 +4,7 @@
 // here: reading leaves it, and the peer publishes it at once, or as soon as it may write.
 import type { Workbook, Worksheet } from '../model';
 import { DRAWN_LISTS } from '../share/drawn';
+import { isLateFormat } from './part-specs';
 import { type Stamp, stampOf } from './schema';
 
 function* itemsOf(sheet: Worksheet, stamp: Stamp): Generator<unknown> {
@@ -17,6 +18,7 @@ function* itemsOf(sheet: Worksheet, stamp: Stamp): Generator<unknown> {
 	if (stamp === 'views') for (const view of sheet.namedSheetViews ?? []) yield view.id;
 	// Stands for the settings of the sheet that the room has not got.
 	if (stamp === 'settings') yield sheet;
+	if (stamp === 'rules') yield* sheet.conditionalFormats.filter(isLateFormat);
 	if (stamp !== 'parts') return;
 	for (const comment of sheet.comments) {
 		yield comment;
