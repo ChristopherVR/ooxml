@@ -42,6 +42,11 @@ export interface DeckRecord {
 	 * after an undo, the element comes with its text again.
 	 */
 	readonly placed: Map<string, PlacedParts>;
+	/**
+	 * By layout part, every id (`layout-chain.ts`) the layout had in a shared session: the one it came
+	 * with or was first seen with, and those it got when it or its master was edited here.
+	 */
+	readonly layouts: Map<string, Set<string>>;
 }
 
 const decks = new WeakMap<JSZip, DeckRecord>();
@@ -49,14 +54,18 @@ const decks = new WeakMap<JSZip, DeckRecord>();
 /** The record of the deck in `zip`; the record itself is the identity of the deck. */
 export function deckRecord(zip: JSZip): DeckRecord {
 	let record = decks.get(zip);
-	if (!record) decks.set(zip, (record = { carriers: new Map(), placed: new Map() }));
+	if (!record)
+		decks.set(zip, (record = { carriers: new Map(), placed: new Map(), layouts: new Map() }));
 	return record;
 }
 
 /** The deck in `previous` was saved and opened again as `next`: its parts have the same names. */
 export function continueDeck(previous: JSZip, next: JSZip): void {
 	const record = decks.get(previous);
-	if (record) decks.set(next, record);
+	if (!record) return;
+	decks.set(next, record);
+	// One that came after the save is not in it, and a new layout can get its name.
+	for (const part of record.layouts.keys()) if (!next.file(part)) record.layouts.delete(part);
 }
 
 /** Whether `element` came from another file and names nothing that is in `zip` yet. */

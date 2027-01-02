@@ -165,6 +165,34 @@ export function partKind(type: string, part: string, root?: string): PartKind | 
 	return kind.root === undefined || root === undefined || kind.root === root ? kind : undefined;
 }
 
+const LAYOUT_KINDS: Readonly<Record<string, PartKind>> = {
+	slideLayout: xml(
+		'ppt/slideLayouts/slideLayout',
+		`${OPEN_XML}presentationml.slideLayout+xml`,
+		'sldLayout',
+	),
+	slideMaster: xml(
+		'ppt/slideMasters/slideMaster',
+		`${OPEN_XML}presentationml.slideMaster+xml`,
+		'sldMaster',
+	),
+	theme: xml('ppt/theme/theme', `${OPEN_XML}theme+xml`, 'theme'),
+};
+
+/**
+ * {@link partKind} for what a layout brings with its master and theme (`layout-chain.ts`). Embedded
+ * files and data of other programs stay behind.
+ */
+export function layoutPartKind(type: string, part: string, root?: string): PartKind | undefined {
+	const name = relationshipKind(type);
+	const kind = Object.hasOwn(LAYOUT_KINDS, name) ? LAYOUT_KINDS[name]! : undefined;
+	if (!kind)
+		return isEmbeddedFile(type) || name === 'customXml' ? undefined : partKind(type, part, root);
+	return extensionOf(part) === 'xml' && (root === undefined || root === kind.root)
+		? kind
+		: undefined;
+}
+
 export const mayLinkOut = (type: string): boolean => LINKS.has(relationshipKind(type));
 
 /** Relationship types of Strict files as the ones every other package here uses. */

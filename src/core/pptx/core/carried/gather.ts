@@ -90,6 +90,7 @@ export class PartGatherer {
 		private readonly held: ReadonlyMap<string, CarriedField>,
 		private readonly maxLength = MAX_CARRIED_LENGTH,
 		private readonly verbatim = false,
+		private readonly kindOf: typeof partKind = partKind,
 	) {}
 
 	get parts(): ReadonlyMap<string, CarriedPart> {
@@ -152,9 +153,9 @@ export class PartGatherer {
 
 	async #gather(branch: Branch, part: string, type: string, field?: CarriedField): Promise<void> {
 		const known = branch.parts.get(part);
-		const kind = partKind(type, part);
+		const kind = this.kindOf(type, part);
 		if (!kind || part.length > MAX_NAME_LENGTH) throw new CannotCarry('part');
-		if (known && partKind(known.type, part)?.stem !== kind.stem) throw new CannotCarry('part');
+		if (known && this.kindOf(known.type, part)?.stem !== kind.stem) throw new CannotCarry('part');
 		if (known) return;
 		const key = `${relationshipKind(type)}\n${part}`;
 		const failed = this.#failed.get(key);
@@ -190,7 +191,7 @@ export class PartGatherer {
 		if (branch.length > this.maxLength) throw new CannotCarry('size');
 		const read = readXmlPart(bytes);
 		const root = read?.document.documentElement.localName;
-		if (!read || !partKind(type, part, root ?? '')) throw new CannotCarry('part');
+		if (!read || !this.kindOf(type, part, root ?? '')) throw new CannotCarry('part');
 		const { relations, lost } = await this.#relations(branch, part);
 		const changed = this.#clean(read.document, lost);
 		branch.length -= reserved;

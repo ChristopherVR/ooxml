@@ -64,6 +64,10 @@ const localName = (key: string): string => stripXmlOrderSuffix(key.slice(key.ind
 
 export const isShowAction = (action: string): boolean => action === '' || SHOW_ACTION.test(action);
 
+/** Whether a timing command stays inside the show: an event, or a sound or video of the slide. */
+export const isShowCommand = (type: string, command: string): boolean =>
+	type === 'evt' || (type === 'call' && MEDIA_COMMAND.test(command));
+
 /** Addresses anyone may link to: the web, mail, telephone and slides of this deck. */
 function isPlainLink(target: string): boolean {
 	return (
@@ -186,7 +190,7 @@ export function findActing(slide: PptxSlide): Finding[] {
 					if (!isFields(command)) continue;
 					const type = text(command['@_type']);
 					const name = text(command['@_cmd']);
-					if (type === 'evt' || (type === 'call' && MEDIA_COMMAND.test(name))) continue;
+					if (isShowCommand(type, name)) continue;
 					found('animations', [commandFact(type, name)], dropTiming ?? drop);
 				}
 			}

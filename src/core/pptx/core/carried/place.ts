@@ -62,25 +62,26 @@ const fieldOf = (element: PptxElement, { field }: CarriedPart): unknown =>
 const isXml = (part: string): boolean => extensionOf(part) === 'xml';
 const originalName = (part: string): string => part.replace(/^carried\/[^/]*\//u, '');
 
-/** The parts of one element. */
-class Placer {
+/** The parts of one element, or of a layout (`place-layout.ts`). */
+export class Placer {
 	/** Name in the package by name among the carried parts. */
 	readonly names = new Map<string, string>();
 	readonly #failed = new Set<string>();
 
 	constructor(
-		private readonly input: PlaceCarriedInput,
+		private readonly input: Pick<PlaceCarriedInput, 'zip' | 'shared'>,
 		private readonly element: PptxElement,
 		private readonly header: CarriedHeader,
 		private readonly parts: ReadonlyMap<string, CarriedPart>,
 		/** The names an earlier save gave the parts of the same text. */
 		private readonly known: ReadonlyMap<string, string>,
+		private readonly kindOf: typeof partKind = partKind,
 	) {}
 
 	async put(part: string, type: string): Promise<string | undefined> {
 		const entry = this.parts.get(part);
-		const kind = entry && partKind(entry.type, part);
-		if (!kind || partKind(type, part)?.stem !== kind.stem || this.#failed.has(part))
+		const kind = entry && this.kindOf(entry.type, part);
+		if (!kind || this.kindOf(type, part)?.stem !== kind.stem || this.#failed.has(part))
 			return undefined;
 		const placed = this.names.get(part) ?? this.known.get(part);
 		if (placed !== undefined) return placed;
@@ -102,7 +103,7 @@ class Placer {
 			(await fetchUrlToBytes(url, { allowedSchemes: new Set(['blob:']) }));
 		if (!found?.bytes.length) return undefined;
 		// The picture can have been edited since: then it can be of another format as well.
-		const kind = partKind(entry.type, entry.part);
+		const kind = this.kindOf(entry.type, entry.part);
 		const type = kind?.stem === IMAGE?.stem ? kind?.types[found.extension] : undefined;
 		const same = type === undefined || type === kind?.types[own];
 		return { bytes: found.bytes, extension: same ? own : found.extension };
@@ -145,7 +146,7 @@ class Placer {
 		const found = await this.#bytes(entry);
 		const read = found && readXmlPart(found.bytes);
 		const root = read?.document.documentElement.localName ?? '';
-		const kind = read && partKind(entry.type, part, root);
+		const kind = read && this.kindOf(entry.type, part, root);
 		if (!kind) return undefined;
 		const name = this.#allocate(`${kind.stem}1.xml`);
 		// Keeps the name for the parts below, and ends a circle of them.
