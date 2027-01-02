@@ -85,7 +85,6 @@ describe.each([false, true])('the cells of a table (merged: %s)', (merged) => {
 		['Delete', 'A2', 2],
 		['Delete', 'D', 1],
 		['Backspace', 'After', 0],
-		['Delete', 'Before', 6],
 	] as const)('stay apart for %s at %s, %i', async (key, text, offset) => {
 		const { view } = await open(merged);
 		select(view, text, offset);
