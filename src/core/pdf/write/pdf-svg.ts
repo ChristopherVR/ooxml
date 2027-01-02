@@ -12,6 +12,7 @@ import { pathOperators, parsePath, type PathSegment } from './pdf-path';
 import { mapShading, paintPdfImage, paintPdfPath, type PdfPathPaintOptions } from './pdf-drawing';
 import { drawSvgText, type SvgFontFamilyMapper } from './pdf-svg-text';
 import {
+	coversPlane,
 	gradientPaint,
 	gradientStops,
 	isGradient,
@@ -114,15 +115,21 @@ function imageHref(
 	return image ? (hrefOf(image) ?? undefined) : undefined;
 }
 
-/** A tile to paint with, and for one of a message the nodes that each use of it counts as. */
+/**
+ * A tile to paint with. For one of a message also the nodes that each use of it counts as, and what
+ * was simplified in it.
+ */
 interface SvgTile {
 	tile: PdfVectorPage;
 	matrices: AffineMatrix[];
 	cost?: number;
+	notes?: ReadonlySet<PdfSvgNoteCode>;
 }
 
 class Converter {
-	readonly degraded = new Set<PdfSvgNoteCode>();
+	degraded = new Set<PdfSvgNoteCode>();
+	/** Set while the content of a mask is recorded, which has to be exact. */
+	#masking = false;
 	/** The tiles of the patterns drawn so far. */
 	readonly #tiles = new Map<Element, SvgTile | undefined>();
 	constructor(
@@ -137,7 +144,7 @@ class Converter {
 		readonly regions?: SvgRegions,
 		/** Shared with the tiles of this drawing's patterns. */
 		readonly clips = new SvgClips(page.clipWork),
-		readonly spread = new SpreadBudget(),
+		readonly spread = page.spreadWork ?? new SpreadBudget(),
 		readonly work = { nodes: 0 },
 	) {}
 	slot: SvgSlotPainter | undefined;
@@ -195,6 +202,7 @@ class Converter {
 		}
 		const tile = this.#tiles.get(pattern);
 		if (tile?.cost) this.#count(tile.cost);
+		for (const note of tile?.notes ?? []) this.degraded.add(note);
 		return tile;
 	}
 	/** Office preset geometry, a single image covering the entire repeating tile, or a tiled picture. */
@@ -234,7 +242,11 @@ class Converter {
 			}
 			const [x, y] = ['x', 'y'].map((side) => number(pattern.getAttribute(side)));
 			matrices.push([1, 0, 0, 1, x!, y!]);
-			return { tile, matrices };
+			return {
+				tile,
+				matrices,
+				...(pattern.hasAttribute('data-tile') && { notes: converter.degraded }),
+			};
 		}
 		const converter = this.#tile(pattern, tile, new Map());
 		for (const child of childElements(pattern)) {
@@ -260,6 +272,7 @@ class Converter {
 					if (paint.variableOpacity && !paint.shading.opacityMask)
 						this.degraded.add('gradientOpacityAveraged');
 					if (paint.spreadApproximated) this.degraded.add('gradientSpreadApproximated');
+					this.#settle(paint);
 					return paint;
 				}
 			}
@@ -273,6 +286,10 @@ class Converter {
 		if ((target as Element | undefined)?.localName === 'pattern')
 			throw new PdfFallback('pattern fill');
 		return null;
+	}
+	/** In a mask, notes a gradient that viewers paint in parts or not at all. */
+	#settle({ shading, matrices }: GradientPaint): void {
+		if (this.#masking && !coversPlane(shading, matrices)) this.degraded.add('gradientFlatFill');
 	}
 	/** The gradient of an outline, painted along the stroke itself. */
 	#strokeGradient(
@@ -289,6 +306,7 @@ class Converter {
 		this.spread.margin = 0;
 		if (!paint) return undefined;
 		if (paint.spreadApproximated) this.degraded.add('gradientSpreadApproximated');
+		this.#settle(paint);
 		// Differing stop opacities go into the mask the outline is seen through (see `#path`).
 		return { ...paint, opacity: paint.variableOpacity ? 1 : (paint.shading.stops[0]!.a ?? 1) };
 	}
@@ -400,8 +418,8 @@ class Converter {
 	}
 	/**
 	 * A mask that says itself (`data-mask`) whether its brightness or its opacity counts, with its area
-	 * and content in the space of what it covers. Drawn when called; one that cannot be drawn hides
-	 * nothing.
+	 * and content in the space of what it covers. Drawn when called; one that is not drawn exactly, in
+	 * any way this converter knows of, is left out: it could hide what it should show.
 	 */
 	#drawnMask(element: Element): (() => ReturnType<typeof readFadeMask>) | undefined {
 		const target = this.allowPatterns ? this.#byId(urlId(element.getAttribute('mask'))) : undefined;
@@ -409,17 +427,25 @@ class Converter {
 		if (!target || !kind) return undefined;
 		return () => {
 			const side = (name: string) => number(target.getAttribute(name));
+			const { degraded } = this;
+			const masking = this.#masking;
 			let mask!: PdfSoftMask;
+			this.degraded = new Set();
+			this.#masking = true;
 			try {
 				this.page.paint(() => {
 					mask = this.page.drawnMask(kind === 'alpha', () => {
 						for (const child of childElements(target)) this.walk(child, 1);
 					});
+					if (this.degraded.size) throw new PdfFallback('mask that is not exact');
 				});
 			} catch (error) {
 				if (!(error instanceof PdfFallback)) throw error;
-				this.degraded.add('reflectionDropped');
+				degraded.add('reflectionDropped');
 				return undefined;
+			} finally {
+				this.degraded = degraded;
+				this.#masking = masking;
 			}
 			return { box: [side('x'), side('y'), side('width'), side('height')], mask };
 		};

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { drawSvgLayers, parseSvgMarkup, PdfVectorPage } from './index';
+import { drawSvgLayers, parseSvgMarkup, PDF_SVG_NOTES, PdfVectorPage } from './index';
 
 const svg = async (body: string) =>
 	(await parseSvgMarkup(`<svg xmlns="http://www.w3.org/2000/svg">${body}</svg>`))!;
@@ -61,4 +61,31 @@ it('places patterns in the space of the group they are drawn in, and after it on
 		[2, 0, 0, 2, 0, 0],
 	]);
 	expect(page.currentTransform()).toEqual([2, 0, 0, 2, 0, 0]);
+});
+
+it('leaves out a mask that it does not draw exactly, and says so', async () => {
+	const masked = (gradient: string) =>
+		draw(`<defs>${gradient}<mask id="m" data-mask="luminance" width="9" height="9">
+<rect width="9" height="9" fill="url(#g)"/></mask></defs><rect width="9" height="9" mask="url(#m)"/>`);
+	const stops = '<stop stop-color="#fff"/><stop offset="1" stop-color="#fff"/>';
+	const exact = await masked(`<linearGradient id="g">${stops}</linearGradient>`);
+	expect(exact.page.groups.size).toBe(1);
+	expect(exact.notes).toEqual([]);
+	for (const gradient of [
+		`<radialGradient id="g" spreadMethod="reflect">${stops}</radialGradient>`,
+		`<radialGradient id="g" fx="2">${stops}</radialGradient>`,
+		`<linearGradient id="g" x2="0">${stops}</linearGradient>`,
+	]) {
+		const { page, notes } = await masked(gradient);
+		expect(page.groups.size).toBe(0);
+		expect(page.content).toContain('\nf\n');
+		expect(notes).toEqual([PDF_SVG_NOTES.reflectionDropped]);
+	}
+});
+
+it('says what is simplified in the tile of a message', async () => {
+	const { notes } = await draw(
+		`<defs><linearGradient id="g"><stop/></linearGradient></defs>${tile('<path d="M0 0h9v9" stroke="url(#g)"/>')}${SHAPE}`,
+	);
+	expect(notes).toEqual([PDF_SVG_NOTES.gradientOutlineFlat]);
 });

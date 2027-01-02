@@ -299,6 +299,8 @@ export class PdfVectorPage {
 	#rgbPrecision: number | undefined;
 	/** What the clip paths of its SVG drawings may still write together (`pdf-svg-clip.ts`). */
 	clipWork: { left: number } | undefined;
+	/** What their repeating gradients may still be written out into (`pdf-svg-gradient.ts`). */
+	spreadWork: { stops: number; margin: number } | undefined;
 	constructor(
 		/** Page size in points. */
 		readonly width: number,

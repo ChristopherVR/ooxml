@@ -58,6 +58,21 @@ function length(value: string | null, fallback: number, bbox: boolean): number {
 	return value.trim().endsWith('%') && bbox ? parsed / 100 : parsed;
 }
 
+/**
+ * Whether a shading paints every point: one without a length, or with its focus outside its circle,
+ * leaves some or all of them out.
+ */
+export function coversPlane(
+	{ kind, coords }: PdfShading,
+	matrices: readonly PdfSceneMatrix[],
+): boolean {
+	// From one point to another, or from a circle (x, y, radius) to another.
+	const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = coords;
+	const whole =
+		kind === 'axial' ? Math.hypot(c - a, d - b) > 0 : c >= 0 && Math.hypot(d - a, e - b) + c < f;
+	return whole && !!invertAffine(matrices.reduce(composeAffine, IDENTITY_AFFINE));
+}
+
 /** Finds an element of the drawing by its id. */
 export type ElementLookup = (id: string | undefined) => Element | undefined;
 
