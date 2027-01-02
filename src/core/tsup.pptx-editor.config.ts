@@ -62,6 +62,7 @@ export const pptxEditorEntries = {
 	'pptx/editor/render/element-operations': 'pptx/editor/render/element-operations.ts',
 	'pptx/editor/render/element-size': 'pptx/editor/render/element-size.ts',
 	'pptx/editor/render/element': 'pptx/editor/render/element.ts',
+	'pptx/editor/render/effect-graph-plan': 'pptx/editor/render/effect-graph-plan.ts',
 	'pptx/editor/render/effect-placement': 'pptx/editor/render/effect-placement.ts',
 	'pptx/editor/render/find-replace': 'pptx/editor/render/find-replace.ts',
 	'pptx/editor/render/group-drill': 'pptx/editor/render/group-drill.ts',
