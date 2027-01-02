@@ -202,7 +202,7 @@ function toggle(): void {
 				aria-multiline="true"
 				:aria-label="t('pptx.presenter.speakerNotes')"
 				:aria-describedby="describedBy"
-				class="pptx-vue-notes-rich box-border min-h-20 w-full resize-y overflow-auto rounded-md border border-border/50 bg-muted/60 p-2 text-[0.8125rem] leading-relaxed text-foreground focus:border-primary/50 focus:outline-none focus:ring-1 focus:ring-primary/30"
+				class="pptx-vue-notes-rich box-border min-h-20 w-full resize-y overflow-auto whitespace-pre-wrap rounded-md border border-border/50 bg-muted/60 p-2 text-[0.8125rem] leading-relaxed text-foreground focus:border-primary/50 focus:outline-none focus:ring-1 focus:ring-primary/30"
 				@input="onRichInput"
 				@keydown="onRichKeydown"
 				@blur="onRichBlur"

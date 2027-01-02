@@ -78,6 +78,7 @@ test('gives an equation back when its deletion in the plain notes field is undon
 			.getByRole('button', { name, exact: true });
 	await mode('Plain editor').click();
 	await expect(plain(page)).toHaveValue('If [Equation]');
+	expect(await plain(page).inputValue()).not.toContain('\u00A0');
 	await plain(page).click();
 	await page.keyboard.press('ControlOrMeta+A');
 	await page.keyboard.press('Delete');
@@ -106,6 +107,7 @@ test('closes the equation dialog with Escape, and then the Notes Page', async ({
 	await expect(notesPage(page)).toHaveCount(1);
 	// The caret is where it was.
 	await page.keyboard.type('!');
+	// A space that is typed is a space, not the no-break space of a field that collapses them.
 	await expect(field).toHaveText(/^If z\s*!$/u);
 	await page.keyboard.press('Escape');
 	await expect(notesPage(page)).toHaveCount(0);

@@ -127,6 +127,8 @@ svg {
 		Carlito,
 		sans-serif;
 	overflow-wrap: break-word;
+	/* Without it the browser types no-break spaces into the notes. */
+	white-space: pre-wrap;
 }
 
 .notes [data-faint] {

@@ -43,6 +43,8 @@
 }
 .pptx-ng-notes-rich {
 	overflow: auto;
+	/* Without it the browser types no-break spaces into the notes. */
+	white-space: pre-wrap;
 	resize: vertical;
 }
 .pptx-ng-notes-textarea {
