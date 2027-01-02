@@ -2,8 +2,9 @@
 	/**
 	 * BuildingBlocksCanvas: the slide canvas block. The scaled slide stage with the editing layer
 	 * over the viewer state `createViewerBuildingBlocks` made, in a scrollable viewport that reports
-	 * its size back (the fit scale reads it). It mounts no ribbon, thumbnails, status bar, notes or
-	 * dialogs: gestures that need a dialog raise a building-block request instead.
+	 * its size back (the fit scale reads it). While a show runs it draws the ink, the show toolbar
+	 * and, at the end, the question about the ink. It mounts no ribbon, thumbnails, status bar,
+	 * notes or other dialogs: gestures that need a dialog raise a building-block request instead.
 	 */
 	import { themeToCssVars } from 'ooxml-ui/pptx';
 
@@ -11,12 +12,14 @@
 	import RemoteSelectionOverlay from '../viewer/collab/components/RemoteSelectionOverlay.svelte';
 	import EditorChromeStyle from '../viewer/components/EditorChromeStyle.svelte';
 	import EditorLayer from '../viewer/components/EditorLayer.svelte';
+	import PresentationAnnotationOverlay from '../viewer/components/PresentationAnnotationOverlay.svelte';
 	import SlideCanvas from '../viewer/components/SlideCanvas.svelte';
 	import { createEditCommits } from '../viewer/components/viewer-body-commits';
 	import ViewerGlobalStyles from '../viewer/components/ViewerGlobalStyles.svelte';
 	import { styleToString } from '../viewer/style';
 	import type { ViewerTheme } from '../viewer/types';
 	import { viewportClientSize } from '../viewer/viewport-client-size';
+	import BuildingBlocksShowInk from './BuildingBlocksShowInk.svelte';
 	import type { ViewerBuildingBlocks } from './types';
 
 	const {
@@ -31,6 +34,10 @@
 	} = $props();
 
 	const vs = $derived(blocks.viewerState);
+	/** The ink of a running show; Ctrl+M hides it. */
+	const isInkShown = $derived(
+		vs.viewer.isFullscreen && vs.presenterSession.snapshot.inkMarkupVisible !== false,
+	);
 	const commits = $derived(createEditCommits(vs.editor));
 	const rootStyle = $derived(theme ? styleToString(themeToCssVars(theme)) : undefined);
 
@@ -95,8 +102,17 @@
 				zoom={vs.scale}
 			/>
 			<CollaborationCursors cursors={vs.collab.cursors} zoom={vs.scale} />
+			{#if isInkShown}
+				<PresentationAnnotationOverlay
+					annotations={vs.parityUi.annotations}
+					current={vs.viewer.current}
+					canvasSize={vs.loader.canvasSize}
+					blackout={vs.presenterSession.snapshot.blackout}
+				/>
+			{/if}
 		</SlideCanvas>
 	</div>
+	<BuildingBlocksShowInk vm={vs} />
 </div>
 
 <style>

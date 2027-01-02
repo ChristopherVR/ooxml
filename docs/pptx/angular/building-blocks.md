@@ -8,13 +8,14 @@ description: Compose your own PowerPoint shell in Angular from the canvas, a com
 `ViewerBuildingBlocks` is the Angular counterpart of React's
 [`useViewerBuildingBlocks`](/react/hooks#public-hooks) and vanilla's
 [`createViewerBuildingBlocks`](/vanilla/building-blocks). It runs the viewer's own editor services
-behind three standalone components and lets you place them yourself:
+behind standalone components and lets you place them yourself:
 
 | Block           | Component                      | Notes                                                                   |
 | --------------- | ------------------------------ | ----------------------------------------------------------------------- |
 | Slide canvas    | `pptx-building-blocks-canvas`  | The deck loads with the blocks. Selection, inline text, gestures, undo. |
 | Compact toolbar | `pptx-building-blocks-toolbar` | History, insert, editing, view and navigation controls (`[include]`).   |
 | Slides pane     | `pptx-slides-pane`             | The thumbnail rail; selecting a thumbnail shows that slide.             |
+| Slide show      | `pptx-building-blocks-show`    | Optional: the full-screen show with its pen and the question about ink. |
 
 Each takes the blocks through `[blocks]`. The canvas is not named `pptx-slide-canvas` because the
 public `SlideCanvasComponent` already owns that tag.
@@ -174,10 +175,24 @@ callback throws, so a failing reporter never takes the viewer down.
 Angular has no error boundaries, so each element is rendered through `*pptxElementBoundary`, which creates and checks the element view inside a try/catch whenever the slide is checked. Replacing the failed element object (even with the same id) or changing its id renders
 it again; re-rendering the same failed object does not retry. Not caught: event handler errors (as in React), and an error thrown when Angular refreshes only that element because a signal inside it changed; those reach your `ErrorHandler`.
 
+## Slide show
+
+Place `<pptx-building-blocks-show [blocks]="blocks" />` (`BuildingBlocksShowComponent`) anywhere in
+your shell to get a slide show. It draws nothing until a show runs. `blocks.startShow('beginning')`
+and `blocks.startShow('current')` start one, and so do F5 and Shift+F5 and
+`actions().customShows.start(id)`; `blocks.mode()` reads `present` while it runs. Without that block
+`startShow` returns `false`, F5 and Shift+F5 stay with your page, and `customShows.start` only
+selects the show and shows its first slide.
+
+The show has its toolbar with the pen, the highlighter, the eraser and the laser pointer, as in the
+full viewer. When a show ends with ink on its slides, the block asks whether to keep it. Escape and
+the close button keep the ink, as one edit that Undo takes back; only Discard drops it. The
+**Prompt to keep ink annotations** option turns the question off, and the ink is then dropped.
+Presenter View is not part of the block.
+
 ## Not included
 
-The blocks render no dialogs, panes, ribbon, status bar, notes or presentation chrome. Starting a
-custom show (`actions().customShows.start`) selects the show and shows its first slide; the blocks
-mount no slide show overlay. Broadcast cannot be run from the building blocks
+The blocks render no panes, ribbon, status bar or notes, and no dialog but the question above.
+Broadcast cannot be run from the building blocks
 (`actions().unmountedDialogActions`). Hosts that need the bundled chrome should use
 `<pptx-viewer>`.

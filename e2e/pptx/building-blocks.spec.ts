@@ -115,6 +115,37 @@ test.describe('building blocks', () => {
 		await expect(marks).toHaveCount(0);
 	});
 
+	test('a show has its pen, and asks about the ink at its end', async ({ page }) => {
+		await open(page, true);
+		const before = (await elementIds(page)).length;
+		await elements(page).filter({ hasText: /\w/u }).first().click();
+		await page.keyboard.press('F5');
+		// The pen only answers in a running show.
+		await expect(page.locator('pptx-ui-present-toolbar')).toHaveCount(1);
+		await page.waitForTimeout(500);
+		await page.keyboard.press('Control+p');
+		const surface = page.locator('[data-pptx-annotation-overlay] svg');
+		const box = (await surface.boundingBox())!;
+		await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);
+		await page.mouse.down();
+		await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.4, { steps: 5 });
+		await page.mouse.up();
+		await expect(surface.locator('path')).toHaveCount(1);
+		const discard = page.getByRole('button', { name: /^Discard/u });
+		await page.keyboard.press('Escape');
+		if (!(await discard.isVisible())) {
+			// The first Escape may only leave full screen.
+			await page.waitForTimeout(500);
+			if (!(await discard.isVisible())) {
+				await page.keyboard.press('Escape');
+			}
+		}
+		await expect(discard).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(discard).toBeHidden();
+		await expect.poll(async () => (await elementIds(page)).length).toBe(before + 1);
+	});
+
 	test('the dialog groups apply through actions', async ({ page }) => {
 		await open(page, true);
 		await press(page, 'Host set title');

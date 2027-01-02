@@ -9,6 +9,8 @@ import * as Y from 'yjs';
 
 import { runBuildingBlocksContract } from '../../../shared/test-utils/building-blocks-contract.mjs';
 import type { BuildingBlocksContractOptions } from '../../../shared/test-utils/building-blocks-contract.mjs';
+import { runShowInkContract } from '../../../shared/test-utils/building-blocks-show-ink-contract.mjs';
+import type { ShowInkContractHarness } from '../../../shared/test-utils/building-blocks-show-ink-contract.mjs';
 import { runExternalContentContract } from '../../../shared/test-utils/external-content-contract.mjs';
 import type { ExternalContentContractHarness } from '../../../shared/test-utils/external-content-contract.mjs';
 import ExternalContentBar from '../viewer/components/ExternalContentBar.vue';
@@ -20,7 +22,7 @@ import { useViewerBuildingBlocks } from './useViewerBuildingBlocks';
 
 let wrapper: VueWrapper | undefined;
 
-function vueHarness(): ExternalContentContractHarness {
+function vueHarness(): ExternalContentContractHarness & ShowInkContractHarness {
 	const options = shallowRef<BuildingBlocksContractOptions | null>(null);
 	let blocks: ViewerBuildingBlocks | undefined;
 	const Host = defineComponent({
@@ -66,6 +68,14 @@ function vueHarness(): ExternalContentContractHarness {
 		},
 		settle: () => flushPromises(),
 		destroy: () => wrapper?.unmount(),
+		async startShow(host) {
+			host
+				.querySelector('[data-pptx-viewport]')!
+				.dispatchEvent(
+					new KeyboardEvent('keydown', { key: 'F5', bubbles: true, cancelable: true }),
+				);
+			await flushPromises();
+		},
 	};
 }
 
@@ -78,6 +88,10 @@ afterEach(() => {
 
 test('passes the shared security bar contract', async () => {
 	await runExternalContentContract({ harness: vueHarness(), expect, Handler: PptxHandler, JSZip });
+}, 60000);
+
+test('draws the ink of a show and asks about it', async () => {
+	await runShowInkContract({ harness: vueHarness(), expect, Handler: PptxHandler });
 }, 60000);
 
 test('passes the shared building-blocks contract', async () => {

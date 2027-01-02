@@ -1,4 +1,5 @@
 export { BuildingBlocksCanvasComponent } from './canvas.component';
+export { BuildingBlocksShowComponent } from './show.component';
 export { BuildingBlocksSlidesPaneComponent } from './slides-pane.component';
 export { BuildingBlocksToolbarComponent } from './toolbar.component';
 export { ExternalContentBarComponent } from '../viewer/external-content-bar.component';

@@ -60,7 +60,8 @@
 		onblackoutchange?: (value: PresentationBlackout) => void;
 		/** Step the show forward (1) or back (-1). */
 		onmove: (direction: 1 | -1) => void;
-		onpresenterview: () => void;
+		/** Open or close Presenter View; left out, the toolbar has no button for it. */
+		onpresenterview?: () => void;
 		onexit: () => void;
 		/** File > Options > Advanced > "Show popup toolbar" (default true). */
 		popupToolbarEnabled?: boolean;
@@ -96,7 +97,7 @@
 		hasSlideAnnotations: annotations.strokes(current).length > 0,
 		blackout,
 		autoAdvance,
-		presenterViewVisible: true,
+		presenterViewVisible: Boolean(onpresenterview),
 		presenterViewActive: presenterMode,
 		startTime: chrome.startedAt,
 		translate: t,
@@ -135,7 +136,7 @@
 				annotations.clearSlide();
 				break;
 			case 'presenterView':
-				onpresenterview();
+				onpresenterview?.();
 				break;
 			case 'end':
 				onexit();

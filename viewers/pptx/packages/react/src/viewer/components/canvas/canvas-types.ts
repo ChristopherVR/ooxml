@@ -30,6 +30,7 @@ import type { ElementAnimationState } from '../../utils/animation-timeline';
 import type { TableStyleContext } from '../../utils/table-parse';
 import type { FieldSubstitutionContext } from '../../utils/text-field-substitution';
 import type { ElementRenderErrorHandler } from '../ElementErrorBoundary';
+import type { PresentationInk } from '../PresentationInkLayer';
 import type { OutlineAuthoringProps } from './OutlineAuthoringLayer';
 import type { RulerUnit } from './ruler-utils';
 
@@ -231,6 +232,14 @@ export interface SlideCanvasProps {
 	/* ── Collaboration overlay ────────────────────────────────────────── */
 	/** Optional collaboration cursor overlay rendered on top of the canvas. */
 	collaborationOverlay?: React.ReactNode;
+
+	/* ── Ink of a show ────────────────────────────────────────────────── */
+	/**
+	 * The pen, the show toolbar and the question about the ink at the end of a show.
+	 * `useViewerBuildingBlocks` sets it in `canvasProps` while a show runs; leave it out (or
+	 * override it with `undefined`) to draw none of them.
+	 */
+	presentationInk?: PresentationInk | undefined;
 
 	/* ── AI activity ──────────────────────────────────────────────────── */
 	/**

@@ -30,6 +30,7 @@ import { ViewerDocumentPropertiesService } from '../viewer/viewer-document-prope
 import { ViewerFindReplaceService } from '../viewer/viewer-find-replace.service';
 import { ViewerKeyboardService } from '../viewer/viewer-keyboard.service';
 import { ViewerZoomService } from '../viewer/viewer-zoom.service';
+import { BuildingBlocksShow } from './block-show';
 import { createAngularGroupPorts } from './group-ports';
 import { routeDialogFlag } from './route-dialog-flag';
 import { createAngularPort } from './session-port';
@@ -43,6 +44,7 @@ const bytesOf = (source: ViewerBuildingBlocksOptions['content']) =>
  * Angular editor services. Provide it per host component with {@link VIEWER_BUILDING_BLOCKS_PROVIDERS},
  * feed it options with `createViewerBuildingBlocks(() => options)` (or `update`), and place
  * `pptx-building-blocks-canvas`, `pptx-building-blocks-toolbar` and `pptx-slides-pane` with `[blocks]`.
+ * `pptx-building-blocks-show` adds the slide show with its pen.
  * The blocks mount no dialogs or pickers: controls and canvas gestures that need one raise a
  * request (`onRequest`, `actions().pending`) the host finishes with `actions()`.
  */
@@ -56,6 +58,8 @@ export class ViewerBuildingBlocks {
 	private readonly findService = inject(ViewerFindReplaceService);
 	private readonly keyboard = inject(ViewerKeyboardService);
 	private readonly notices = inject(LoadNoticesService);
+	/** What the show block draws (`pptx-building-blocks-show`); start a show with {@link startShow}. */
+	readonly show = new BuildingBlocksShow(this.shell, () => bytesOf(this.optionsSignal().content));
 	private readonly translation = inject(TranslateService, { optional: true });
 	private readonly destroyRef = inject(DestroyRef);
 	private readonly fontsService = inject(EmbeddedFontsService);
@@ -113,7 +117,10 @@ export class ViewerBuildingBlocks {
 		const { shell } = this;
 		const count = shell.editor.slides().length;
 		return {
-			mode: resolveBuildingBlockMode('edit', shell.canEdit()),
+			mode: resolveBuildingBlockMode(
+				this.show.mode.presenting() ? 'present' : 'edit',
+				shell.canEdit(),
+			),
 			loading: shell.loader.loading() || shell.sourcePending(),
 			error: shell.loader.error(),
 			slideIndex: count ? shell.activeSlideIndex() : -1,
@@ -189,7 +196,7 @@ export class ViewerBuildingBlocks {
 		});
 		this.keyboard.bind({
 			canEdit: shell.canEdit,
-			presenting: () => false,
+			presenting: () => this.show.mode.presenting(),
 			activeSlideIndex: shell.activeSlideIndex,
 			goPrev: () => this.goTo(shell.activeSlideIndex() - 1),
 			goNext: () => this.goTo(shell.activeSlideIndex() + 1),
@@ -205,6 +212,7 @@ export class ViewerBuildingBlocks {
 				shell,
 				dialogs,
 				customShows: this.customShows,
+				startShow: () => void this.startShow('beginning'),
 				notices: this.notices,
 				content: () => bytesOf(options().content),
 				setShortcutsOpen: (open) => this.setShortcutsOpen(open),
@@ -278,6 +286,14 @@ export class ViewerBuildingBlocks {
 		}
 	}
 
+	/**
+	 * Start the slide show in the show block (`pptx-building-blocks-show`), from the first slide
+	 * of the show or from the slide on the canvas. False while that block is not on the page.
+	 */
+	startShow(from: 'beginning' | 'current' = 'beginning'): boolean {
+		return this.show.start(from);
+	}
+
 	setShortcutsOpen(open: boolean): void {
 		this.dialogs.showShortcuts.set(open);
 		this.announceShortcuts(open);
@@ -321,8 +337,10 @@ export class ViewerBuildingBlocks {
 		const target = event.target as Node | null;
 		const inCanvas = Boolean(host && target && host.contains(target));
 		const onPage = target === document.body || target === document.documentElement;
-		// The blocks do not mount a show; its start shortcuts belong to the host.
-		if (!(inCanvas || onPage) || mapSlideShowStartKey(event, { isPresenting: false })) {
+		// Without the show block on the page, the keys that start a show belong to the host.
+		const isHostKey =
+			!this.show.available() && mapSlideShowStartKey(event, { isPresenting: false }) !== null;
+		if (!(inCanvas || onPage) || isHostKey) {
 			return;
 		}
 		this.keyboard.handleKeyDown(event);

@@ -143,9 +143,17 @@ callback throws, so a failing reporter never takes the viewer down.
 The stage builds each element (group children included) inside a try/catch, and a stage rebuild is assembled before the old one is removed, so a rebuild that fails for another reason keeps the last canvas on screen. A surface remembers its failed elements, so an unchanged one is not retried or reported again on every repaint. Replacing the failed element object (even with the same id) or changing its id renders
 it again; re-rendering the same failed object does not retry. Layout and template previews in the ribbon are contained the same way and report to `console.error`. `createSlidesPane` and `renderSlideThumbnail` take `onElementRenderError` too.
 
+## Slide show
+
+F5 or Shift+F5 starts a slide show on the canvas. It draws the show toolbar with the pen, the
+highlighter, the eraser and the laser pointer, and Ctrl+P, Ctrl+L, Ctrl+E, Ctrl+A and E work as in the full
+viewer. When a show ends with ink on its slides, the canvas asks whether to keep it. Escape keeps
+the ink, as one edit that Undo takes back; only Discard drops it. The **Prompt to keep ink
+annotations** option turns the question off, and the ink is then dropped.
+
 ## Not included
 
-The blocks render no dialogs, panes, ribbon, status bar, notes or presentation chrome (no Share
+The blocks render no panes, ribbon, status bar or notes, and no dialog but the question above (no Share
 dialog: join a room through `collaboration`). Broadcast cannot be run from
 the building blocks (`actions.unmountedDialogActions`). Hosts that need the bundled chrome should
 use `createPptxViewer`.

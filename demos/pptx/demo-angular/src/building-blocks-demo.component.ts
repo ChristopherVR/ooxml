@@ -11,6 +11,7 @@ import type { AfterViewInit } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
 	BuildingBlocksCanvasComponent,
+	BuildingBlocksShowComponent,
 	BuildingBlocksSlidesPaneComponent,
 	BuildingBlocksToolbarComponent,
 	createViewerBuildingBlocks,
@@ -26,7 +27,7 @@ import { HostFileThumbnailComponent } from './host-file-thumbnail.component';
 
 /**
  * `?blocks=1`: a custom shell composed from the Angular building blocks (toolbar, slides pane,
- * canvas) with the shared host panel that finishes their workflows. The framework-neutral
+ * canvas, slide show) with the shared host panel that finishes their workflows. The framework-neutral
  * `e2e/pptx/building-blocks.spec.ts` drives it.
  */
 @Component({
@@ -38,6 +39,7 @@ import { HostFileThumbnailComponent } from './host-file-thumbnail.component';
 		BuildingBlocksToolbarComponent,
 		BuildingBlocksSlidesPaneComponent,
 		BuildingBlocksCanvasComponent,
+		BuildingBlocksShowComponent,
 		ExternalContentBarComponent,
 		HostFileThumbnailComponent,
 	],
@@ -60,6 +62,7 @@ import { HostFileThumbnailComponent } from './host-file-thumbnail.component';
 			}
 			<pptx-building-blocks-canvas [blocks]="blocks" style="flex: 1; position: relative" />
 		</div>
+		<pptx-building-blocks-show [blocks]="blocks" />
 	`,
 })
 export class BuildingBlocksDemoComponent implements AfterViewInit {

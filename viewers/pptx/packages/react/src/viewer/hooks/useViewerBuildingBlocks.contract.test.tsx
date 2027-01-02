@@ -13,6 +13,8 @@ import * as Y from 'yjs';
 
 import { runBuildingBlocksContract } from '../../../../shared/test-utils/building-blocks-contract.mjs';
 import type { BuildingBlocksContractOptions } from '../../../../shared/test-utils/building-blocks-contract.mjs';
+import { runShowInkContract } from '../../../../shared/test-utils/building-blocks-show-ink-contract.mjs';
+import type { ShowInkContractHarness } from '../../../../shared/test-utils/building-blocks-show-ink-contract.mjs';
 import { runExternalContentContract } from '../../../../shared/test-utils/external-content-contract.mjs';
 import type { ExternalContentContractHarness } from '../../../../shared/test-utils/external-content-contract.mjs';
 import { ExternalContentBar } from '../components/ExternalContentBar';
@@ -23,7 +25,7 @@ import type { ViewerBuildingBlocksResult } from './useViewerBuildingBlocks';
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
 	true;
 
-function reactHarness(): ExternalContentContractHarness {
+function reactHarness(): ExternalContentContractHarness & ShowInkContractHarness {
 	let root: Root | undefined;
 	let latest: ViewerBuildingBlocksResult | undefined;
 	function Harness({ options }: { options: BuildingBlocksContractOptions }) {
@@ -72,6 +74,7 @@ function reactHarness(): ExternalContentContractHarness {
 			});
 		},
 		destroy: () => act(() => root?.unmount()),
+		startShow: () => act(async () => latest!.toolbarProps.onSetMode('present')),
 	};
 }
 
@@ -82,6 +85,10 @@ test('passes the shared security bar contract', async () => {
 		Handler: PptxHandler,
 		JSZip,
 	});
+}, 60000);
+
+test('draws the ink of a show and asks about it', async () => {
+	await runShowInkContract({ harness: reactHarness(), expect, Handler: PptxHandler });
 }, 60000);
 
 test('passes the shared building-blocks contract', async () => {

@@ -1991,8 +1991,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       speaker; slides that Keep Slides Updated adds are not compared with what is said; phones have
       no command for it. It was tried with generated sound, not with a real microphone or a
       browser's own language pack.
-- [ ] **P3** Slide show: React's building blocks draw no ink in a show (they render no presentation
-      overlays), so a host that composes them has no pen and no question about ink at the end.
+- [ ] **P3** Slide show from the headless building blocks: React's and Svelte's canvas blocks draw the
+      pen and ask about the ink, but have no end-of-show screen, Presenter View, captions or
+      right-click menu in a show; React's does not advance on a click and asks for no full screen.
+      Angular's show block has no Presenter View.
 - [ ] **P3** Slide show: Escape on the question about ink keeps the ink in every PowerPoint viewer.
       What desktop PowerPoint does there has not been measured.
 - [ ] **P3** PowerPoint Undo and Redo leave the selection as it was in a master view and in a shared

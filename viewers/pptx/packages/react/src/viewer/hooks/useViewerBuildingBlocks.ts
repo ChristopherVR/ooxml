@@ -45,8 +45,9 @@ import type { CollabLoadOrigin } from 'ooxml-ui/pptx';
  * and this hook intentionally duplicates that wiring (via
  * `useViewerBuildingBlocksState`) rather than routing `PowerPointViewer`
  * through it (a much larger, riskier change). Pieces `PowerPointViewer`
- * renders itself, dialogs, presentation overlays, mobile chrome, resizable
- * panels, are out of scope here; hosts that need them should
+ * renders itself, dialogs, the end screen and the other presentation overlays, mobile
+ * chrome, resizable panels, are out of scope here (the ink of a show is not: `SlideCanvas`
+ * draws it from `canvasProps.presentationInk`); hosts that need them should
  * render `PowerPointViewer` instead.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -244,6 +245,9 @@ export function useViewerBuildingBlocks(
 		printHandlers,
 		propertyHandlers,
 		handleSetMode,
+		showKeepAnnotationsDialog,
+		handleKeepAnnotations,
+		handleDiscardAnnotations,
 		handleEnterPresenterView,
 		handleEnterRehearsalMode,
 		autosaveStatus,
@@ -422,6 +426,18 @@ export function useViewerBuildingBlocks(
 	});
 
 	canvasProps.collaborationOverlay = overlay;
+	// The pen of a show and the question about its ink, which the canvas draws.
+	if (mode === 'present') {
+		canvasProps.presentationInk = {
+			annotations: core.annotations,
+			presentation,
+			totalSlides: slides.length,
+			asking: showKeepAnnotationsDialog,
+			onKeep: handleKeepAnnotations,
+			onDiscard: handleDiscardAnnotations,
+			onEndShow: () => handleSetMode('edit'),
+		};
+	}
 	canvasProps.onElementRenderError = input.onElementRenderError;
 	canvasProps.linkedContent = externalContent.allowed;
 	const slidesPaneProps = useSlidesPaneProps({

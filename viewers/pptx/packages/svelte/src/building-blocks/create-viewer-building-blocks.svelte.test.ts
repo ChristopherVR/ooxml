@@ -11,6 +11,8 @@ import {
 	runBuildingBlocksContract,
 } from '../../../shared/test-utils/building-blocks-contract.mjs';
 import type { BuildingBlocksContractOptions } from '../../../shared/test-utils/building-blocks-contract.mjs';
+import { runShowInkContract } from '../../../shared/test-utils/building-blocks-show-ink-contract.mjs';
+import type { ShowInkContractHarness } from '../../../shared/test-utils/building-blocks-show-ink-contract.mjs';
 import { runExternalContentContract } from '../../../shared/test-utils/external-content-contract.mjs';
 import type { ExternalContentContractHarness } from '../../../shared/test-utils/external-content-contract.mjs';
 import BuildingBlocksHarness from './BuildingBlocksHarness.svelte';
@@ -58,7 +60,7 @@ function mountBlocks(target: HTMLElement, initial: ViewerBuildingBlocksOptions) 
 	};
 }
 
-function svelteHarness(): ExternalContentContractHarness {
+function svelteHarness(): ExternalContentContractHarness & ShowInkContractHarness {
 	let mounted: ReturnType<typeof mountBlocks> | undefined;
 	let host: HTMLElement | undefined;
 	return {
@@ -83,6 +85,10 @@ function svelteHarness(): ExternalContentContractHarness {
 		},
 		settle,
 		destroy: () => mounted?.blocks().destroy(),
+		async startShow() {
+			mounted!.blocks().viewerState.onFullscreenToggle();
+			await settle();
+		},
 	};
 }
 
@@ -141,6 +147,10 @@ describe('svelte building blocks', () => {
 			room.dispose();
 		}
 	});
+
+	it('draws the ink of a show and asks about it', async () => {
+		await runShowInkContract({ harness: svelteHarness(), expect, Handler: PptxHandler });
+	}, 60000);
 
 	it('passes the shared security bar contract', async () => {
 		await runExternalContentContract({

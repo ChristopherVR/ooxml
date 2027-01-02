@@ -200,6 +200,8 @@ export class PresentationOverlayComponent implements OnInit {
 	readonly pixelateMosaicAnimation = input<boolean>(false);
 	/** Whether presenter view is up (tints the toolbar's presenter-view toggle). */
 	readonly presenterMode = input<boolean>(false);
+	/** Offer Presenter View in the toolbar and the menu; off for a host that draws none. */
+	readonly presenterViewAvailable = input<boolean>(true);
 	/**
 	 * File > Options > Advanced > "Show menu on right mouse click". Off swallows
 	 * right-click entirely (no browser menu either), matching React/Vue.

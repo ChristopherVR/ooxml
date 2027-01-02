@@ -115,6 +115,10 @@ export interface ViewerBuildingBlocksState {
 	printHandlers: PrintHandlersResult;
 	propertyHandlers: PropertyHandlersResult;
 	handleSetMode: (mode: ViewerMode) => void;
+	/** The show ended with ink on its slides, and the question waits for its answer. */
+	showKeepAnnotationsDialog: boolean;
+	handleKeepAnnotations: () => void;
+	handleDiscardAnnotations: () => void;
 	handleEnterPresenterView: () => void;
 	handleEnterRehearsalMode: () => void;
 	autosaveStatus: AutosaveStatus;
@@ -273,6 +277,8 @@ export function useViewerBuildingBlocksState(
 		propertyHandlers,
 		handleSetMode,
 		showKeepAnnotationsDialog,
+		handleKeepAnnotations,
+		handleDiscardAnnotations,
 		handleEnterPresenterView,
 		handleEnterRehearsalMode,
 		autosaveStatus,
@@ -382,6 +388,9 @@ export function useViewerBuildingBlocksState(
 		printHandlers,
 		propertyHandlers,
 		handleSetMode,
+		showKeepAnnotationsDialog,
+		handleKeepAnnotations,
+		handleDiscardAnnotations,
 		handleEnterPresenterView,
 		handleEnterRehearsalMode,
 		autosaveStatus,

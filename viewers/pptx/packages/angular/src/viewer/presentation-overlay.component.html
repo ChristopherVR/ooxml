@@ -159,6 +159,7 @@
 			[totalSlides]="slides().length"
 			[presentationStartTime]="showStartedAt"
 			[presenterMode]="presenterMode()"
+			[presenterViewAvailable]="presenterViewAvailable()"
 			[popupToolbarEnabled]="showPopupToolbar()"
 			[autoAdvance]="navigator.autoAdvanceState()"
 			(autoAdvanceToggle)="navigator.toggleAutoAdvance()"
@@ -190,6 +191,7 @@
 		<pptx-presentation-context-menu
 			[x]="pos.x"
 			[y]="pos.y"
+			[presenterViewAvailable]="presenterViewAvailable()"
 			[autoAdvance]="navigator.autoAdvanceState()"
 			(action)="onContextMenuAction($event)"
 			(closed)="contextMenuState.set(null)"

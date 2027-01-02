@@ -24,6 +24,8 @@ import {
 	runBuildingBlocksContract,
 } from '../../../shared/test-utils/building-blocks-contract.mjs';
 import type { BuildingBlocksContractOptions } from '../../../shared/test-utils/building-blocks-contract.mjs';
+import { runShowInkContract } from '../../../shared/test-utils/building-blocks-show-ink-contract.mjs';
+import type { ShowInkContractHarness } from '../../../shared/test-utils/building-blocks-show-ink-contract.mjs';
 import { runExternalContentContract } from '../../../shared/test-utils/external-content-contract.mjs';
 import type { ExternalContentContractHarness } from '../../../shared/test-utils/external-content-contract.mjs';
 import * as publicApi from '../public-api';
@@ -35,6 +37,7 @@ import { SlideCanvasComponent } from '../viewer/slide-canvas.component';
 import { SlidesPanelComponent } from '../viewer/slides-panel.component';
 import { ViewerOptionsService } from '../viewer/viewer-options.service';
 import { BuildingBlocksCanvasComponent } from './canvas.component';
+import { BuildingBlocksShowComponent } from './show.component';
 import { BuildingBlocksSlidesPaneComponent } from './slides-pane.component';
 import { BuildingBlocksToolbarComponent } from './toolbar.component';
 import type { ViewerBuildingBlocksOptions } from './types';
@@ -51,6 +54,7 @@ import {
 		BuildingBlocksToolbarComponent,
 		BuildingBlocksSlidesPaneComponent,
 		BuildingBlocksCanvasComponent,
+		BuildingBlocksShowComponent,
 		ExternalContentBarComponent,
 	],
 	template: `
@@ -66,10 +70,14 @@ import {
 			[blocks]="blocks"
 			style="display: block; width: 640px; height: 360px"
 		/>
+		@if (withShow()) {
+			<pptx-building-blocks-show [blocks]="blocks" />
+		}
 	`,
 })
 class BlocksHostComponent {
 	readonly options = signal<ViewerBuildingBlocksOptions>({});
+	readonly withShow = signal(false);
 	readonly blocks = createViewerBuildingBlocks(() => this.options());
 }
 
@@ -112,7 +120,7 @@ const settle = async () => {
 	fixture?.detectChanges();
 };
 
-function angularHarness(): ExternalContentContractHarness {
+function angularHarness(): ExternalContentContractHarness & ShowInkContractHarness {
 	let host: HTMLElement | undefined;
 	return {
 		name: 'angular',
@@ -136,6 +144,13 @@ function angularHarness(): ExternalContentContractHarness {
 		},
 		settle,
 		destroy: () => fixture?.destroy(),
+		async startShow() {
+			const { blocks, withShow } = fixture!.componentInstance;
+			withShow.set(true);
+			await settle();
+			expect(blocks.startShow()).toBe(true);
+			await settle();
+		},
 	};
 }
 
@@ -198,6 +213,38 @@ describe('angular building blocks', () => {
 		});
 	}, 60000);
 
+	it('draws the ink of a show and asks about it', async () => {
+		await runShowInkContract({ harness: angularHarness(), expect, Handler: PptxHandler });
+	}, 60000);
+
+	it('leaves F5 to the host without the show block, and starts the show with it', async () => {
+		const content = await buildingBlocksContractDeck(PptxHandler);
+		const created = create({ content, canEdit: true });
+		const { blocks, withShow } = created.componentInstance;
+		await vi.waitFor(async () => {
+			await settle();
+			expect(blocks.state().slideCount).toBe(2);
+		});
+		const pressF5 = () => {
+			const event = new KeyboardEvent('keydown', { key: 'F5', bubbles: true, cancelable: true });
+			document.body.dispatchEvent(event);
+			return event.defaultPrevented;
+		};
+		expect(blocks.startShow()).toBe(false);
+		expect(pressF5()).toBe(false);
+		expect(blocks.mode()).toBe('edit');
+
+		withShow.set(true);
+		await settle();
+		expect(pressF5()).toBe(true);
+		await settle();
+		expect(blocks.mode()).toBe('present');
+		// The show goes with its block.
+		withShow.set(false);
+		await settle();
+		expect(blocks.mode()).toBe('edit');
+	}, 30000);
+
 	it('passes the shared security bar contract', async () => {
 		await runExternalContentContract({
 			harness: angularHarness(),
@@ -214,6 +261,7 @@ describe('angular building blocks', () => {
 		expect(publicApi.BuildingBlocksToolbarComponent).toBe(BuildingBlocksToolbarComponent);
 		expect(publicApi.BuildingBlocksSlidesPaneComponent).toBe(BuildingBlocksSlidesPaneComponent);
 		expect(publicApi.BuildingBlocksCanvasComponent).toBe(BuildingBlocksCanvasComponent);
+		expect(publicApi.BuildingBlocksShowComponent).toBe(BuildingBlocksShowComponent);
 	});
 
 	it('mounts no ribbon or dialogs and reports not-ready before the deck loads', async () => {

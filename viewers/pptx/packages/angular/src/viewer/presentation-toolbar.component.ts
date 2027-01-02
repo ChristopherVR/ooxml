@@ -83,6 +83,8 @@ export class PresentationToolbarComponent {
 	readonly presentationStartTime = input<number | null>(null);
 	/** Whether the presenter view window is up (reflected on its toggle). */
 	readonly presenterMode = input<boolean>(false);
+	/** Draw the presenter view toggle. */
+	readonly presenterViewAvailable = input<boolean>(true);
 	/** File > Options > Advanced > "Show popup toolbar" (default true). */
 	readonly popupToolbarEnabled = input<boolean>(true);
 
@@ -131,7 +133,7 @@ export class PresentationToolbarComponent {
 			hasSlideAnnotations: this.annotations.annotationStrokes().length > 0,
 			blackout: this.presenterWindow.snapshot().blackout,
 			autoAdvance: this.autoAdvance(),
-			presenterViewVisible: true,
+			presenterViewVisible: this.presenterViewAvailable(),
 			presenterViewActive: this.presenterMode(),
 			startTime: this.presentationStartTime() ?? this.mountedAt,
 			translate: (key, params) => this.translate.instant(key, params),

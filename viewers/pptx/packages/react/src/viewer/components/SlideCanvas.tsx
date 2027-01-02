@@ -39,6 +39,7 @@ import { ElementRenderer } from './ElementRenderer';
 import { ActiveXControlOverlay } from './elements/ActiveXControlOverlay';
 import { InlineCollaborationContext } from './elements/InlineCollaborationContext';
 import { LinkedContentScope, useLinkedContentView } from './linked-content-context';
+import { PresentationInkControls, PresentationInkSurface } from './PresentationInkLayer';
 import { useShapeFormatContext } from './shape-format-context';
 import { SlideBackgroundImageLayer } from './SlideBackgroundImageLayer';
 
@@ -167,6 +168,7 @@ function SlideCanvasContent({
 	collaborationOverlay,
 	aiActive = false,
 	outlineAuthoring,
+	presentationInk,
 }: SlideCanvasProps) {
 	const backgroundSlide = useLinkedContentView(activeSlide);
 	// True when the stage is an interactive editing surface (drag/resize/marquee
@@ -714,7 +716,16 @@ function SlideCanvasContent({
 					{/* Collaboration remote cursors overlay */}
 					{collaborationOverlay}
 				</div>
+				{presentationInk && (
+					<PresentationInkSurface
+						ink={presentationInk}
+						canvasSize={canvasSize}
+						scale={zoom.editorScale}
+						offset={rulerOffset}
+					/>
+				)}
 			</div>
+			{presentationInk && <PresentationInkControls ink={presentationInk} />}
 		</div>
 	);
 }

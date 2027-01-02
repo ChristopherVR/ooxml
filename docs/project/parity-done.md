@@ -5011,6 +5011,11 @@ An item here works within the scope it describes. It is not a claim of Office pa
 
 ### Editing and slide show
 
+- [x] **P3** A slide show started from the headless building blocks has a pen and asks about its ink at
+      the end, in all five bindings: React and Svelte in their canvas block, Angular in the optional
+      `pptx-building-blocks-show` block, Vue and plain JavaScript through the viewer their block runs.
+      Evidence (written, not yet run): `building-blocks-show-ink-contract.mjs` in each binding's
+      building block tests, `e2e/pptx/building-blocks.spec.ts` (2027-01-02).
 - [x] **P3** The question about ink at the end of a show answers alike in all five PowerPoint viewers:
       Escape and the close button keep the ink (one Undo takes it back), a press outside answers
       nothing, and only Discard removes it. A key still held from the show answers nothing. Desktop

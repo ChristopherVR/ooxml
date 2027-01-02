@@ -62,6 +62,8 @@ export class PresentationContextMenuComponent {
 	readonly y = input.required<number>();
 	/** The timed advance of the slide on screen; `undefined` leaves Pause / Resume out. */
 	readonly autoAdvance = input<ShowAutoAdvanceState | undefined>(undefined);
+	/** Offer Presenter View. */
+	readonly presenterViewAvailable = input<boolean>(true);
 
 	/** Emitted when the menu should close (Escape, outside click, or after an action). */
 	readonly closed = output<void>();
@@ -73,7 +75,7 @@ export class PresentationContextMenuComponent {
 	protected readonly sections = computed<PresentationContextMenuSection[]>(() =>
 		getPresentationContextMenuSections({
 			seeAllSlides: true,
-			presenterView: true,
+			presenterView: this.presenterViewAvailable(),
 			pointerTools: true,
 			eraseInk: true,
 			blankBlack: true,

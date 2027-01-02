@@ -14,6 +14,8 @@ export interface AngularGroupSource {
 	notices: LoadNoticesService;
 	/** The bytes the blocks loaded, for the signature list. */
 	content(): ArrayBuffer | Uint8Array | null;
+	/** Start the show in the show block, when that block is on the page. */
+	startShow(): void;
 	setShortcutsOpen(open: boolean): void;
 	translate(key: string): string;
 }
@@ -91,10 +93,11 @@ export function createAngularGroupPorts(source: AngularGroupSource): BuildingBlo
 				customShows.onSaveDialog({ shows, clearedSlides: slides });
 				markDirty();
 			},
-			// The blocks mount no slide show overlay: the show is selected and its first slide shown.
+			// Without the show block the show is only selected and its first slide shown.
 			start: (id) => {
 				customShows.activeId.set(id);
 				shell.activeSlideIndex.set(customShows.showFirstIndex());
+				source.startShow();
 			},
 		},
 		shortcuts: {

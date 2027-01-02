@@ -8,6 +8,8 @@ import {
 	buildingBlocksContractDeck,
 	runBuildingBlocksContract,
 } from '../../../shared/test-utils/building-blocks-contract.mjs';
+import { runShowInkContract } from '../../../shared/test-utils/building-blocks-show-ink-contract.mjs';
+import type { ShowInkContractHarness } from '../../../shared/test-utils/building-blocks-show-ink-contract.mjs';
 import { runExternalContentContract } from '../../../shared/test-utils/external-content-contract.mjs';
 import type { ExternalContentContractHarness } from '../../../shared/test-utils/external-content-contract.mjs';
 import { createViewerBuildingBlocks } from './create-viewer-building-blocks';
@@ -18,7 +20,7 @@ const tick = () =>
 		setTimeout(resolve, 0);
 	});
 
-function vanillaHarness(): ExternalContentContractHarness {
+function vanillaHarness(): ExternalContentContractHarness & ShowInkContractHarness {
 	let blocks: ViewerBuildingBlocks | undefined;
 	let host: HTMLElement | undefined;
 	return {
@@ -53,6 +55,14 @@ function vanillaHarness(): ExternalContentContractHarness {
 		},
 		settle: tick,
 		destroy: () => blocks?.destroy(),
+		async startShow(host) {
+			host
+				.querySelector('[data-pptx-viewport]')!
+				.dispatchEvent(
+					new KeyboardEvent('keydown', { key: 'F5', bubbles: true, cancelable: true }),
+				);
+			await tick();
+		},
 	};
 }
 
@@ -69,6 +79,10 @@ describe('vanilla building blocks', () => {
 			Handler: PptxHandler,
 			Y,
 		});
+	}, 60000);
+
+	it('draws the ink of a show and asks about it', async () => {
+		await runShowInkContract({ harness: vanillaHarness(), expect, Handler: PptxHandler });
 	}, 60000);
 
 	it('passes the shared security bar contract', async () => {

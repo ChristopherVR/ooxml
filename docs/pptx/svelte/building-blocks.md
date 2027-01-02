@@ -172,9 +172,19 @@ callback throws, so a failing reporter never takes the viewer down.
 Each element sits in a `<svelte:boundary>`, which catches render and effect errors. Replacing the failed element object (even with the same id) or changing its id renders
 it again; re-rendering the same failed object does not retry. Event handler errors are not caught, as in React.
 
+## Slide show
+
+F5, Shift+F5 or `blocks.viewerState.onFullscreenToggle()` starts a slide show on the canvas. It draws the show toolbar with the pen, the
+highlighter, the eraser and the laser pointer, and Ctrl+P, Ctrl+L, Ctrl+E, Ctrl+A and E work as in the full
+viewer. When a show ends with ink on its slides, the canvas asks whether to keep it. Escape keeps
+the ink, as one edit that Undo takes back; only Discard drops it. The **Prompt to keep ink
+annotations** option turns the question off, and the ink is then dropped.
+
+The end screen, Presenter View and the right-click menu of a show are not on the canvas block.
+
 ## Not included
 
-The blocks render no dialogs, panes, ribbon, status bar, notes or presentation chrome, and the
+The blocks render no panes, ribbon, status bar or notes, no dialog but the question above, and the
 compact toolbar has no controls for the File and Slide Show dialogs (raise those from your own
 controls and the `actions` groups). Broadcast cannot be run from the building blocks. Hosts that
 need the bundled chrome should use `PowerPointViewer`.

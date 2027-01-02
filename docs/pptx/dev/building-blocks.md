@@ -356,7 +356,16 @@ projects: two `?blocks=1` pages join one host-owned room on the local relay (the
 `shellState.connectedCount`, share an insert, and one leaves with its deck kept. Nothing connects
 until the button is pressed. `e2e/pptx/host-owned-*.spec.ts` keep covering the custom-shell demos.
 
+`building-blocks-show-ink-contract.mjs` beside it runs a show in every binding's blocks: the show
+toolbar and the pen are there, a stroke draws, the end asks about the ink, and Escape on the question
+keeps it. React draws these parts in `SlideCanvas` (`PresentationInkLayer.tsx`, from
+`canvasProps.presentationInk`), Svelte in `BuildingBlocksShowInk.svelte`, and Angular in the optional
+`pptx-building-blocks-show` block; the canvas blocks of Vue and vanilla run the whole viewer. All of
+them use the shared `createPresentationInkController` and `answerInkQuestion`.
+
 ## Known gaps
 
+- React's and Svelte's canvas blocks draw the ink of a show, but no end screen, Presenter View,
+  captions or right-click menu; Angular's show block has no Presenter View.
 - The compact toolbar has no controls for the File and Slide Show dialogs; a host raises
   those workflows from its own controls and the `actions` groups.

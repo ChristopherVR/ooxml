@@ -292,9 +292,23 @@ themselves. `canvasProps` and `slidesPaneProps` carry `blocks.externalContent.al
 }
 ```
 
+### Ink in a slide show
+
+While a show runs, `canvasProps` also carries `presentationInk`, and `SlideCanvas` draws what the
+show needs for ink: the pen, highlighter, eraser and laser pointer, the auto-hiding show toolbar, and
+the black or white screen behind the Blackboard. Ctrl+P, Ctrl+L, Ctrl+E, Ctrl+A, E and Ctrl+M work as in
+`PowerPointViewer`. When the show ends with ink on its slides, the canvas asks whether to keep it.
+Escape keeps the ink, as one edit that Undo takes back; only Discard drops it. The **Prompt to keep
+ink annotations** option turns the question off, and the ink is then dropped.
+
+A host that spreads `canvasProps` needs no change. To draw your own, pass
+`presentationInk={undefined}` after the spread and turn that option off, since the question is not
+drawn either. The end screen, Presenter View, captions and the right-click menu of a
+show are not part of `SlideCanvas`.
+
 ### Picker, dialog and layout workflows from your own controls
 
-The building blocks mount no file inputs, dialogs or panes. `blocks.actions` is how a custom shell
+The building blocks mount no file inputs or panes, and no dialogs but the one about ink above. `blocks.actions` is how a custom shell
 finishes those workflows from host-rendered controls. Every operation runs the viewer's own insert,
 find / replace and layout code, so selection, history (undo) and `onDirtyChange` behave as in
 `PowerPointViewer`. Every operation returns `{ ok: true }` or `{ ok: false, code }` and is refused
