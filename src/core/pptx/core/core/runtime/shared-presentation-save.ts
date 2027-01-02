@@ -10,6 +10,7 @@ import {
 	notesObjects,
 	originsOf,
 	shareModel,
+	type AddLayout,
 	type SharedParts,
 	type ValueOrigins,
 } from '../../utils/shared-model';
@@ -120,8 +121,12 @@ export class SharedPresentationSave {
 	}
 
 	/** Give the copies what this file lacks of the parts their elements name. */
-	async complete(source: ElementCopySource | undefined, forEveryone: boolean): Promise<void> {
-		const parts = await this.origins?.complete?.(this.slides, source, forEveryone);
+	async complete(
+		source: ElementCopySource | undefined,
+		forEveryone: boolean,
+		addLayout: AddLayout,
+	): Promise<void> {
+		const parts = await this.origins?.complete?.(this.slides, source, forEveryone, addLayout);
 		if (!parts) return;
 		this.parts = parts;
 		for (const [slide, objects] of parts.notes) notesObjects.set(slide, objects);
@@ -263,6 +268,7 @@ export class SharedPresentationSave {
 			next.set(id, { fingerprint, saved, ...(parts && { parts }), ...(bindings && { bindings }) });
 		}
 		localSlides.set(this.zip, next);
+		this.parts?.saved();
 	}
 }
 

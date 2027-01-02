@@ -148,6 +148,8 @@ export interface WarningPlace {
 	name?: string | undefined;
 	/** A sound the slide itself plays. */
 	isSound?: true | undefined;
+	/** The layout the slide is on. */
+	isLayout?: true | undefined;
 	/** Too large for the shared session. */
 	tooLarge?: true | undefined;
 }

@@ -3,6 +3,7 @@ import type { PptxXmlBuilder } from '../builders/fluent';
 import type { AdoptedElements } from '../carried/adopt';
 import type { Allowance } from '../carried/display';
 import type { ElementCopySource } from '../carried/copy-source';
+import type { LayoutTexts } from '../carried/layout-chain';
 import type { HostTableStyles } from '../carried/table-styles';
 import type { PptxSvgRasterizer } from './svg-rasterizer';
 import type {
@@ -583,6 +584,8 @@ export interface IPptxHandlerRuntime {
 	slideLayoutPath(slideId: string): string | undefined;
 	/** Record a layout a co-author gave a slide and read its artwork (none for an unknown layout). */
 	followSlideLayout(slideId: string, layoutPath: string): Promise<PptxElement[]>;
+	/** Put a layout that came through a shared session into the package, or find it there. */
+	addSharedLayout(sent: LayoutTexts): Promise<string | undefined>;
 	/**
 	 * Scan the loaded PPTX archive for all theme parts.
 	 */

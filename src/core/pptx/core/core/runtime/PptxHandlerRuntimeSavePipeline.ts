@@ -57,6 +57,7 @@ import {
 	deckRecord,
 	type ElementCopySource,
 } from '../../carried/copy-source';
+import type { LayoutTexts } from '../../carried/layout-chain';
 import type { SharedParts } from '../../utils/shared-model';
 import { SharedPresentationSave } from './shared-presentation-save';
 
@@ -113,7 +114,12 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		const run = this.saveQueue.then(async () => {
 			let plan: SlidePartPlan | undefined;
 			try {
-				await shared?.complete(this.copySource(), options?.replacesSharedFile === true);
+				await shared?.complete(
+					this.copySource(),
+					options?.replacesSharedFile === true,
+					// This save has the package to itself already.
+					(layout) => this.takeSharedLayout(layout),
+				);
 				await shared?.guard((xml) => this.parser.parse(xml) as XmlObject);
 				// Before the names of an earlier save are given back, which are found by these parts.
 				if (shared) await this.placeCarriedParts(shared.slides, true, shared.parts);
@@ -135,6 +141,22 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		});
 		this.saveQueue = run.catch(() => undefined);
 		return run;
+	}
+
+	/**
+	 * Put a layout that somebody in a shared session sent, with its master and theme, into the package
+	 * of the open deck, between two saves. Gives the name of its part, also when it is there already;
+	 * `undefined` when it is not what it is said to be or the deck is still being opened.
+	 */
+	addSharedLayout(sent: LayoutTexts): Promise<string | undefined> {
+		const run = this.saveQueue.then(() => this.takeSharedLayout(sent));
+		this.saveQueue = run.catch(() => undefined);
+		return run;
+	}
+
+	/** {@link addSharedLayout} for a caller that has the package to itself. */
+	protected async takeSharedLayout(_sent: LayoutTexts): Promise<string | undefined> {
+		return undefined;
 	}
 
 	copySource(): ElementCopySource | undefined {

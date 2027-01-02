@@ -9,7 +9,6 @@ import { type ElementCopySource, SHARED_PART_LEFT_OUT } from '../../core/carried
 import { elementName } from '../../core/carried/element-name';
 import { CARRIED_FIELDS, MAX_CARRIED_LENGTH, readCarried } from '../../core/carried/format';
 import { notesObjectsOf } from '../../core/carried/notes-objects';
-import { layoutInFile } from '../../core/carried/shared-layout';
 import { unmetParts } from '../../core/carried/shared-parts';
 import {
 	foreignSounds,
@@ -20,7 +19,8 @@ import {
 import { elementRelationshipIds } from '../../core/core/runtime/element-relationship-ids';
 import { parseDataUrlToBytes } from '../../core/utils/data-url-utils';
 import type { CompatibilityWarningInput } from '../../core/services';
-import type { NotesObjects, SharedParts } from '../../core/utils/shared-model';
+import type { AddLayout, NotesObjects, SharedParts } from '../../core/utils/shared-model';
+import { layoutsForSave } from './collaboration-layouts-save';
 import type { DeckParts, RoomParts } from './collaboration-parts';
 import {
 	BUNDLE,
@@ -82,8 +82,15 @@ export async function completeSharedSlides(
 	slides: readonly PptxSlide[],
 	source: ElementCopySource | undefined,
 	forEveryone: boolean,
+	addLayout: AddLayout,
 ): Promise<SharedParts> {
 	rememberFile(deck, source);
+	const layouts = layoutsForSave(
+		rooms.filter((room) => room.deck === deck),
+		slides,
+		source,
+		addLayout,
+	);
 	const lookAgain = (): void => {
 		for (const room of rooms) if (room.deck === deck) room.session?.touch();
 	};
@@ -107,8 +114,10 @@ export async function completeSharedSlides(
 
 	/** Whether something is needed that can still come. */
 	const isWaiting = async (): Promise<boolean> => {
+		await layouts.look();
 		const live = rooms.filter(({ session }) => session);
 		if (live.length === 0) return false;
+		if (layouts.isWaiting()) return true;
 		const isPending = (token: unknown): boolean =>
 			live.some((room) => {
 				const file = room.file(token);
@@ -226,17 +235,25 @@ export async function completeSharedSlides(
 		}
 		if (found.size > 0) sounds.set(slide, found);
 	}
-	const layouts = new Map<string, Promise<string>>();
+	// The slides can be from a layout that came with the last look.
+	await layouts.look();
+	await layouts.finish((slide, index, tooLarge) =>
+		warn(slide.id, slide.id, {
+			slide: index + 1,
+			isLayout: true,
+			...(tooLarge && { tooLarge: true }),
+		}),
+	);
 	const notes = new Map<PptxSlide, NotesObjects>();
 	for (const [index, slide] of slides.entries()) {
 		const objects = notesObjectsOf(slide, index + 1);
 		if (objects) notes.set(slide, objects);
-		const layoutPath = source && (await layoutInFile(slide, source.files, layouts));
-		if (layoutPath) slide.layoutPath = layoutPath;
 	}
 	return {
 		warnings,
 		notes,
+		// A layout that was edited here is another one from now on.
+		saved: lookAgain,
 		leftOut(element) {
 			completed.get(element)?.();
 			return completed.has(element);

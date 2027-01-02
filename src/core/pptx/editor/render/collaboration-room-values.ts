@@ -14,6 +14,7 @@ import { sharedWeakMap } from '../../../opc/shared-state';
 import { actingFacts } from '../../core/core/runtime/acting-content';
 import type { ElementCopySource } from '../../core/carried/copy-source';
 import {
+	type AddLayout,
 	originsOf,
 	shareModel,
 	type SharedParts,
@@ -82,6 +83,7 @@ export class RoomValues implements ValueOrigins {
 		slides: readonly PptxSlide[],
 		source: ElementCopySource | undefined,
 		forEveryone: boolean,
+		addLayout: AddLayout,
 	): Promise<SharedParts> {
 		const { completeSharedSlides } = await import('./collaboration-parts-work');
 		return completeSharedSlides(
@@ -90,6 +92,7 @@ export class RoomValues implements ValueOrigins {
 			slides,
 			source,
 			forEveryone,
+			addLayout,
 		);
 	}
 

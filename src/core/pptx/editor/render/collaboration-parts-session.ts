@@ -10,6 +10,7 @@ import { writeManifest } from '../../core/carried/part-manifest';
 import { unmetParts } from '../../core/carried/shared-parts';
 import { foreignSounds, slideSoundIds, soundSourceOf } from '../../core/carried/slide-sounds';
 import type { PptxElement } from '../../core/types';
+import { createLayoutsPass } from './collaboration-layouts-session';
 import type { PartsViewer, RoomParts } from './collaboration-parts';
 import {
 	BUNDLE,
@@ -97,6 +98,11 @@ export function startPartsSession(
 	};
 
 	const write = (change: () => void): void => ydoc.transact(change, PARTS_ORIGIN);
+	const passLayouts = createLayoutsPass(room, viewer, {
+		write,
+		schedule,
+		isDisposed: () => disposed,
+	});
 
 	async function describeOwn(): Promise<void> {
 		for (const part of [...room.brought]) {
@@ -276,6 +282,7 @@ export function startPartsSession(
 			// The room can be here first. A save looks once more (`touch`).
 			else if (looks < LOOKS) schedule(PAUSE_MS * 2 ** looks++);
 			if (viewer.mayWrite && !disposed) await answer();
+			if (!disposed) await passLayouts();
 		} catch {
 			// A part of the file cannot be read: a save says what it leaves out.
 		} finally {

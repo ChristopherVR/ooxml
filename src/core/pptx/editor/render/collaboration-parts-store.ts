@@ -17,7 +17,7 @@ export const WANTED = 'w:';
 export const BUNDLE = 'b:';
 
 /** The most a peer's entry may hold: more than any room lets in. */
-const MAX_BUNDLE_BYTES = 16 * 1024 * 1024;
+export const MAX_BUNDLE_BYTES = 16 * 1024 * 1024;
 
 export const packPart = (text: string): Uint8Array =>
 	deflateSync(new TextEncoder().encode(text), { level: 6 });

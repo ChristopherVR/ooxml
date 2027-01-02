@@ -157,17 +157,27 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		}
 
 		for (const file of masterFiles) {
-			try {
-				// eslint-disable-next-line no-await-in-loop
-				const masterXml = (await this.readPartText(file.name)) ?? '';
-				const aliasMap = masterColorMapOf(masterXml);
-				if (aliasMap) {
-					this.masterClrMaps.set(file.name, aliasMap);
-				}
-			} catch (error) {
-				console.warn(`Failed to parse slide master color map for ${file.name}:`, error);
-			}
+			// eslint-disable-next-line no-await-in-loop
+			await this.readMasterColorMap(file.name);
 		}
+	}
+
+	private async readMasterColorMap(masterPath: string): Promise<void> {
+		try {
+			const masterXml = (await this.readPartText(masterPath)) ?? '';
+			const aliasMap = masterColorMapOf(masterXml);
+			if (aliasMap) {
+				this.masterClrMaps.set(masterPath, aliasMap);
+			}
+		} catch (error) {
+			console.warn(`Failed to parse slide master color map for ${masterPath}:`, error);
+		}
+	}
+
+	/** Read the colour map and theme of a master that came after the deck was loaded. */
+	protected async readNewMasterTheme(masterPath: string): Promise<void> {
+		await this.readMasterColorMap(masterPath);
+		await this.readMasterTheme(masterPath);
 	}
 
 	/**
@@ -272,26 +282,29 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			return;
 		}
 		for (const file of masterFiles) {
-			try {
-				// eslint-disable-next-line no-await-in-loop
-				const themePath = await this.resolveThemePathForMaster(file.name);
-				if (!themePath) {
-					continue;
-				}
-				this.masterThemePaths.set(file.name, themePath);
-				// eslint-disable-next-line no-await-in-loop
-				const parsed = await this.parseThemePart(themePath);
-				if (!parsed) {
-					continue;
-				}
-				this.masterThemeColorMaps.set(file.name, parsed.colorMap);
-				this.masterThemeFontMaps.set(file.name, parsed.fontMap);
-				if (parsed.formatScheme) {
-					this.masterThemeFormatSchemes.set(file.name, parsed.formatScheme);
-				}
-			} catch (error) {
-				console.warn(`Failed to load per-master theme for ${file.name}:`, error);
+			// eslint-disable-next-line no-await-in-loop
+			await this.readMasterTheme(file.name);
+		}
+	}
+
+	private async readMasterTheme(masterPath: string): Promise<void> {
+		try {
+			const themePath = await this.resolveThemePathForMaster(masterPath);
+			if (!themePath) {
+				return;
 			}
+			this.masterThemePaths.set(masterPath, themePath);
+			const parsed = await this.parseThemePart(themePath);
+			if (!parsed) {
+				return;
+			}
+			this.masterThemeColorMaps.set(masterPath, parsed.colorMap);
+			this.masterThemeFontMaps.set(masterPath, parsed.fontMap);
+			if (parsed.formatScheme) {
+				this.masterThemeFormatSchemes.set(masterPath, parsed.formatScheme);
+			}
+		} catch (error) {
+			console.warn(`Failed to load per-master theme for ${masterPath}:`, error);
 		}
 	}
 

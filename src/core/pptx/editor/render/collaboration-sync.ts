@@ -60,7 +60,8 @@ import {
 	type MediaValueIssue,
 	parseInbound,
 } from './collaboration-media-values';
-import { noteSlides, warnMissingParts } from './collaboration-parts';
+import { noteSentLayouts, sentLayoutPath, showLayout } from './collaboration-layouts';
+import { noteSlides, roomParts, warnMissingParts } from './collaboration-parts';
 import { isPlainValue } from './collaboration-plain-value';
 import {
 	droppedEditWarning,
@@ -580,6 +581,7 @@ export function slideFields(slide: PptxSlide): Record<string, unknown> {
 	const { notesShapes } = slide;
 	return {
 		...sharedSlideRecord(slide),
+		layoutPath: sentLayoutPath(slide),
 		notesShapes: notesShapes?.length === 0 ? notesShapes : undefined,
 	};
 }
@@ -904,6 +906,7 @@ function readRoom(
 			seen.add(id);
 		}
 		const slide = readSlideFromYMap(map, assets, media, edits);
+		showLayout(roomParts(ydoc).layouts, slide);
 		values.received(slide);
 		warnMissingParts(ydoc, slide, slides.length);
 		slides.push(slide);
@@ -941,6 +944,9 @@ export function notePublishing(ydoc: YDocLike, slides: readonly PptxSlide[]): vo
 	}
 	values.publishing(slides);
 	noteSlides(ydoc, slides, values.parts, isNew);
+	// Another file can have other layouts under the paths that the room has now.
+	const inRoom = isNew ? undefined : wireMapsById(ydoc.getArray(YDOC_SLIDES_KEY));
+	noteSentLayouts(roomParts(ydoc).layouts, slides, (id) => inRoom?.get(id)?.get('layoutPath'));
 }
 
 /**

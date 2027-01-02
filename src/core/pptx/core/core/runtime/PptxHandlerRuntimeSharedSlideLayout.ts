@@ -1,5 +1,7 @@
 import { deepEqual } from '../../../../opc/model-equality';
-import type { PptxElement, PptxSlide } from '../../types';
+import type { LayoutTexts } from '../../carried/layout-chain';
+import type { ListEntry } from '../../carried/place-layout';
+import type { PptxElement, PptxSlide, XmlObject } from '../../types';
 import { partRelsPath } from '../../utils/part-rels-path';
 import { isSharedSlide } from '../../utils/shared-model';
 import {
@@ -14,6 +16,14 @@ import { resolveTemplateImages } from './resolve-template-images';
 import { pointSlideAtLayout } from './slide-layout-relationship';
 
 const LAYOUT_PART = /^ppt\/slideLayouts\/[\w.-]{1,200}\.xml$/u;
+
+const isXmlObject = (value: unknown): value is XmlObject =>
+	typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const withOneMore = (list: XmlObject[string], entry: XmlObject): XmlObject[] => [
+	...[list].flat().filter(isXmlObject),
+	entry,
+];
 
 /**
  * The layout of a slide that somebody else changed in a shared session. The room carries the
@@ -52,6 +62,45 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			() => this.getLayoutElementsByPath(layoutPath),
 		);
 		return resolveTemplateImages(artwork, (path) => this.getImageData(path));
+	}
+
+	protected override async takeSharedLayout(sent: LayoutTexts): Promise<string | undefined> {
+		// Cleared by `dispose`.
+		if (!(this.zip as unknown) || this.loadUnfinished || this.selectedSlidePositions)
+			return undefined;
+		const masters = this.masterIds();
+		if (!masters) return undefined;
+		const { placeSharedLayout } = await import('../../carried/insert');
+		const placed = await placeSharedLayout(this.zip, sent);
+		if (!placed || typeof placed === 'string') return placed;
+		const { layout, master, layoutEntry, masterEntry } = placed;
+		const entryOf = ({ id, relationship }: ListEntry): XmlObject => ({
+			'@_id': id,
+			'@_r:id': relationship,
+		});
+		if (masterEntry) {
+			masters['p:sldMasterId'] = withOneMore(masters['p:sldMasterId'], entryOf(masterEntry));
+			await this.readNewMasterTheme(master);
+			await this.enrichSlideMastersWithTxStyles([{ path: master }]);
+		} else {
+			// The parsed master can have edits that the package gets with the next save.
+			const cached = this.masterXmlMap.get(master)?.['p:sldMaster'] as XmlObject | undefined;
+			const list = cached?.['p:sldLayoutIdLst'] as XmlObject | undefined;
+			if (isXmlObject(list))
+				list['p:sldLayoutId'] = withOneMore(list['p:sldLayoutId'], entryOf(layoutEntry));
+			else this.masterXmlMap.delete(master);
+		}
+		for (const part of [master, layout])
+			await this.loadSlideRelationships(part, partRelsPath(part));
+		await this.resolveCachedLayoutXml(layout);
+		return layout;
+	}
+
+	/** The list of masters in the parsed presentation, which a save writes. */
+	private masterIds(): XmlObject | undefined {
+		const presentation = this.presentationData?.['p:presentation'] as XmlObject | undefined;
+		const list = presentation?.['p:sldMasterIdLst'];
+		return isXmlObject(list) ? list : undefined;
 	}
 
 	/** The record of a slide as it is on the layout it has now. */

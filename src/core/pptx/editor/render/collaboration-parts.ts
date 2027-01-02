@@ -6,6 +6,7 @@
  * slide which parts its ids lead to (`m:<slide part>`, see `core/carried/part-manifest`), who lacks
  * one asks for it (`w:<digest>`), and somebody who has it puts it there (`b:<digest>`: the packed
  * text, or only its size when it is too large for the room). A part nobody asks for is never sent.
+ * Layouts, with their master and theme, are shared in the same way (`collaboration-layouts.ts`).
  *
  * This file is what every room needs of it: which slides this page brings, and what is missing. The
  * work is in `collaboration-parts-work.ts`, loaded when a viewer shows a room or a save needs it.
@@ -17,7 +18,9 @@ import { elementName } from '../../core/carried/element-name';
 import type { PartManifest } from '../../core/carried/part-manifest';
 import type { SourceParts } from '../../core/carried/source-parts';
 import { isTemplateElementId } from '../../core/utils/group-ops';
+import type { AddLayout } from '../../core/utils/shared-model';
 import { REMOTE_PART_MISSING } from '../../core/utils/remote-value-code';
+import { forgetLayouts, noRoomLayouts, type RoomLayouts } from './collaboration-layouts';
 import { type CollaborationMedia, collaborationMedia, YDOC_PARTS_KEY } from './collaboration-media';
 import { mediaTokenId } from './collaboration-media-token';
 import { REMOTE_MEDIA_WITHHELD } from './collaboration-remote-values';
@@ -48,6 +51,8 @@ export interface PartsViewer {
 	readonly source: () => ElementCopySource | undefined;
 	/** Whether this person may change the room. */
 	readonly mayWrite: boolean;
+	/** Put a layout from the room into the open file, see `PptxHandler.addSharedLayout`. */
+	readonly addLayout?: AddLayout | undefined;
 }
 
 interface Session {
@@ -74,6 +79,7 @@ export interface RoomParts {
 	/** The slides as they were last read or written here. */
 	slides: readonly PptxSlide[];
 	deck: DeckParts;
+	readonly layouts: RoomLayouts;
 	/** What to say about a slide of the room: which of its objects lack their parts. */
 	warningsFor?: (slide: PptxSlide, index: number) => Omit<PptxCompatibilityWarning, 'code'>[];
 	session?: Session | undefined;
@@ -99,6 +105,7 @@ export function roomParts(ydoc: object): RoomParts {
 			brought: new Set(),
 			slides: [],
 			deck: noDeckParts(),
+			layouts: noRoomLayouts(),
 		};
 		rooms.set(ydoc, room);
 	}
@@ -132,10 +139,11 @@ export function noteSlides(
 	if (isNew && room.deck !== deck) {
 		room.known.clear();
 		room.brought.clear();
+		forgetLayouts(room.layouts);
 		// At once: the names of the slides stay, and would lead to parts of the file before.
 		const map = room.map();
 		map.forEach((_value, key) => {
-			if (key.startsWith('m:')) map.delete(key);
+			if (/^[ml]:/u.test(key)) map.delete(key);
 		});
 	}
 	const note = (part: unknown): void => {

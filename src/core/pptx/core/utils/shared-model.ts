@@ -1,6 +1,7 @@
 import type JSZip from 'jszip';
 import { sharedWeakMap } from '../../../opc/shared-state';
 import type { ElementCopySource } from '../carried/copy-source';
+import type { LayoutTexts } from '../carried/layout-chain';
 import type { CompatibilityWarningInput } from '../services';
 import type { PptxElement, PptxSlide, XmlObject } from '../types';
 
@@ -16,14 +17,22 @@ export interface ValueOrigins {
 	/**
 	 * Give `slides`, private copies about to be saved, the parts of other people's files that their
 	 * elements name and the file in `source` does not have. A save `forEveryone`, which replaces the
-	 * file of the session, is refused when some are not to be had (`replacesSharedFile`).
+	 * file of the session, is refused when some are not to be had (`replacesSharedFile`). Layouts the
+	 * file does not have either are put into it with `addLayout`.
 	 */
 	complete?: (
 		slides: readonly PptxSlide[],
 		source: ElementCopySource | undefined,
 		forEveryone: boolean,
+		addLayout: AddLayout,
 	) => Promise<SharedParts>;
 }
+
+/**
+ * Put a layout of a shared deck, with its master and theme, into the open file, or find it there.
+ * Gives the name of its part; `undefined` when it cannot be there.
+ */
+export type AddLayout = (sent: LayoutTexts) => Promise<string | undefined>;
 
 /** What a save does with the parts that slides of a shared deck got for it. */
 export interface SharedParts {
@@ -35,6 +44,8 @@ export interface SharedParts {
 	readonly notes: ReadonlyMap<PptxSlide, NotesObjects>;
 	/** Put the sounds that `slides` play themselves into `zip`, which has their parts by now. */
 	placeSounds: (zip: JSZip, slides: readonly PptxSlide[]) => Promise<void>;
+	/** The file is saved. */
+	saved: () => void;
 }
 
 /**

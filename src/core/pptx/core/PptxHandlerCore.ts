@@ -2,6 +2,7 @@ import { PptxXmlBuilder } from './builders/fluent';
 import type { AdoptedElements } from './carried/adopt';
 import type { Allowance } from './carried/display';
 import type { ElementCopySource } from './carried/copy-source';
+import type { LayoutTexts } from './carried/layout-chain';
 import type { HostTableStyles } from './carried/table-styles';
 import { createDefaultPptxHandlerRuntime } from './core';
 import type {
@@ -1035,6 +1036,16 @@ export class PptxHandlerCore {
 	 */
 	public async followSlideLayout(slideId: string, layoutPath: string): Promise<PptxElement[]> {
 		return this.runtime.followSlideLayout(slideId, layoutPath);
+	}
+
+	/**
+	 * Put a layout that somebody in a shared session sent, with its master and theme, into this
+	 * package, once: the texts are checked against the ids they were asked for by. Gives the path of
+	 * the layout here, or `undefined` when nothing was added.
+	 * @internal
+	 */
+	public async addSharedLayout(sent: LayoutTexts): Promise<string | undefined> {
+		return this.runtime.addSharedLayout(sent);
 	}
 
 	/**
