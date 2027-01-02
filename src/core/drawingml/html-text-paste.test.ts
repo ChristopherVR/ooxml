@@ -111,6 +111,25 @@ describe('htmlToDrawingParagraphs', () => {
 		expect(drawingParagraphsText(paragraphs)).toBe('a b\nx  y\nz\nc 1 < 2');
 	});
 
+	it('keeps the white space that the style of an element keeps', () => {
+		const text = (html: string) => drawingParagraphsText(htmlToDrawingParagraphs(html).paragraphs);
+		const code = 'if (a) {\n\treturn  1;\n}';
+		expect(text(`<span style="color:red;white-space: pre-wrap;">${code}</span>`)).toBe(code);
+		expect(text(`<span style="white-space-collapse: preserve">${code}</span>`)).toBe(code);
+		expect(text('<div style="white-space:pre-line">a  b \n\t c</div>')).toBe('a b\nc');
+		expect(text('<pre>a  b<span style="white-space:normal">c  d\ne</span></pre>')).toBe(
+			'a  bc d e',
+		);
+		expect(text('<div style="white-space:pre"><b>a\nb</b></div>')).toBe('a\nb');
+	});
+
+	it('tells text that is a part of a paragraph from a paragraph', () => {
+		const inline = (html: string) => htmlToDrawingParagraphs(html).inline;
+		expect(inline('<html><body>\n<span>a <b>b</b></span><br>c</body></html>')).toBe(true);
+		for (const html of ['<p>a</p>', '<ul><li>a</li></ul>', '<span>a</span><p>b</p>'])
+			expect(inline(html)).toBe(false);
+	});
+
 	it('decodes entities safely, including out-of-range references', () => {
 		const { paragraphs } = htmlToDrawingParagraphs(
 			'<p>&amp;&lt;&#65;&#x1F600;&#x110000;&#0;&bogus;</p>',

@@ -10,6 +10,8 @@ import {
 	blockAlignment,
 	bulletFromMarker,
 	cssRunProperties,
+	cssWhiteSpace,
+	type HtmlWhiteSpace,
 	listBullet,
 	msoListLevel,
 	tagRunProperties,
@@ -49,6 +51,8 @@ export interface HtmlTextPasteResult {
 	hyperlinks: Record<string, string>;
 	/** A limit cut the input short. */
 	truncated: boolean;
+	/** No block holds the text: it was copied from within a paragraph and is none of its own. */
+	inline: boolean;
 }
 
 const BLOCKS = new Set(
@@ -58,6 +62,8 @@ const BLOCKS = new Set(
 		'caption body html'
 	).split(' '),
 );
+/** Blocks around everything, which say nothing of the text. */
+const PAGE = new Set(['html', 'body']);
 const VOID = new Set(
 	'br img hr meta link input wbr col area base source embed param track'.split(' '),
 );
@@ -65,7 +71,7 @@ const VOID = new Set(
 interface Frame {
 	name: string;
 	run: DrawingRunProperties;
-	pre: boolean;
+	space: HtmlWhiteSpace;
 	/** The text of this element is a typed list marker (Word's `mso-list:Ignore` span). */
 	marker: boolean;
 	align?: string;
@@ -104,12 +110,13 @@ export function htmlToDrawingParagraphs(
 
 	const paragraphs: DrawingParagraph[] = [];
 	const hyperlinks: Record<string, string> = {};
-	const stack: Frame[] = [{ name: '#root', run: {}, pre: false, marker: false }];
+	const stack: Frame[] = [{ name: '#root', run: {}, space: 'collapse', marker: false }];
 	let current: DrawingParagraph | null = null;
 	let textLength = 0;
 	let marker: string | null = null;
 	let conditionalMarker = false;
 	let stopped = false;
+	let inline = true;
 	const top = (): Frame => stack[stack.length - 1] as Frame;
 
 	const paragraphProperties = (): DrawingParagraphProperties | undefined => {
@@ -152,6 +159,8 @@ export function htmlToDrawingParagraphs(
 			truncated = stopped = true;
 			return null;
 		}
+		if (paragraphs.length || stack.some(({ name }) => BLOCKS.has(name) && !PAGE.has(name)))
+			inline = false;
 		const properties = paragraphProperties();
 		current = { items: [], ...(properties ? { properties } : {}) };
 		paragraphs.push(current);
@@ -169,13 +178,20 @@ export function htmlToDrawingParagraphs(
 			if (marker !== null) marker += raw;
 			return;
 		}
+		const keep = frame.space === 'keep';
 		let text =
-			frame.pre || verbatim ? raw.replace(/\r\n?/g, '\n') : raw.replace(/[ \t\n\r\f]+/g, ' ');
-		if (!frame.pre && !current && text.trim() === '') return;
+			keep || verbatim
+				? raw.replace(/\r\n?/g, '\n')
+				: frame.space === 'lines'
+					? raw
+							.replace(/\r\n?/g, '\n')
+							.replace(/[ \t\f]+/g, ' ')
+							.replace(/ ?\n ?/g, '\n')
+					: raw.replace(/[ \t\n\r\f]+/g, ' ');
+		if (!keep && !current && text.trim() === '') return;
 		const paragraph = ensure();
 		if (!paragraph) return;
-		if (!frame.pre && text.startsWith(' ') && /^$|[ \n]/.test(lastChar(paragraph)))
-			text = text.slice(1);
+		if (!keep && text.startsWith(' ') && /^$|[ \n]/.test(lastChar(paragraph))) text = text.slice(1);
 		text = text.replace(/\u00a0/g, ' ');
 		if (textLength + text.length > bounds.maxTextLength) {
 			text = text.slice(0, Math.max(0, bounds.maxTextLength - textLength));
@@ -295,7 +311,7 @@ export function htmlToDrawingParagraphs(
 		const frame: Frame = {
 			name,
 			run,
-			pre: parent.pre || name === 'pre',
+			space: cssWhiteSpace(attrs.get('style') ?? '') ?? (name === 'pre' ? 'keep' : parent.space),
 			marker: isMarker,
 		};
 		if (block) {
@@ -329,7 +345,7 @@ export function htmlToDrawingParagraphs(
 		p !== undefined && p.items.length === 0 && !p.properties?.bullet;
 	while (empty(paragraphs[paragraphs.length - 1])) paragraphs.pop();
 	while (empty(paragraphs[0])) paragraphs.shift();
-	return { paragraphs, hyperlinks, truncated };
+	return { paragraphs, hyperlinks, truncated, inline };
 }
 
 /** The plain text of converted paragraphs, one line per paragraph. */

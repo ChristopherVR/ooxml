@@ -158,6 +158,19 @@ export function cssRunProperties(style: string, inline: boolean): DrawingRunProp
 	return props;
 }
 
+/** What becomes of the white space in a text: it stays, only its line breaks do, or it is one space. */
+export type HtmlWhiteSpace = 'keep' | 'lines' | 'collapse';
+
+/** `white-space` of a `style` attribute, or the longhand Chromium writes; `undefined` is inherited. */
+export function cssWhiteSpace(style: string): HtmlWhiteSpace | undefined {
+	if (!/white-space/i.test(style)) return undefined;
+	const css = parseCssDeclarations(style);
+	const value = (css.get('white-space') ?? css.get('white-space-collapse') ?? '').toLowerCase();
+	if (/^(pre-line|preserve-breaks)\b/.test(value)) return 'lines';
+	if (/^(pre|preserve|break-spaces)\b/.test(value)) return 'keep';
+	return /^(normal|nowrap|collapse|initial)\b/.test(value) ? 'collapse' : undefined;
+}
+
 const ALIGN: Record<string, string> = {
 	left: 'l',
 	start: 'l',
