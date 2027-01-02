@@ -202,6 +202,11 @@ describe('convertLatexToOmml', () => {
 
 	// ── Nary ─────────────────────────────────────────────────────────────
 
+	it('keeps a group beside a run of its own in one list', () => {
+		const oMath = getOmml('f{ab}c');
+		expect(oMath['m:r']).toEqual(['f', 'a', 'b', 'c'].map((text) => ({ 'm:t': text })));
+	});
+
 	it('converts \\sum_{i}^{n}{x} to m:nary', () => {
 		const oMath = getOmml('\\sum_{i}^{n}{x}');
 		const nary = oMath['m:nary'] as Record<string, unknown>;

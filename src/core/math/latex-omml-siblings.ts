@@ -110,8 +110,10 @@ export function mergeSiblings(nodes: OmmlNode[]): OmmlNode {
 	const entries: Array<[string, OmmlNode[keyof OmmlNode]]> = [];
 	for (const node of nodes) {
 		for (const key of Object.keys(node)) {
-			if (node[key] !== undefined) {
-				entries.push([key, node[key]]);
+			const value = node[key];
+			// A group that was merged before brings a list, which must not end up in another list.
+			for (const item of Array.isArray(value) ? value : [value]) {
+				if (item !== undefined) entries.push([key, item]);
 			}
 		}
 	}
