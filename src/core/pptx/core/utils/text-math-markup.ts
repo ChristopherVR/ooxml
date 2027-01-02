@@ -56,8 +56,9 @@ export function allowTextMath(xml: string): string {
 	const names = ignorable?.[1]!.split(/\s+/u).filter(Boolean) ?? [];
 	if (names.includes('a14')) return xml;
 	const attribute = ` mc:Ignorable="${[...names, 'a14'].join(' ')}"`;
+	const close = tag.endsWith('/') ? '/' : '';
 	tag = ignorable
-		? tag.replace(ignorable[0], attribute)
-		: tag.replace(/\s*\/?$/u, (close) => `${attribute}${close}`);
+		? tag.replace(ignorable[0], () => attribute)
+		: `${tag.slice(0, tag.length - close.length).trimEnd()}${attribute}${close}`;
 	return `${xml.slice(0, start)}${tag}${xml.slice(end)}`;
 }
