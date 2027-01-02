@@ -170,6 +170,7 @@ export async function convertMetafilePicture<T>(
 					...METAFILE_PICTURE_OPTIONS,
 					includeSize: true,
 					exactRasterOps: false,
+					textPositionLists: true,
 					idPrefix: request.idPrefix,
 				}));
 			svg = tree ? prepareMetafileSvg(tree, svgTreeToString, request.idPrefix) : undefined;

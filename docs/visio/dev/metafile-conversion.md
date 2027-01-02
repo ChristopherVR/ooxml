@@ -14,6 +14,10 @@ A metafile outside the vector subset below (text, bitmaps, EMF+, WMF, more recor
 kept as an SVG picture on `image`, with `sourceMimeType: 'image/x-emf'`. On the page it is shown only as an image, where a
 browser runs no script and loads nothing. An exported SVG file holds it as a `data:` picture.
 
+A text whose letters have recorded places is asked for as one `<text>` with lists in `x` and `y` (`textPositionLists`), not as an
+element for each letter: text takes most of the size of many of these files. The shared PDF writer reads the lists too
+(`pdf-svg-text-places.ts`), so a metafile in a Word or PowerPoint PDF keeps its letter spacing.
+
 Its markup is built and checked by `metafile-markup.ts`, and checked again when a scene is validated: still drawing elements,
 names without a prefix except the declarations of SVG and XLink and `xml:space`, the entities `&amp;`, `&lt;`, `&gt;` and
 `&quot;`, raster `data:` pictures and references inside the picture. The converter

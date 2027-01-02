@@ -65,6 +65,7 @@ export async function convertMetafileToImage(
 			maxRecords: limits.maxRecords,
 			timeoutMs,
 			includeSize: true,
+			textPositionLists: true,
 			idPrefix: 'visio-metafile-',
 		})) as TreeNode | null;
 		if (tree?.tag !== 'svg') return { failure: 'unreadable' };

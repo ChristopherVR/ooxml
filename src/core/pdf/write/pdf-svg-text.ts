@@ -7,6 +7,7 @@ import { PDF_SYMBOL_FONT, pdfTextWidth } from './pdf-fonts';
 import { resolvePdfTextFont, type PdfTextFont } from './pdf-drawing-font';
 import { paintPdfText, type PdfPaintedText } from './pdf-drawing';
 import { childElements, descendantElements } from './pdf-svg-dom';
+import { placedLetters, type PlacedLetters } from './pdf-svg-text-places';
 import {
 	inherited,
 	number,
@@ -158,9 +159,18 @@ export function drawSvgText(
 	const text = directedText(element) ?? element;
 	let count = 0;
 	const draw = (row: Element, spans: Element[], origin?: { x: number; y: number }) => {
-		count += spans.length;
+		const placed = spans.length === 1 && lettersOf(row, spans[0]!, fonts, familyOf, origin);
+		count += placed ? placed.length : spans.length;
 		if (count > MAX_RUNS) throw new PdfFallback('too much text');
-		drawRow(page, row, spans, alpha, fonts, familyOf, origin, layer, letters);
+		if (!placed) {
+			drawRow(page, row, spans, alpha, fonts, familyOf, origin, layer, letters);
+			return;
+		}
+		let pen = 0;
+		for (const piece of placed) {
+			const at = { x: piece.x ?? pen, y: piece.y };
+			pen = drawRow(page, row, spans, alpha, fonts, familyOf, at, layer, letters, piece);
+		}
 	};
 	const rows = tspansOf(text);
 	if (!rows.length) {
@@ -189,6 +199,46 @@ export function drawSvgText(
 		line.push(span);
 	}
 	draw(text, line, { x, y });
+}
+
+/** How the font of a span is chosen. */
+function fontStyle(span: Element, familyOf: SvgFontFamilyMapper) {
+	const weight = inherited(span, 'font-weight') ?? '';
+	return {
+		family: familyOf(inherited(span, 'font-family') ?? ''),
+		bold: weight === 'bold' || number(weight) >= 600,
+		italic: (inherited(span, 'font-style') ?? '') === 'italic',
+	};
+}
+
+/**
+ * The letters of `span`, the only one of `row`, if it gives each of them a place. Those written in
+ * one font from left to right stay together. Not for a span fitted to a width or with glyphs of its own.
+ */
+function lettersOf(
+	row: Element,
+	span: Element,
+	fonts: PdfFontSet | undefined,
+	familyOf: SvgFontFamilyMapper,
+	origin?: { x: number; y: number },
+): PlacedLetters[] | undefined {
+	const own = ['textLength', 'data-pdf-symbol', 'data-letters'];
+	if (
+		shapedSpans.has(span) ||
+		own.some((name) => row.hasAttribute(name) || span.hasAttribute(name))
+	)
+		return undefined;
+	const anchor = inherited(row, 'text-anchor') ?? 'start';
+	const { family, bold, italic } = fontStyle(span, familyOf);
+	const faces = new Map<string, unknown>();
+	const faceOf = (letter: string) => {
+		if (!faces.has(letter)) {
+			const font = resolvePdfTextFont(letter, family, bold, italic, fonts);
+			faces.set(letter, font?.kind === 'embedded' ? font.font : font?.baseFont);
+		}
+		return faces.get(letter);
+	};
+	return placedLetters(span, (a, b) => anchor === 'start' && faceOf(a) === faceOf(b), origin);
 }
 
 function linkInkBounds(run: Run): [ascent: number, descent: number, left: number] {
@@ -267,6 +317,7 @@ function paintRotatedGlyphs(
 	return true;
 }
 
+/** Returns where the row ends. `placed`: the part of its only span to draw. */
 function drawRow(
 	page: PdfVectorPage,
 	row: Element,
@@ -277,7 +328,8 @@ function drawRow(
 	origin?: { x: number; y: number },
 	layer?: SvgTextLayer,
 	letters?: SvgRunPainter,
-): void {
+	placed?: PlacedLetters,
+): number {
 	const own = row.hasAttribute('data-letters');
 	let shift = 0;
 	const pairPlacement = row.getAttribute('data-pdf-pair-placement') === 'true';
@@ -286,7 +338,7 @@ function drawRow(
 	let spaces = 0;
 	const runs: Run[] = [];
 	for (const span of spans) {
-		const raw = span.textContent ?? '';
+		const raw = placed?.text ?? span.textContent ?? '';
 		shift += number(span.getAttribute('dy'));
 		if (!raw) continue;
 		const value = resolveCurrentColor(span, inherited(span, 'fill') ?? '#000000');
@@ -294,10 +346,7 @@ function drawRow(
 		const color = own && urlId(value) ? { r: 0, g: 0, b: 0, a: 1 } : parseColor(value);
 		if (!color) continue;
 		const size = number(inherited(span, 'font-size'), 12);
-		const weight = inherited(span, 'font-weight') ?? '';
-		const family = familyOf(inherited(span, 'font-family') ?? '');
-		const bold = weight === 'bold' || number(weight) >= 600;
-		const italic = (inherited(span, 'font-style') ?? '') === 'italic';
+		const { family, bold, italic } = fontStyle(span, familyOf);
 		const symbols = symbolFont(span);
 		const shaped = shapedSpans.get(span);
 		const font = symbols ?? shaped?.font ?? resolvePdfTextFont(raw, family, bold, italic, fonts);
@@ -318,12 +367,12 @@ function drawRow(
 				? pairAdjustments?.map((value) => value / 2)
 				: undefined;
 		const kerning = glyphPlacements ? undefined : pairAdjustments;
+		const measure = (text: string) =>
+			font?.kind === 'standard'
+				? pdfTextWidth(text, font.baseFont)
+				: (face ?? layer!.font).width(text);
 		const glyphWidth =
-			(shaped?.width ??
-				(font?.kind === 'standard'
-					? pdfTextWidth(encoded, font.baseFont)
-					: (face ?? layer!.font).width(raw))) *
-				size +
+			(shaped?.width ?? measure(encoded)) * size +
 			((kerning?.reduce((sum, value) => sum + value, 0) ?? 0) * size) / 1000;
 		const requestedWidth =
 			span.getAttribute('lengthAdjust') === 'spacingAndGlyphs'
@@ -333,7 +382,10 @@ function drawRow(
 			? number(span.getAttribute('data-pdf-symbol-scale'), 1)
 			: requestedWidth / glyphWidth;
 		const glyphScale = requestedScale >= 0.01 && requestedScale <= 100 ? requestedScale : 1;
-		const width = glyphWidth * glyphScale + letterSpacing * count;
+		const places = placed?.places;
+		const width = places
+			? places.at(-1)! + measure(characters.at(-1)!) * size
+			: glyphWidth * glyphScale + letterSpacing * count;
 		total += width;
 		chars += count;
 		const blanks = encoded.split(' ').length - 1;
@@ -365,7 +417,7 @@ function drawRow(
 			}),
 		});
 	}
-	if (!runs.length) return;
+	if (!runs.length) return origin?.x ?? 0;
 	const deviceFontSize = number(row.getAttribute('data-pdf-device-font-size'));
 	const layoutFontSize = number(row.getAttribute('data-pdf-layout-font-size'), deviceFontSize);
 	const deviceScale = number(row.getAttribute('data-pdf-width-scale'), 1);
@@ -463,6 +515,7 @@ function drawRow(
 				...(run.kerning && { kerning: run.kerning }),
 				...(adjustments && { adjustments }),
 				...run.own,
+				...(placed?.places && { places: placed.places }),
 			},
 		};
 		if (own && letters) letters(page, row, painted);
@@ -482,4 +535,5 @@ function drawRow(
 		}
 		x += advance;
 	}
+	return x;
 }

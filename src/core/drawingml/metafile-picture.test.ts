@@ -1,13 +1,20 @@
 import { readFile } from 'node:fs/promises';
 import { svgTreeToString, type SvgNode } from 'emf-converter';
 import { describe, expect, it } from 'vitest';
-import { drawSvgSubtree, parseSvgMarkup, pdfPictureResource, PdfVectorPage } from '../pdf/write';
+import {
+	convertSvgPage,
+	drawSvgSubtree,
+	parseSvgMarkup,
+	pdfPictureResource,
+	PdfVectorPage,
+} from '../pdf/write';
 import {
 	convertMetafilePicture,
 	isMetafilePicture,
 	prepareMetafileSvg,
 	stripEmfPngPadding,
 } from './metafile-picture';
+import { textEmf } from './test-support/text-emf';
 
 function emfHeader(records: number): Uint8Array {
 	const bytes = new Uint8Array(108);
@@ -287,4 +294,20 @@ it('replays a picture whose EMF+ text has a line of spaces within the time budge
 	const started = performance.now();
 	await convertMetafilePicture(emfPlusText(' '), request);
 	expect(performance.now() - started).toBeLessThan(1500);
+});
+
+it('writes a text with recorded letter widths once, and a PDF keeps the widths', async () => {
+	const result = await convertMetafilePicture(textEmf('KC11', [60, 60, 60, 60]), {
+		width: 400,
+		height: 100,
+		idPrefix: 'spaced-',
+		vector: async (markup) => markup,
+	});
+	const markup = result && 'vector' in result ? result.vector : '';
+	expect(markup.match(/<text /gu)).toHaveLength(1);
+	expect(markup).toContain('>KC11</text>');
+	const { page } = convertSvgPage((await parseSvgMarkup(markup))!, 400, 100, new Map());
+	expect(page?.content).toMatch(
+		/1 0 0 -1 10 [\d.]+ Tm 0 Tc 0 Tw \(K\) Tj 60 0 Td \(C\) Tj 60 0 Td \(1\) Tj 60 0 Td \(1\) Tj ET/u,
+	);
 });

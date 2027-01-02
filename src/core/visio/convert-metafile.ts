@@ -28,6 +28,8 @@ export interface VisioMetafileTreeConverter {
 			maxCanvasDimension: number;
 			exactRasterOps?: boolean;
 			nonScalingHairlines?: boolean;
+			/** Write a text with places for its letters as one element, not one for each letter. */
+			textPositionLists?: boolean;
 			maxRecords?: number;
 			timeoutMs?: number;
 			includeSize: true;

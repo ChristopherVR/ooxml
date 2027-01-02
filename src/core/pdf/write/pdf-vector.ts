@@ -148,11 +148,34 @@ export interface PdfTextSpacing {
 	 * `drawSize` size corrections, pair kerning and word spacing.
 	 */
 	adjustments?: readonly number[];
+	/**
+	 * Where each character starts, from the start of the run in text space units, whatever the width
+	 * of the one before it. Replaces every other spacing.
+	 */
+	places?: readonly number[];
 	/** Standard text only: Unicode for a glyph drawn with a replacement WinAnsi byte. */
 	replacementText?: readonly { index: number; text: string }[];
 }
 
-function standardTextOperators(text: string, replacements: PdfTextSpacing['replacementText']) {
+/** Shows each of `characters` at its place, moving from the last one so that no rounding adds up. */
+function placedOperators(characters: readonly string[], places: readonly number[]): string {
+	let at = 0;
+	return characters
+		.map((character, index) => {
+			const step = num((places[index] ?? at) - at);
+			at += Number(step);
+			return Number(step) ? `${step} 0 Td ${character} Tj` : `${character} Tj`;
+		})
+		.join(' ');
+}
+
+function standardTextOperators(text: string, spacing: PdfTextSpacing) {
+	const replacements = spacing.replacementText;
+	if (spacing.places)
+		return placedOperators(
+			[...text].map((character) => pdfLiteral(character)),
+			spacing.places,
+		);
 	if (!replacements?.length) return `${pdfLiteral(text)} Tj`;
 	const operators: string[] = [];
 	let start = 0;
@@ -504,7 +527,7 @@ export class PdfVectorPage {
 		this.#writeText(
 			`BT /${this.font(baseFont)} ${num(size)} Tf 1 0 ${num(spacing.skew ?? 0)} -1 ${num(x)} ${num(y)} Tm ${num(
 				spacing.character ?? 0,
-			)} Tc ${num(spacing.word ?? 0)} Tw${textState(spacing)} ${standardTextOperators(text, spacing.replacementText)} ET${textReset(spacing)}`,
+			)} Tc ${num(spacing.word ?? 0)} Tw${textState(spacing)} ${standardTextOperators(text, spacing)} ET${textReset(spacing)}`,
 		);
 	}
 	/**
@@ -520,6 +543,13 @@ export class PdfVectorPage {
 		spacing: PdfTextSpacing = {},
 	): void {
 		const name = resourceName(font, this.embeddedFonts, this.#embeddedFontNames, 'E');
+		if (spacing.places) {
+			const shown = [...text].map((char) => `<${font.encode(char)}>`);
+			this.#writeText(
+				`BT /${name} ${num(size)} Tf 1 0 ${num(spacing.skew ?? 0)} -1 ${num(x)} ${num(y)} Tm 0 Tc${textState(spacing)} ${placedOperators(shown, spacing.places)} ET${textReset(spacing)}`,
+			);
+			return;
+		}
 		const drawSize = spacing.drawSize ?? size;
 		const word = spacing.word ? -(spacing.word * 1000) / drawSize : 0;
 		const glyphs = spacing.glyphs;
