@@ -201,7 +201,12 @@ function movesOf(
 	const to = new Map<string, VisioRoutePoint | undefined>();
 	for (const edit of commands)
 		// A group made in the same step is moved as any other shape.
-		if ('shapeId' in edit && edit.pageId === pageId && edit.type !== 'group-shapes')
+		if (
+			'shapeId' in edit &&
+			edit.shapeId !== undefined &&
+			edit.pageId === pageId &&
+			edit.type !== 'group-shapes'
+		)
 			to.set(edit.shapeId, edit.type === 'move-shape' && !to.has(edit.shapeId) ? edit : undefined);
 	return to;
 }
