@@ -3,13 +3,13 @@ import type JSZip from 'jszip';
 import {
 	appendChartExWorkbookData,
 	chartExDataChanged,
-	chartExEditsAsLiterals,
 	chartExSpaceWorkbookWrites,
 	parseChartExSpace,
 	writeChartExSpaceOverSource,
 	writeChartWorkbookUpdates,
 	type ChartWorkbookWrite,
 } from '../../../chart';
+import { chartExEditsAsLiterals } from '../../../chart/ex/literal-data';
 import type { PptxChartData } from '../types';
 import { ChartDataEditRefusedError } from './chart-data-edit-refusal';
 import { planChartExNeutralSave } from './chart-ex-neutral-save';

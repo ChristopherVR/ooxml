@@ -8,7 +8,6 @@ export {
 	type WriteChartExSpaceOptions,
 } from './write';
 
-export * from './literal-data';
 export * from './workbook-writes';
 export * from './keep-source';
 export * from './hydrate';

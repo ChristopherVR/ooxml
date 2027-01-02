@@ -28,8 +28,6 @@ export * from './effect-model';
 export * from './drawing-effects';
 export * from './effect-read';
 export * from './effect-dag';
-export * from './effect-dag-graph';
-export * from './effect-dag-needs-graph';
 export * from './write-line';
 export * from './write-color';
 export * from './patch-color';

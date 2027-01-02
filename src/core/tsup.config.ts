@@ -662,6 +662,8 @@ const configs: Options[] = [
 		entry: { index },
 		format: ['esm'],
 		splitting: true,
+		// It holds most areas, each with its explanations: they are left out of the download.
+		esbuildPlugins: [...shared.esbuildPlugins, stripComments],
 		esbuildOptions(options) {
 			options.chunkNames = 'chunks/root/[name]-[hash]';
 		},
