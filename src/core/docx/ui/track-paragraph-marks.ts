@@ -9,10 +9,14 @@ interface MarkAuthor {
 	nextId: (kind: string) => string;
 }
 
-/** A paragraph whose mark can be tracked: it supports mark revisions and a paragraph follows it. */
-function trackableMark(doc: Node, node: Node, pos: number): boolean {
+/**
+ * A paragraph whose mark can be tracked: it supports mark revisions and a paragraph follows it, or,
+ * `beforeTable`, a table. Word marks the break that puts an inserted table into a paragraph.
+ */
+function trackableMark(doc: Node, node: Node, pos: number, beforeTable = false): boolean {
 	if (node.type.name !== 'paragraph' || !node.type.spec.attrs?.markRevision) return false;
-	return doc.resolve(pos + node.nodeSize).nodeAfter?.type === node.type;
+	const next = doc.resolve(pos + node.nodeSize).nodeAfter?.type;
+	return next === node.type || (beforeTable && next?.name === 'table');
 }
 
 function endsSection(doc: Node, node: Node): boolean {
@@ -22,12 +26,18 @@ function endsSection(doc: Node, node: Node): boolean {
 }
 
 /** Positions of the paragraphs whose marks (closing tokens) lie inside `from`..`to`. */
-export function paragraphMarksWithin(doc: Node, from: number, to: number): number[] {
+export function paragraphMarksWithin(
+	doc: Node,
+	from: number,
+	to: number,
+	beforeTable = false,
+): number[] {
 	const positions: number[] = [];
 	doc.nodesBetween(from, to, (node, pos) => {
 		if (node.isInline) return false;
 		const end = pos + node.nodeSize;
-		if (from <= end - 1 && end <= to && trackableMark(doc, node, pos)) positions.push(pos);
+		if (from <= end - 1 && end <= to && trackableMark(doc, node, pos, beforeTable))
+			positions.push(pos);
 		return node.type.name !== 'paragraph';
 	});
 	return positions;
@@ -90,7 +100,7 @@ export function trackInsertedParagraphMarks(
 	const doc = transform.doc;
 	// A pasted paragraph keeps a mark revision it carries; the split paragraph's copy is replaced.
 	const originalMark = jsonOf(original?.attrs.markRevision ?? null);
-	const inserted = paragraphMarksWithin(doc, from, to).filter((pos) => {
+	const inserted = paragraphMarksWithin(doc, from, to, true).filter((pos) => {
 		const mark = doc.nodeAt(pos)?.attrs.markRevision;
 		return !mark || jsonOf(mark) === originalMark;
 	});

@@ -73,6 +73,41 @@ export function withRowRanges<T extends Inner>(
 	return result;
 }
 
+/**
+ * The ranges that are one change with `range`: a table whose rows one reviewer inserted into a
+ * paragraph, and the paragraph mark that breaks the paragraph before it. Word lists them as one
+ * revision; resolved apart, rejecting them would leave the paragraph divided.
+ */
+export function splitTableRanges<T extends Inner & { rowPos?: number }>(
+	doc: Node,
+	ranges: readonly T[],
+	range: T,
+): T[] {
+	let tablePos: number;
+	if (range.rowPos !== undefined) tablePos = doc.resolve(range.rowPos).before();
+	else if (range.kind === 'paragraphMark' && range.paragraphPos !== undefined)
+		tablePos = range.paragraphPos + (doc.nodeAt(range.paragraphPos)?.nodeSize ?? 0);
+	else return [];
+	const { nodeBefore: paragraph, nodeAfter: table } = doc.resolve(tablePos);
+	const mark = paragraph?.attrs.markRevision as Revision | null | undefined;
+	if (table?.type.name !== 'table' || mark?.kind !== 'insert') return [];
+	const whole = table.children.every((row) => {
+		const revision = rowRevisionOf(row);
+		return revision?.kind === 'insert' && revision.author === mark.author;
+	});
+	if (!whole) return [];
+	const end = tablePos + table.nodeSize;
+	const paragraphPos = tablePos - paragraph!.nodeSize;
+	return ranges.filter(
+		(item) =>
+			(item.kind === 'paragraphMark' && item.paragraphPos === paragraphPos) ||
+			(item.rowPos !== undefined &&
+				item.rowPos > tablePos &&
+				item.rowPos < end &&
+				doc.resolve(item.rowPos).before() === tablePos),
+	);
+}
+
 /** Clears a paragraph mark's change; a mark inserted and then deleted is the insertion again. */
 function restoreMark(tr: Transaction, node: Node, pos: number): void {
 	const insertion = node.type.spec.attrs?.markInsertion ? node.attrs.markInsertion : null;

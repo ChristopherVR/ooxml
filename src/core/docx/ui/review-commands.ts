@@ -25,7 +25,12 @@ import {
 } from './table-property-revision';
 import { cellMarkOf, cellMarkRanges, resolveCellMarks } from './table-cell-marks';
 import { RESTRUCTURE_TABLE_META } from './table-structure-guard';
-import { resolveRowRanges, rowRevisionRanges, withRowRanges } from './review-table-rows';
+import {
+	resolveRowRanges,
+	rowRevisionRanges,
+	splitTableRanges,
+	withRowRanges,
+} from './review-table-rows';
 import {
 	paragraphFormattingRevision,
 	resolveParagraphFormatting,
@@ -243,7 +248,8 @@ export function changeAtCursor(view: EditorView | undefined): RevisionRange | un
 
 /**
  * The current ranges `range` resolves with: every range of the same revision id (re-located in
- * case the document changed since collection) and, for a move, every range on either side of it.
+ * case the document changed since collection), for a move every range on either side of it, and
+ * for a table inserted into a paragraph the break before it with every row.
  */
 function linkedRanges(view: EditorView, range: RevisionRange): RevisionRange[] {
 	const current = collectRevisionRanges(view.state.doc);
@@ -253,7 +259,8 @@ function linkedRanges(view: EditorView, range: RevisionRange): RevisionRange[] {
 			((item.id === range.id && item.kind === range.kind) ||
 				(range.move !== undefined && item.move === range.move)),
 	);
-	return linked;
+	const split = linked.flatMap((item) => splitTableRanges(view.state.doc, current, item));
+	return split.length ? [...new Set([...linked, ...split])] : linked;
 }
 
 /** Applies accept or reject to ranges in one transaction, mapping positions as text is removed. */

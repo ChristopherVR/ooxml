@@ -328,7 +328,7 @@ it('marks the rows of a pasted table inserted while changes are tracked', async 
 	paste(view, PLAIN);
 	expect((await saved(editor)).table.rowProperties?.[0]?.revision?.kind).toBe('insert');
 	rejectAllChanges(view);
-	expect(shape(view.state.doc)).toEqual(['ab', 'cd', 'zz']);
+	expect(shape(view.state.doc)).toEqual(['abcd', 'zz']);
 });
 
 it('gives the text of a cell the colour and weight its cell has', async () => {

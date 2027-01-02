@@ -15,7 +15,7 @@ import {
 	tablePropertyRevisionOf,
 	type TablePropertyRevision,
 } from './table-property-revision';
-import { keysOf, removeTableRow } from './table-slots';
+import { keysOf, removeTableRow, slotsOf } from './table-slots';
 import { RESTRUCTURE_TABLE_META } from './table-structure-guard';
 
 type RowKind = 'insert' | 'delete';
@@ -35,10 +35,30 @@ const paragraphIds = (node: Node): Set<string> => {
 	});
 	return ids;
 };
-const disjoint = (row: Node, ids: ReadonlySet<string>) => {
-	const own = paragraphIds(row);
-	return own.size > 0 && [...own].every((id) => !ids.has(id));
+/** With the names of the cells that merged cells in `node` run through. */
+const namesIn = (node: Node): Set<string> => {
+	const names = paragraphIds(node);
+	node.descendants((child) => {
+		if (child.type.name === 'tableCell') for (const key of keysOf(child)) names.add(key);
+		return child.type.name !== 'paragraph';
+	});
+	return names;
 };
+/**
+ * The rows of `table` that `other`, the same table before or after the edit, lacks. A row that only
+ * continues merged cells has no paragraph: it goes by the names of those cells, where rows came or
+ * went (merging cells gives such rows new names).
+ */
+function rowsMissingIn(other: Node, table: Node, ids: ReadonlySet<string>): Node[] {
+	const names = other.childCount === table.childCount ? undefined : namesIn(other);
+	const slots = names && slotsOf(table);
+	return table.children.filter((row, index) => {
+		const own = [...paragraphIds(row)];
+		if (row.childCount) return own.length > 0 && own.every((id) => !ids.has(id));
+		const keys = slots?.[index]?.map(({ key }) => key) ?? [];
+		return keys.length > 0 && keys.every((key) => !names!.has(key));
+	});
+}
 const gridLength = (table: Node) => {
 	const grid = parseJson(table.attrs.grid);
 	return Array.isArray(grid) ? grid.length : 0;
@@ -182,15 +202,11 @@ export function trackTableStructure(
 		(!isTable && after.type.name !== 'paragraph')
 	)
 		return undefined;
-	const oldIds = paragraphIds(before);
 	// A deleted row can leave the rest of its merged cells to the next one, which is not new then.
-	before.descendants((node) => {
-		if (node.type.name === 'tableCell') for (const key of keysOf(node)) oldIds.add(key);
-		return node.type.name !== 'paragraph';
-	});
-	const newIds = paragraphIds(after);
-	const inserted = new Set(isTable ? after.children.filter((row) => disjoint(row, oldIds)) : []);
-	const deleted = new Set(before.children.filter((row) => !isTable || disjoint(row, newIds)));
+	const inserted = new Set(isTable ? rowsMissingIn(before, after, namesIn(before)) : []);
+	const deleted = new Set(
+		isTable ? rowsMissingIn(after, before, paragraphIds(after)) : before.children,
+	);
 	const end = from + after.nodeSize;
 	if (inserted.size && !deleted.size) {
 		const rows = after.children.map((row) =>

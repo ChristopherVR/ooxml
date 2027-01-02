@@ -1359,8 +1359,6 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
 - [ ] **P3** Word tables: Insert Column or Row adds one however many cells are selected (Word adds
       as many); borders of only the selected cells cannot be dragged; columns and rows cannot be
       resized with the mouse in headers, footers and notes, nor in a shared table with merged cells;
-      rejecting a tracked table that was pasted into the middle of a paragraph leaves the paragraph
-      divided; rejecting an inserted row that holds only continued merged cells leaves an empty row;
       Delete at the end of a paragraph before a table does nothing (Word moves its text into the
       first cell).
 

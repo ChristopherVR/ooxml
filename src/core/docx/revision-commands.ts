@@ -221,11 +221,32 @@ export function resolveParagraphMark(
 	throw new Error(`Cannot locate the story containing paragraph ${paragraph.id}.`);
 }
 
-/** Revision ids resolved together with `id`: every side of the same move, or just `id`. */
+/**
+ * The revisions of a table one reviewer inserted into a paragraph when `id` is one of them: its rows,
+ * then the paragraph mark that breaks the paragraph before it. Word lists them as one revision.
+ */
+function splitTableIds(model: DocumentModel, id: string): string[] | undefined {
+	for (const blocks of documentRevisionBlockLists(model))
+		for (const [index, block] of blocks.entries()) {
+			const table = blocks[index + 1];
+			const mark = block.type === 'paragraph' ? block.markRevision : undefined;
+			if (table?.type !== 'table' || mark?.kind !== 'insert') continue;
+			const rows = table.rows.map((_, row) => table.rowProperties?.[row]?.revision);
+			if (!rows.every((row) => row?.kind === 'insert' && row.author === mark.author)) continue;
+			const ids = [...rows.map((row) => row!.id), mark.id];
+			if (ids.includes(id)) return [...new Set(ids)];
+		}
+	return undefined;
+}
+
+/**
+ * Revision ids resolved together with `id`: every side of the same move, a table inserted into a
+ * paragraph with the break before it, or just `id`.
+ */
 export function linkedRevisionIds(model: DocumentModel, id: string): string[] {
 	const entries = listRevisions(model);
 	const move = entries.find((entry) => entry.id === id)?.move;
-	if (!move) return [id];
+	if (!move) return splitTableIds(model, id) ?? [id];
 	const ids = entries
 		.filter(
 			(entry) =>
