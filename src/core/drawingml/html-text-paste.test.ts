@@ -138,6 +138,29 @@ describe('htmlToDrawingParagraphs', () => {
 	});
 });
 
+describe('preserved white space between the parts of a list or a table', () => {
+	const text = (html: string) => drawingParagraphsText(htmlToDrawingParagraphs(html).paragraphs);
+	it.each(['pre-wrap', 'pre', 'pre-line', 'break-spaces'])('is no text under %s', (space) => {
+		const style = `style="white-space: ${space}"`;
+		for (const list of ['ul', 'ol'])
+			expect(text(`<${list} ${style}>\n  <li>One</li>\n  <li>Two</li>\n</${list}>`)).toBe(
+				'One\nTwo',
+			);
+		expect(text(`<dl ${style}>\n<dt>One</dt>\n<dd>Two</dd>\n</dl>`)).toBe('One\nTwo');
+		const rows = '<tr>\n<td>A</td>\n<td>B</td>\n</tr>';
+		expect(text(`<table ${style}>\n<tbody>\n${rows}\n${rows}\n</tbody>\n</table>`)).toBe(
+			text(`<table><tbody>${rows}${rows}</tbody></table>`).replaceAll(' \t', '\t'),
+		);
+	});
+	it('stays where a browser draws it', () => {
+		const style = 'style="white-space: pre-wrap"';
+		expect(
+			htmlToDrawingParagraphs(`<div ${style}><p>a</p>\n<p>b</p></div>`).paragraphs,
+		).toHaveLength(3);
+		expect(text(`<ul ${style}>\n<li>a\n  b</li>\n</ul>`)).toMatch(/^a[\n\v]  b$/);
+	});
+});
+
 describe('htmlToDrawingParagraphs limits', () => {
 	it('caps the input length', () => {
 		const result = htmlToDrawingParagraphs(`<p>${'a'.repeat(5000)}</p>`, { maxInputLength: 100 });

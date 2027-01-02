@@ -64,6 +64,8 @@ const BLOCKS = new Set(
 );
 /** Blocks around everything, which say nothing of the text. */
 const PAGE = new Set(['html', 'body']);
+/** White space directly inside these sets their parts out in the source and is no text. */
+const LAID_OUT = new Set('table thead tbody tfoot tr colgroup ul ol dl'.split(' '));
 const VOID = new Set(
 	'br img hr meta link input wbr col area base source embed param track'.split(' '),
 );
@@ -178,6 +180,13 @@ export function htmlToDrawingParagraphs(
 			if (marker !== null) marker += raw;
 			return;
 		}
+		if (
+			!verbatim &&
+			frame.space !== 'collapse' &&
+			LAID_OUT.has(frame.name) &&
+			/^[ \t\n\r\f]*$/.test(raw)
+		)
+			return;
 		const keep = frame.space === 'keep';
 		let text =
 			keep || verbatim
