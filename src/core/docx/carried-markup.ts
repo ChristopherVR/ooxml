@@ -4,7 +4,7 @@
 // of a kind that is not in the table below.
 import { Remover } from '../xml/remover';
 import { MAX_ATTRIBUTES } from './carried-limits';
-import { REL_NS, WORD_NS, isElement, makeW, type XmlElement } from './xml';
+import { REL_NS, WORD_NS, elements, isElement, makeW, type XmlElement } from './xml';
 
 /** The DrawingML vocabularies, and the extensions of them that Office writes. */
 const KNOWN =
@@ -125,15 +125,46 @@ export function cleanMarkup(root: XmlElement): PartReference[] {
 	return references;
 }
 
-/** Declares on `holder` the prefixes that values in `root` name, as they are declared around it. */
+/** More prefixes than Office has, and more characters than a drawing with many choices has in lists. */
+const MAX_PREFIXES = 50;
+const MAX_LISTED = 50_000;
+
+/** The namespaces that `element` declares, by their prefix. */
+const declaredOn = (element: XmlElement): [prefix: string, namespace: string][] =>
+	Array.from(element.attributes).flatMap(({ prefix, localName, value }) =>
+		prefix === 'xmlns' ? [[localName, value]] : [],
+	);
+
+/**
+ * Declares on `holder` the prefixes that values in `root` name, as they are declared around it. The
+ * namespaces are handed down: to look one up walks through all the elements around the value.
+ */
 export function declareNamedPrefixes(root: XmlElement, holder: XmlElement): void {
-	for (const element of [root, ...Array.from(root.getElementsByTagName('*'))])
+	const named = new Map<string, string>();
+	let listed = 0;
+	const visit = (element: XmlElement, around: ReadonlyMap<string, string>): void => {
+		const own = declaredOn(element);
+		const scope = own.length ? new Map([...around, ...own]) : around;
 		for (const { localName, value } of Array.from(element.attributes)) {
 			if (localName !== 'Requires' && localName !== 'Ignorable') continue;
+			listed += value.length;
+			if (listed > MAX_LISTED) refuse('list of prefixes');
 			for (const prefix of value.split(/\s+/).filter(Boolean)) {
-				const namespace = element.lookupNamespaceURI(prefix);
-				if (!namespace || holder.attributes.length > MAX_ATTRIBUTES) refuse(`prefix ${prefix}`);
-				else holder.setAttributeNS(XMLNS, `xmlns:${prefix}`, namespace);
+				const namespace = scope.get(prefix);
+				// One declaration serves all of them.
+				if (!namespace || (named.get(prefix) ?? namespace) !== namespace)
+					refuse(`prefix ${prefix}`);
+				else named.set(prefix, namespace);
+				if (named.size > MAX_PREFIXES) refuse('prefixes');
 			}
 		}
+		for (const child of elements(element)) visit(child, scope);
+	};
+	const outside: XmlElement[] = [];
+	for (let up = root.parentNode; up && isElement(up); up = up.parentNode) outside.unshift(up);
+	const around = outside.flatMap(declaredOn);
+	if (around.length > MAX_ATTRIBUTES) refuse('namespaces');
+	visit(root, new Map(around));
+	for (const [prefix, namespace] of named)
+		holder.setAttributeNS(XMLNS, `xmlns:${prefix}`, namespace);
 }

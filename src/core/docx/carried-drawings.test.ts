@@ -365,10 +365,59 @@ describe('a drawing from another window', () => {
 		expect(got).toBeUndefined();
 	});
 
-	it('has a limit for the tags of all its parts together', () => {
+	it.each([
+		['tags', '<a b="c">', 100_000],
+		['escapes', '&amp;', 200_000],
+		['text', 'some text', 1_500_000],
+		['namespaces', 'xmlns:a=""', 6000],
+	])('has a limit for the %s of all its parts together', (_name, text, count) => {
 		const allowance = received();
-		allowance.countMarks('<a b="c">'.repeat(400_000));
-		expect(() => allowance.countMarks('<!---->'.repeat(300_000))).toThrow(/too much/);
+		allowance.countMarks(text.repeat(count));
+		expect(() => allowance.countMarks(text.repeat(count))).toThrow(/too much/);
+		// A copy made here is not in a hurry.
+		if (text !== 'xmlns:a=""') new Allowance().countMarks(text.repeat(2 * count));
+	});
+
+	it('leaves room for dozens of SmartArt drawings', () => {
+		const allowance = received();
+		for (let at = 0; at < 30; at++)
+			allowance.countMarks('<a b="c">'.repeat(3000) + 'x'.repeat(5e4));
+	});
+
+	const choices = (requires: string, declared = '') =>
+		box(
+			`${SHADOW}<a:extLst><a:ext uri="{1}"${declared}><mc:AlternateContent xmlns:mc="${MAIN}markup-compatibility/2006"><mc:Choice Requires="${requires}"/></mc:AlternateContent></a:ext></a:extLst>`,
+		);
+
+	it('declares once what is named often, and not too many', async () => {
+		const many = Array.from({ length: 60 }, (_, at) => `p${at}`);
+		const declared = many.map((prefix) => ` xmlns:${prefix}="urn:${prefix}"`).join('');
+		const taken = async (requires: string) =>
+			isTaken(
+				(
+					await carryDrawings(
+						await holding([choices(requires, declared)]),
+						newName,
+						loadDocx,
+						received(),
+					)
+				)[0],
+			);
+		expect(await taken('p1 p2 p1 p1')).toBe(true);
+		expect(await taken(many.join(' '))).toBe(false);
+		expect(await taken('p1 '.repeat(30_000))).toBe(false);
+		expect(await taken('unknown')).toBe(false);
+		expect(await taken('xmlns')).toBe(false);
+	});
+
+	it('has one relationship for each id', async () => {
+		const zip = await JSZip.loadAsync(await holding([group(picture())]));
+		const name = 'word/_rels/document.xml.rels';
+		const text = await zip.file(name)!.async('string');
+		const far = `<Relationship Id="rPicture" Type="${R}/image" Target="https://p.test/p.png" TargetMode="External"/>`;
+		zip.file(name, text.replace('<Relationship ', `${far}<Relationship `));
+		const file = await zip.generateAsync({ type: 'uint8array' });
+		await expect(carryDrawings(file, newName, loadDocx, received())).rejects.toThrow();
 	});
 
 	it('brings a chart without a workbook that takes too much', async () => {

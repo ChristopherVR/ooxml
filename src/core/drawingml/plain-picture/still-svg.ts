@@ -20,7 +20,9 @@ const ACTING: ReadonlySet<string> = new Set([
 	'http://www.w3.org/2001/xml-events',
 ]);
 const XMLNS = 'http://www.w3.org/2000/xmlns/';
-const UTF8_DECLARED = /^(?:\uFEFF)?<\?xml\s[^>]*?\bencoding\s*=\s*["'](?!utf-?8["'])/iu;
+/** Characters of an XML declaration; one that is longer is not read. */
+const MAX_DECLARATION = 1024;
+const ENCODING = /\bencoding\s*=\s*["']([^"']*)/giu;
 
 /** An address in the picture itself, or the data of another picture. */
 const OWN_ADDRESS = /^(?:#|data:image\/(?:png|jpe?g|gif)[;,]|$)/iu;
@@ -81,12 +83,20 @@ function* nodesOf(root: XmlNode): Generator<XmlNode> {
 	}
 }
 
+/** Whether `text` says that it is in another encoding than UTF-8, or could say so. */
+function declaresOther(text: string): boolean {
+	if (!/^\uFEFF?<\?xml/u.test(text)) return false;
+	const end = text.indexOf('?>');
+	if (end < 0 || end > MAX_DECLARATION) return true;
+	return [...text.slice(0, end).matchAll(ENCODING)].some(([, name]) => !/^utf-?8$/iu.test(name!));
+}
+
 /** `text` of an SVG file when it is markup in UTF-8; `undefined` for another encoding. */
 export function svgText(bytes: Uint8Array): string | undefined {
 	if (xmlEncodingOf(bytes) !== 'utf-8') return undefined;
 	try {
 		const text = decodeXmlBytesStrict(bytes);
-		return UTF8_DECLARED.test(text.slice(0, 1024)) ? undefined : text;
+		return declaresOther(text) ? undefined : text;
 	} catch {
 		return undefined;
 	}

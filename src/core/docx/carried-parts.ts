@@ -13,6 +13,7 @@ import { PACKAGE_IMAGE_CONTENT_TYPES } from '../opc/package-image';
 import { RELATIONSHIP_TYPES } from '../opc/relationship-types';
 import {
 	parseRelationships,
+	parseRelationshipsPart,
 	relationshipsPartFor,
 	resolvePartPath,
 	type Relationship,
@@ -25,6 +26,8 @@ import { buildXml, parseXml, type XmlElement } from './xml';
 
 const MAX_PICTURE = 16 * 1024 * 1024;
 const MAX_WORKBOOK = 12 * 1024 * 1024;
+/** Relationships of one drawing, also more than one to the same part. */
+const MAX_LINKS = 1000;
 export const OPEN_XML = 'application/vnd.openxmlformats-officedocument.';
 const MICROSOFT = 'http://schemas.microsoft.com/office/';
 
@@ -210,6 +213,7 @@ export class Carrier {
 
 	/** Leaves out the parts from `first` on: what named them does not come along. */
 	private forget(first: number): void {
+		if (this.parts.length === first) return;
 		const gone = new Set(this.parts.splice(first).map(({ name }) => name));
 		for (const [source, name] of this.names) if (gone.has(name)) this.names.delete(source);
 		const { brought } = this.host;
@@ -223,6 +227,7 @@ export class Carrier {
 		const which = kindOf(relationship);
 		if (relationship.mode === 'External') throw new Error('A link is not a part.');
 		if (this.failed.has(name)) throw new Error(`No usable part ${name}.`);
+		if (this.ids >= MAX_LINKS) throw new Error('A drawing with too many parts.');
 		if (!this.names.has(name)) {
 			const before = this.parts.length;
 			try {
@@ -265,14 +270,20 @@ export class Carrier {
 	}
 }
 
-/** The relationships of the part `name`; none when it has no part for them. */
+/**
+ * The relationships of the part `name`; none when it has no part for them. What comes from elsewhere
+ * is read strictly: of two with one id, another reader could take the other.
+ */
 export async function relationshipsOf(
 	zip: JSZip,
 	name: string,
 	allowance: Allowance,
 ): Promise<Map<string, Relationship>> {
 	const part = relationshipsPartFor(name);
-	return parseRelationships(zip.file(part) ? await allowance.readText(zip, part) : undefined);
+	const text = zip.file(part) ? await allowance.readText(zip, part) : undefined;
+	return allowance.received && text !== undefined
+		? new Map(parseRelationshipsPart(text).map((each) => [each.id, each]))
+		: parseRelationships(text);
 }
 
 const kindOf = ({ type }: Relationship): string => type.slice(type.lastIndexOf('/') + 1);

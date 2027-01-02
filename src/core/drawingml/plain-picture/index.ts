@@ -5,11 +5,15 @@ import { bytesNamePath, namesPath } from './private-traces';
 
 export { namesPath };
 
+/** A chunk or file type as the number that its four letters are. */
+const fourLetters = (type: string): number =>
+	[...type].reduce((number, letter) => number * 256 + letter.charCodeAt(0), 0);
 /** Chunks of a PNG, besides the critical ones, that decide how it looks. */
-const PNG_LOOK: ReadonlySet<string> = new Set(
-	'tRNS gAMA cHRM sRGB iCCP cICP sBIT bKGD pHYs acTL fcTL fdAT'.split(' '),
+const PNG_LOOK: ReadonlySet<number> = new Set(
+	'tRNS gAMA cHRM sRGB iCCP cICP sBIT bKGD pHYs acTL fcTL fdAT'.split(' ').map(fourLetters),
 );
 const PNG_SIGNATURE = 8;
+const PNG_END = fourLetters('IEND');
 
 const join = (pieces: readonly Uint8Array[]): Uint8Array<ArrayBuffer> => {
 	const result = new Uint8Array(pieces.reduce((length, piece) => length + piece.length, 0));
@@ -21,20 +25,56 @@ const join = (pieces: readonly Uint8Array[]): Uint8Array<ArrayBuffer> => {
 	return result;
 };
 
+/** The pieces of a file that stay. Those beside each other are one: a small file can have millions. */
+class Kept {
+	private readonly pieces: Uint8Array[] = [];
+	private from = 0;
+	private to = 0;
+
+	constructor(private readonly bytes: Uint8Array) {}
+
+	private end(): void {
+		if (this.to > this.from) this.pieces.push(this.bytes.subarray(this.from, this.to));
+	}
+
+	keep(from: number, to: number): void {
+		if (from !== this.to) {
+			this.end();
+			this.from = from;
+		}
+		this.to = to;
+	}
+
+	/** Puts `piece`, which the file does not have, after what has been kept. */
+	insert(piece: Uint8Array): void {
+		this.end();
+		this.from = this.to;
+		this.pieces.push(piece);
+	}
+
+	joined(): Uint8Array<ArrayBuffer> {
+		this.end();
+		return join(this.pieces);
+	}
+}
+
 const viewOf = ({ buffer, byteOffset, byteLength }: Uint8Array): DataView =>
 	new DataView(buffer, byteOffset, byteLength);
 
 function plainPng(bytes: Uint8Array): Uint8Array | undefined {
 	const view = viewOf(bytes);
 	if (bytes.length < PNG_SIGNATURE || view.getUint32(0) !== 0x89504e47) return undefined;
-	const pieces = [bytes.subarray(0, PNG_SIGNATURE)];
+	const kept = new Kept(bytes);
+	kept.keep(0, PNG_SIGNATURE);
 	for (let at = PNG_SIGNATURE; at + 12 <= bytes.length;) {
 		const end = at + 12 + view.getUint32(at);
 		if (end > bytes.length) return undefined;
-		const type = String.fromCharCode(...bytes.subarray(at + 4, at + 8));
-		if (/^[A-Z]/u.test(type) || PNG_LOOK.has(type)) pieces.push(bytes.subarray(at, end));
+		const type = view.getUint32(at + 4);
+		const first = bytes[at + 4]!;
+		// A capital first letter: a critical chunk.
+		if ((first >= 65 && first <= 90) || PNG_LOOK.has(type)) kept.keep(at, end);
 		// What follows the end of the picture is not part of it.
-		if (type === 'IEND') return join(pieces);
+		if (type === PNG_END) return kept.joined();
 		at = end;
 	}
 	return undefined;
@@ -89,7 +129,8 @@ function markerAfter(bytes: Uint8Array, from: number): number {
 function plainJpeg(bytes: Uint8Array): Uint8Array | undefined {
 	const view = viewOf(bytes);
 	if (bytes.length < 4 || view.getUint16(0) !== 0xffd8) return undefined;
-	const pieces = [bytes.subarray(0, 2)];
+	const kept = new Kept(bytes);
+	kept.keep(0, 2);
 	for (let at = 2; at + 2 <= bytes.length;) {
 		if (bytes[at] !== 0xff) return undefined;
 		const marker = bytes[at + 1]!;
@@ -98,22 +139,25 @@ function plainJpeg(bytes: Uint8Array): Uint8Array | undefined {
 			continue;
 		}
 		// A phone can put more pictures after the end, each with its own camera and place.
-		if (marker === 0xd9) return join([...pieces, bytes.subarray(at, at + 2)]);
+		if (marker === 0xd9) {
+			kept.keep(at, at + 2);
+			return kept.joined();
+		}
 		if (at + 4 > bytes.length) return undefined;
 		const end = at + 2 + view.getUint16(at + 2);
 		if (end > bytes.length) return undefined;
-		const segment = bytes.subarray(at, end);
 		const isApplication = marker >= 0xe0 && marker <= 0xef;
-		const isLook = JPEG_LOOK.has(marker) || isColourProfile(marker, segment);
-		const orientation = marker === 0xe1 ? orientationOf(segment) : undefined;
-		if (orientation) pieces.push(orientationSegment(orientation));
-		else if (marker !== 0xfe && (!isApplication || isLook)) pieces.push(segment);
+		const segment = isApplication ? bytes.subarray(at, end) : undefined;
+		const isLook = JPEG_LOOK.has(marker) || (segment && isColourProfile(marker, segment));
+		const orientation = segment && marker === 0xe1 ? orientationOf(segment) : undefined;
+		if (orientation) kept.insert(orientationSegment(orientation));
+		else if (marker !== 0xfe && (!isApplication || isLook)) kept.keep(at, end);
 		at = end;
 		if (marker !== 0xda) continue;
 		const next = markerAfter(bytes, end);
-		pieces.push(bytes.subarray(end, next));
+		kept.keep(end, next);
 		// Cut off, as some programs leave a picture: what there is of it is shown.
-		if (next === bytes.length) return join(pieces);
+		if (next === bytes.length) return kept.joined();
 		at = next;
 	}
 	return undefined;

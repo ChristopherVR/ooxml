@@ -60,6 +60,19 @@ const svg = (content: string) => `<svg xmlns="http://www.w3.org/2000/svg">${cont
 const withSvg = (picture: string | Uint8Array) =>
 	sent([box(fill('r:embed="rSvg"'))], { 'word/media/p.svg': picture });
 
+/** A chart whose workbook has the part `xl/workbook.xml`. */
+async function withWorkbook(workbook: string) {
+	const book = new JSZip();
+	book.file('[Content_Types].xml', '<Types/>');
+	book.file('xl/workbook.xml', workbook);
+	return sent([CHART_GROUP], {
+		'word/charts/c.xml': `<c:chartSpace xmlns:c="${A}/chart" xmlns:r="${R}"><c:chart><c:plotArea/></c:chart><c:externalData r:id="rBook"/></c:chartSpace>`,
+		'word/book.xlsx': await book.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }),
+	});
+}
+const nested = (tag: string, depth: number, content: string) =>
+	`<${tag}>`.repeat(depth) + content + `</${tag}>`.repeat(depth);
+
 export const cases: readonly SecurityCase[] = [
 	{
 		// Copied drawings bring markup and parts through the clipboard, where any page can write.
@@ -159,21 +172,68 @@ export const cases: readonly SecurityCase[] = [
 		name: 'the workbook of a chart from the clipboard is cleared in linear time',
 		limits: { ms: 3000, heapMb: 384 },
 		async run() {
-			const book = new JSZip();
 			const folder = '<AlternateContent><Choice><absPath/></Choice></AlternateContent>';
-			book.file('[Content_Types].xml', '<Types/>');
-			book.file('xl/workbook.xml', `<workbook>${folder.repeat(8000)}</workbook>`);
-			return taken(
-				await sent([CHART_GROUP], {
-					'word/charts/c.xml': `<c:chartSpace xmlns:c="${A}/chart" xmlns:r="${R}"><c:chart><c:plotArea/></c:chart><c:externalData r:id="rBook"/></c:chartSpace>`,
-					'word/book.xlsx': await book.generateAsync({
-						type: 'uint8array',
-						compression: 'DEFLATE',
-					}),
-				}),
-			);
+			return taken(await withWorkbook(`<workbook>${folder.repeat(8000)}</workbook>`));
 		},
 		// Without the workbook.
 		expected: true,
+	},
+	{
+		// Each folder was looked for in all that each of the nested elements holds.
+		name: 'a folder in the workbook of a chart is not looked for in every nested element',
+		limits: { ms: 3000, heapMb: 384 },
+		run: async () =>
+			taken(
+				await withWorkbook(
+					`<workbook>${nested('AlternateContent', 100, '<a/>'.repeat(100_000))}${'<absPath/>'.repeat(8)}</workbook>`,
+				),
+			),
+		expected: true,
+	},
+	{
+		name: 'namespaces in the workbook of a chart from the clipboard are not copied for each element',
+		limits: { ms: 3000, heapMb: 384 },
+		async run() {
+			const many = Array.from({ length: 40_000 }, (_, at) => ` xmlns:n${at}="u"`).join('');
+			return taken(
+				await withWorkbook(`<workbook xmlns="u"${many}>${'<a/>'.repeat(40_000)}</workbook>`),
+			);
+		},
+		expected: true,
+	},
+	{
+		// Each name was looked up through all the elements around it.
+		name: 'a long list of prefixes deep in a drawing from the clipboard is not read',
+		limits: { ms: 2000, heapMb: 384 },
+		run: async () =>
+			taken(
+				await sent([
+					box(
+						`<a:extLst>${nested('a:q', 440, `<a:q Requires="${'a '.repeat(1_900_000)}"/>`)}</a:extLst>`,
+					),
+				]),
+			),
+		expected: false,
+	},
+	{
+		// What could not come along was looked for among all that had.
+		name: 'pictures that a drawing from the clipboard lacks are left out in linear time',
+		limits: { ms: 3000, heapMb: 384 },
+		async run() {
+			const picture = (id: string) => `<a:w><a:ext uri=""><a:blip r:embed="${id}"/></a:ext></a:w>`;
+			const link = (id: string, target: string) =>
+				`<Relationship Id="${id}" Type="${R}/image" Target="${target}"/>`;
+			const each = (make: (at: number) => string) =>
+				Array.from({ length: 9000 }, (_, at) => make(at));
+			const links = each((at) => link(`a${at}`, 'media/p.svg') + link(`b${at}`, `${at}.svg`));
+			const all = each((at) => picture(`a${at}`) + picture(`b${at}`));
+			return taken(
+				await sent([box(`<a:extLst>${all.join('')}</a:extLst>`)], {
+					'word/media/p.svg': svg('<rect/>'),
+					'word/_rels/document.xml.rels': `<Relationships xmlns="${MAIN}package/2006/relationships">${links.join('')}</Relationships>`,
+				}),
+			);
+		},
+		expected: false,
 	},
 ];

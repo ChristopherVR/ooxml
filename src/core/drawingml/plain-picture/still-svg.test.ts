@@ -46,6 +46,21 @@ describe('an SVG file that is only a picture', () => {
 		expect(isStillSvg(text)).toBe(false);
 	});
 
+	it('names no other encoding, wherever in its declaration', () => {
+		const declared = (between: string, name = 'iso-2022-jp') =>
+			new TextEncoder().encode(
+				`<?xml version="1.0"${between}encoding="${name}"?>${svg('<rect/>')}`,
+			);
+		expect(svgText(declared(' '))).toBeUndefined();
+		expect(svgText(declared(' '.repeat(1200)))).toBeUndefined();
+		expect(svgText(declared(' '.repeat(2000), 'utf-8'))).toBeUndefined();
+		expect(svgText(declared(' data-encoding="utf-8" '))).toBeUndefined();
+		expect(svgText(declared(' ', 'UTF-8'))).toContain('<rect/>');
+		// Not in the declaration.
+		const text = svg('<text>encoding="iso-2022-jp"?></text>');
+		expect(svgText(new TextEncoder().encode(text))).toBe(text);
+	});
+
 	it('is read in one encoding', () => {
 		const text = svg('<script/>');
 		const wide = Uint8Array.from([...text].flatMap((char) => [char.charCodeAt(0), 0]));

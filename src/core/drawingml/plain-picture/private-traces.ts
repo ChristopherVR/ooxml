@@ -22,15 +22,19 @@ const decodePercent = (text: string): string =>
 		String.fromCharCode(Number.parseInt(code, 16)),
 	);
 
+/** `text` of markup with the characters that it has as numbers. */
+export const withoutReferences = (text: string): string =>
+	text.replace(/&#(x[0-9a-f]+|\d+);/giu, (_all, code: string) => {
+		const point = Number(code.startsWith('x') || code.startsWith('X') ? `0${code}` : code);
+		return point < 0x110000 ? String.fromCodePoint(point) : '';
+	});
+
 /**
  * Whether `text` names a place on a device, also as part of an address or of markup, or another
  * workbook.
  */
 export function namesPath(text: string): boolean {
-	const plain = text.replace(/&#(x[0-9a-f]+|\d+);/giu, (_all, code: string) => {
-		const point = Number(code.startsWith('x') || code.startsWith('X') ? `0${code}` : code);
-		return point < 0x110000 ? String.fromCodePoint(point) : '';
-	});
+	const plain = withoutReferences(text);
 	if (OTHER_WORKBOOK.test(plain)) return true;
 	return PATH.test(plain) || (plain.includes('%') && PATH.test(decodePercent(plain)));
 }
