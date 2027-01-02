@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 /** An equation of the speaker notes opens the viewer's equation dialog, and its answer replaces it. */
+import type { NotesEquationRequest } from 'ooxml-ui/pptx';
 import type { PptxSlide, TextSegment } from 'pptx-viewer-core';
 import React, { act, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -41,14 +42,17 @@ function Viewer({ hasDialog = true }: { hasDialog?: boolean }): React.ReactEleme
 		hasEquationDialog: hasDialog,
 	} as unknown as UseViewerDialogsInput);
 	return (
-		<div ref={containerRef}>
-			<SlideNotesPanel
-				activeSlide={slide}
-				isExpanded
-				canEdit
-				onToggle={() => {}}
-				onUpdateNotes={onUpdateNotes}
-			/>
+		<div data-pptx-viewer=''>
+			<div ref={containerRef}>
+				<SlideNotesPanel
+					activeSlide={slide}
+					isExpanded
+					canEdit
+					onToggle={() => {}}
+					onUpdateNotes={onUpdateNotes}
+				/>
+			</div>
+			<div data-testid='notes-page' />
 		</div>
 	);
 }
@@ -90,6 +94,17 @@ describe('an equation in the notes panel', () => {
 		});
 		expect(dialogs.isEquationDialogOpen).toBe(false);
 		expect(container.querySelector('[data-under-dialog]')).toBeNull();
+	});
+
+	it('opens the dialog from the Notes Page too, which lies beside the measured container', () => {
+		const page = container.querySelector('[data-testid="notes-page"]')!;
+		const detail: NotesEquationRequest = { omml: omml('x'), apply: () => true, closed: vi.fn() };
+		act(() => {
+			page.dispatchEvent(new CustomEvent('pptx-notes-equation', { bubbles: true, detail }));
+		});
+		expect(dialogs.isEquationDialogOpen).toBe(true);
+		expect(dialogs.editingEquationOmml).toEqual(omml('x'));
+		expect(page.hasAttribute('data-under-dialog')).toBe(true);
 	});
 
 	it('is explained below the field, which the field names', () => {

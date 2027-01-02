@@ -79,7 +79,8 @@ export function useViewerDialogs(input: UseViewerDialogsInput): ViewerDialogsRes
 	const [notesEquations] = useState(() => new NotesEquationDialog());
 	// On every render: the root is another element once the presentation has loaded.
 	useEffect(() => {
-		const root = containerRef.current;
+		// The Notes Page lies beside the measured container, in the viewer around both.
+		const root = containerRef.current?.closest('[data-pptx-viewer]') ?? containerRef.current;
 		return root
 			? notesEquations.attach(root, (omml) => {
 					if (hasEquationDialog) {
