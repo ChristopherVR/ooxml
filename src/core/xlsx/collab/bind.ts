@@ -14,6 +14,7 @@ import type { redrawPivots, RedrawResult } from '../edit/pivot-redraw';
 import type { EditSession, WorkbookChange } from '../edit/types';
 import { trimPivotFills } from '../pivot/output-marks';
 import {
+	setRoomUnread,
 	setSheetRecoveryPending,
 	bindSharedView,
 	REDRAW_PIVOTS,
@@ -26,7 +27,7 @@ import { mergedPivots, restoreUndone, type UndoneStep } from './pivot-merges';
 import { type XlsxPresence, type RemoteSelection, resolveSelections } from './presence';
 import { mapViewRows } from './view-rows';
 import { formatRange } from '../address';
-import { FILE_LISTS, KIT_LISTS, type KitList } from '../share/drawn';
+import { drawnListOf, FILE_LISTS, KIT_LISTS, type KitList } from '../share/drawn';
 import { drawingShareState } from '../share/state';
 import { holdOwnItems } from './own-items';
 import {
@@ -65,7 +66,10 @@ export type WorkbookCollabHost = Pick<
 >;
 
 export interface WorkbookBindingOptions {
-	/** A remote change could not be applied (it is skipped; the room is still converged). */
+	/**
+	 * A remote change could not be applied. The room is read again in full, at once and after each
+	 * further change; until that succeeds the workbook cannot be edited or saved and sends nothing.
+	 */
 	onError?: (error: unknown) => void;
 	/**
 	 * Values a collaborator wrote that fail their field's check (a script link target, a malformed
@@ -158,6 +162,8 @@ export function bindWorkbookSession(
 	let awaiting = false;
 	/** The lists for which the room is read again once what they need has loaded. */
 	const readAgain = new Set<KitList>();
+	/** The last read of the room failed: what is here can lack anything of it. */
+	let unreadable = false;
 	/** The room was empty but an earlier writer is present: wait for its workbook, then adopt. */
 	let waiting = false;
 	const joined = Date.now();
@@ -222,6 +228,7 @@ export function bindWorkbookSession(
 		if (origin === XLSX_SYNC_ORIGIN) doc.transact(send, origin);
 		else send();
 		undoManager.stopCapturing();
+		awaitLists();
 	};
 	const panesOf = (step: UndoneStep | undefined) => (step && panes.get(step)) ?? [];
 	const publishCalculation = (): void => {
@@ -306,7 +313,7 @@ export function bindWorkbookSession(
 		let redrawn: RedrawResult | undefined;
 		const { pivots } = shared.parts;
 		const before = new Map<string, PivotTable | undefined>();
-		for (const key of transaction ? changedKeys(transaction, pivots) : pivots.keys())
+		for (const key of transaction ? changedKeys(transaction, pivots) : all ? pivots.keys() : [])
 			if (key !== null) before.set(key, transaction && shownPivot(key));
 		const pending = all ? emptyDirty(true) : dirty;
 		pending.adopt = !settled;
@@ -337,8 +344,14 @@ export function bindWorkbookSession(
 				if (whole) whole.kind = kind;
 				return whole;
 			});
+			setUnreadable(false);
 		} catch (error) {
+			setUnreadable(true);
+			// The next read is as the first one: nothing of what is here is told to the room before.
+			settled = false;
+			waiting = true;
 			options.onError?.(error);
+			return;
 		}
 		// An unrelated cell edit says nothing about previously missing media.
 		awaiting =
@@ -347,23 +360,45 @@ export function bindWorkbookSession(
 				({ part, field }) =>
 					['pictures', 'shapes', 'objects', 'models'].includes(part) || field === 'picture',
 			);
-		for (const part of KIT_LISTS) {
-			const loading = readAgain.has(part) ? undefined : drawingShareState.kit?.pending(part);
-			if (!loading) continue;
-			readAgain.add(part);
-			void loading.then((loaded) => {
-				readAgain.delete(part);
-				if (disposed) return;
-				if (loaded) apply(true);
-				else options.onLeftOut?.([{ part, field: 'entry' }]);
-			});
-		}
+		awaitLists();
 		if (leftOut.length) options.onLeftOut?.(leftOut);
 		publishRedrawn(redrawn);
 		if (host.canWrite()) {
 			if (began.size || !settled) begin();
 			if (mayRename(pending)) doc.transact(() => noteNames({ shared, keys }), XLSX_SYNC_ORIGIN);
 		} else if (began.size) unsent = true;
+	};
+
+	const setUnreadable = (now: boolean): void => {
+		if (now !== unreadable) setRoomUnread(workbook, now);
+		unreadable = now;
+	};
+	/** Once what a list needs has loaded, reads what could not be read and sends what could not be sent. */
+	const awaitLists = (): void => {
+		for (const part of KIT_LISTS) {
+			const loading = readAgain.has(part) ? undefined : drawingShareState.kit?.pending(part);
+			if (!loading) continue;
+			readAgain.add(part);
+			void loading.then((loaded) => {
+				readAgain.delete(part);
+				// A first read, still to come, reads and sends everything.
+				if (disposed || !settled) return;
+				if (!loaded) return options.onLeftOut?.([{ part, field: 'entry' }]);
+				const entries = sheetEntries(shared.sheets);
+				for (const { key } of entries) sheetDirty(dirty, key).unread.add(part);
+				apply(false);
+				const isHere = workbook.sheets.some((sheet) => {
+					const key = keys.find(sheet, entries);
+					const known = key !== undefined && keys.ids(key, part).byItem;
+					return (
+						known && sheet.drawings.some((item) => drawnListOf(item) === part && !known.has(item))
+					);
+				});
+				if (!isHere || !settled) return;
+				if (host.canWrite()) write({ kind: 'all' }, XLSX_SYNC_ORIGIN);
+				else unsent = true;
+			});
+		}
 	};
 
 	/** Only removals are sent (see `edit/pivot-redraw.ts`); a peer that may not write sends none. */
@@ -379,6 +414,11 @@ export function bindWorkbookSession(
 
 	const settle = (): void => {
 		if (disposed) return;
+		const preparing = settled ? undefined : drawingShareState.kit?.prepare(workbook);
+		if (preparing) {
+			void preparing.then(settle).catch((error: unknown) => options.onError?.(error));
+			return;
+		}
 		const recovering = missingSheet;
 		if (!ensureVisibleSheet()) {
 			waiting = !settled;
@@ -391,8 +431,10 @@ export function bindWorkbookSession(
 			waiting = !settled && earlierWriter();
 			if (waiting) return;
 			write({ kind: 'all' }, XLSX_SYNC_ORIGIN);
-		} else if (!settled || recovering) apply(true);
-		else if (unsent && host.canWrite()) write({ kind: 'all' }, XLSX_SYNC_ORIGIN);
+		} else if (!settled || recovering) {
+			apply(true);
+			if (unreadable) return;
+		} else if (unsent && host.canWrite()) write({ kind: 'all' }, XLSX_SYNC_ORIGIN);
 		else if (host.canWrite()) begin();
 		settled = true;
 		waiting = false;
@@ -450,6 +492,7 @@ export function bindWorkbookSession(
 		}
 		const kind = transaction.origin === undoManager ? (replaying ?? 'undo') : 'remote';
 		apply(false, kind, transaction);
+		if (unreadable) settle();
 	};
 	doc.on('afterTransaction', afterTransaction);
 
@@ -518,6 +561,7 @@ export function bindWorkbookSession(
 		disposed = true;
 		releaseSheet();
 		if (missingSheet) setSheetRecoveryPending(workbook, false);
+		setUnreadable(false);
 		releaseView();
 		for (const stop of observers) stop();
 		doc.off('afterTransaction', afterTransaction);
@@ -538,7 +582,7 @@ export function bindWorkbookSession(
 	const replay = (kind: 'undo' | 'redo'): boolean => {
 		const from = kind === 'undo' ? 'undoStack' : 'redoStack';
 		const stack = undoManager[from];
-		if (disposed || missingSheet || !stack.length) return false;
+		if (disposed || missingSheet || unreadable || !stack.length) return false;
 		const other = kind === 'undo' ? undoManager.redoStack : undoManager.undoStack;
 		const last = other.at(-1);
 		replaying = kind;

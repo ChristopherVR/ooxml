@@ -98,6 +98,7 @@ export function objectDetails(
 }
 
 const OBJECTS: AssetKind<EmbeddedDocumentObject, ObjectInfo> = {
+	kind: 'embeddedObject',
 	details: objectDetails,
 	isInfo,
 	accepts: (bytes, { extension }): bytes is Uint8Array => accepts(bytes, extension),

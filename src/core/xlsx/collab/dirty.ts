@@ -15,6 +15,8 @@ export interface SheetDirty {
 	cells: Set<string>;
 	/** Object-list parts (comments, rules, tables, charts, ...) that changed. */
 	parts: Set<string>;
+	/** Those of which only the entries that could not be read before are to be read. */
+	unread: Set<string>;
 }
 
 export interface Dirty {
@@ -66,6 +68,7 @@ export function sheetDirty(dirty: Dirty, key: string): SheetDirty {
 			settings: false,
 			cells: new Set(),
 			parts: new Set(),
+			unread: new Set(),
 		};
 		dirty.sheets.set(key, entry);
 	}

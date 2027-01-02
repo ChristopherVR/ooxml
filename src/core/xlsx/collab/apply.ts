@@ -147,16 +147,23 @@ export function applyShared(
 			structural = true;
 			sheetsTouched.add(index);
 		}
+		const unread = (name: ListPart): boolean =>
+			!full && part.unread.has(name) && !part.parts.has(name);
 		const wants = (name: ListPart): boolean =>
 			shares(shared, stampOf(name)) &&
 			(full ||
 				part.parts.has(name) ||
+				part.unread.has(name) ||
 				// Without a number in `kept` any more, a rule has the one of its entry again.
 				(name === 'rules' && part.settings) ||
 				// What embedded documents take of their limit is not left for 3D models.
 				(name === 'models' && part.parts.has('objects')));
 		if (wants('pivots')) reports = true;
-		const host = { ...partHost(shared, keys, key, pictures, refuse), ...(unsent && { unsent }) };
+		const host = {
+			...partHost(shared, keys, key, pictures, refuse),
+			...(unsent && { unsent }),
+			unread,
+		};
 		if (applySheetParts(sheet, host, wants)) sheetsTouched.add(index);
 		if (
 			props &&
@@ -252,7 +259,7 @@ export function applyShared(
 	}
 	for (const [key, index] of indexOf) {
 		const part = dirty.sheets.get(key);
-		const lists = [...(part?.parts ?? [])];
+		const lists = [...(part?.parts ?? []), ...(part?.unread ?? [])];
 		const drawn = lists.some((list) => list === 'stack' || isDrawnList(list));
 		const sheet = workbook.sheets[index]!;
 		if (!sheet.carriedSheet && (dirty.all || part?.full || added.has(key) || slicers || drawn))

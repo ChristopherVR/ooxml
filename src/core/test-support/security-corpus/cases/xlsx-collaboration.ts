@@ -5,6 +5,7 @@ import { bindWorkbookSession, type WorkbookCollabHost } from '../../../xlsx/coll
 import { sharedWorkbook } from '../../../xlsx/collab/schema';
 import { createEditSession } from '../../../xlsx/edit/session';
 import { loadXlsx } from '../../../xlsx/read/index';
+import { loadSharedDrawings } from '../../../xlsx/share/late';
 import { createWorkbook } from '../../../xlsx/workbook';
 import { saveXlsx } from '../../../xlsx/write/index';
 import type { SecurityCase } from '../case';
@@ -358,5 +359,41 @@ export const cases: readonly SecurityCase[] = [
 			};
 		},
 		expected: { errors: 0, caption: 'Total', first: 'Fruit', typed: 'mine' },
+	},
+	{
+		name: 'one drawing of a room never keeps the cells from being read, nor empties the room',
+		limits: { ms: 5_000, heapMb: 256 },
+		async run() {
+			const doc = new Y.Doc();
+			const author = createEditSession(createWorkbook({ sheets: ['Sheet1'] }));
+			for (let row = 0; row < 5; row++) author.setCellValue(0, row, 0, row);
+			bindWorkbookSession(hostOf(doc), author);
+			const { sheets, parts } = sharedWorkbook(doc);
+			const [sheet] = [...sheets.keys()];
+			const from = { row: 1, col: 1, rowOffset: 0, colOffset: 0 };
+			doc.transact(() => {
+				parts.linked.set(`${sheet}/x`, {
+					kind: 'linked',
+					url: 'https://pictures.test/a.png',
+					id: ['cNvPr', { name: 'A', descr: 'see xmlns:xdr= here' }],
+					look: ['spPr', 0],
+				});
+				parts.linked.set(`${sheet}/x@`, { i: 0, a: { from, ext: { cx: 9525, cy: 9525 } } });
+			});
+			await loadSharedDrawings();
+			const other = new Y.Doc();
+			Y.applyUpdate(other, Y.encodeStateAsUpdate(doc));
+			const joiner = createEditSession(createWorkbook({ sheets: ['Sheet1'] }));
+			const errors: unknown[] = [];
+			bindWorkbookSession(hostOf(other), joiner, { onError: (error) => errors.push(error) });
+			joiner.insertRows(0, 0, 1);
+			Y.applyUpdate(doc, Y.encodeStateAsUpdate(other, Y.encodeStateVector(doc)));
+			return {
+				errors: errors.length,
+				drawings: joiner.workbook.sheets[0]!.drawings.length,
+				cells: [1, 2, 3, 4, 5].map((row) => getCell(author.workbook.sheets[0]!, row, 0)?.value),
+			};
+		},
+		expected: { errors: 0, drawings: 1, cells: [0, 1, 2, 3, 4] },
 	},
 ];

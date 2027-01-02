@@ -69,6 +69,15 @@ function reader(book: Workbook, scope: number) {
 	};
 	return { read, target, resolve };
 }
+/** Whether the cells that `formula` names are there: its sheet or its name can be gone. */
+export function hasChartExSource(book: Workbook, scope: number, formula: string): boolean {
+	try {
+		reader(book, scope).target(formula);
+		return true;
+	} catch {
+		return false;
+	}
+}
 /** Makes `space` the model of `chart`, with what the painter needs of it. */
 export function showChartEx(chart: UnsupportedDrawingObject, space: ChartExSpace): void {
 	const { layoutId, summary } = chartExSummaryFromModel(space);

@@ -11,9 +11,10 @@ export { sharedPictureAccepted } from '../media-part';
 export {
 	OBJECT_UPDATE_PENDING,
 	OBJECT_UPDATE_REFUSED,
+	sharedChartExAccepted,
 	sharedObjectAccepted,
 } from '../share/asset-limit';
-export { sharedChartExAccepted } from '../share/chart-ex-share';
+export { loadSharedDrawings } from '../share/late';
 export { canReorderGroupChild, type GroupPath } from '../edit/group-order';
 export {
 	canHideDrawing,

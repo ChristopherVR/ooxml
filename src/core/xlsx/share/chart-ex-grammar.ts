@@ -2,17 +2,15 @@
 // `shape-grammar.ts` and without their prefix. The fills, lines and texts in them follow the rules of
 // DrawingML there. What is not here stays with its peer: the workbook of a chart of another file,
 // map outlines, colour mapping, format overrides, print settings, drawn shapes and extensions.
-import { isReference } from './checks';
-
 const NUMBER = /^-?(?:\d{1,20}(?:\.\d{0,20})?|\.\d{1,20})(?:e[+-]?\d{1,3})?$/i;
 
-export const CHART_EX_TYPES: Readonly<Record<string, (value: string) => boolean>> = {
-	n: (value) => NUMBER.test(value),
-	N: (value) => value === 'auto' || NUMBER.test(value),
-	c: (value) => /^\d{1,7}$/.test(value),
+export const chartExTypes = (isReference: (value: string) => boolean) => ({
+	n: (value: string) => NUMBER.test(value),
+	N: (value: string) => value === 'auto' || NUMBER.test(value),
+	c: (value: string) => /^\d{1,7}$/.test(value),
 	// A range or a name of this workbook: nothing that another program would be asked for.
 	R: isReference,
-};
+});
 
 /** Elements that hold what a DrawingML element does. */
 export const CHART_EX_LIKE = {

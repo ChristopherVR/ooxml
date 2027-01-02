@@ -72,6 +72,7 @@ interface StoredFiles {
 export type AssetDetails<I> = { info: I; bytes: Uint8Array };
 
 export interface AssetKind<T extends AssetDrawing, I extends AssetInfo> {
+	kind: T['kind'];
 	details: (workbook: Workbook, drawing: T) => AssetDetails<I> | undefined;
 	isInfo: (raw: unknown) => raw is I;
 	accepts: (bytes: Uint8Array | undefined, info: I) => bytes is Uint8Array;
@@ -164,6 +165,15 @@ export function assetSpec<T extends AssetDrawing, I extends AssetInfo>(
 		const { file, preview, ...info } = raw;
 		return isHash(file) && isHash(preview) && kind.isInfo(info);
 	};
+	/** What a room has of a drawing with these details. */
+	const entryOf = (drawing: T, { info, bytes }: AssetDetails<I>) => {
+		const preview = media.hashOfPart(drawing.previewPartName, drawing.previewContentType);
+		if (!preview) return undefined;
+		// PlacedStore appends the anchor on read. Match its field order so two copies of
+		// the same file in an older room agree on the item's exact serialized identity.
+		const { anchor, ...rest } = structuredClone(info);
+		return { ...rest, file: media.hashOfDocument(bytes), preview, anchor };
+	};
 	const spec: PartSpec<T> = {
 		admit: (raw, local) => {
 			if (!incoming.limit) spec.overLimit = true;
@@ -197,12 +207,25 @@ export function assetSpec<T extends AssetDrawing, I extends AssetInfo>(
 				return undefined;
 			}
 			offered.add(drawing);
-			const preview = media.hashOfPart(drawing.previewPartName, drawing.previewContentType);
-			if (!preview) return undefined;
-			// PlacedStore appends the anchor on read. Match its field order so two copies of
-			// the same file in an older room agree on the item's exact serialized identity.
-			const { anchor, ...info } = structuredClone(entry.info);
-			return { ...info, file: media.hashOfDocument(entry.bytes), preview, anchor };
+			return entryOf(drawing, entry);
+		},
+		twin: (raw) => {
+			const ready = prepared.get(raw);
+			if (!ready) return undefined;
+			const { anchor } = ready.entry;
+			const copies = (used.sheet.drawings as T[]).filter((item) => {
+				if (item.kind !== kind.kind || !item.localOnly) return false;
+				const { localOnly: _, ...free } = item;
+				const details = kind.details(workbook, free as T);
+				const mine = details && entryOf(item, details);
+				return mine && sameJson({ ...mine, anchor }, ready.entry);
+			});
+			const found = copies.find((item) => sameJson(item.anchor, anchor)) ?? copies[0];
+			if (!found) return undefined;
+			delete found.localOnly;
+			found.anchor = structuredClone(anchor);
+			offered.add(found);
+			return found;
 		},
 		decode: (raw, _refuse, local) => {
 			const ready = prepared.get(raw);

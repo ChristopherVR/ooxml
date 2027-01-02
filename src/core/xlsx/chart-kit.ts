@@ -4,13 +4,14 @@
 // reads and saves workbooks does not carry it. A workbook without a chart never loads the engine.
 // It registers itself when it is evaluated, so a bundle that imports it statically has it at once.
 import { parseChartExSpace } from '../chart/ex/parse';
+import { writeChartExSpace } from '../chart/ex/write';
 import { parseChartSpace } from '../chart/parse-space';
 import { categorySource, numberSource } from '../chart/edit/series-data';
 import { chartPointLabelWithText } from '../chart/edit/point-label-text';
 import { chartExSummaryFromModel } from '../chart/render/summary-from-chartex';
 import { registerEngineKit } from './engine-registry';
 import { chartEngineState } from './engine-state';
-import { addChartEx, editChartEx } from './edit/chart-ex';
+import { addChartEx, editChartEx, hasChartExSource, showChartEx } from './edit/chart-ex';
 import { rewriteChartSpaceReferences } from './edit/chart-space-series';
 import { chartColorPalettePatch } from './edit/chart-colors';
 import {
@@ -29,9 +30,9 @@ import {
 } from './edit/pivot-charts';
 import { chartObjectFromSpace, parseChart } from './read/chart';
 import { readChartPaletteId, readChartStylePart } from './read/chart-colors';
-import { chartExSpec } from './share/chart-ex-codec';
 import { chartWithCurrentCaches } from './write/chart-cache';
 import {
+	chartExFrameXml,
 	writeChart,
 	writeChartExSpaceOverSource,
 	writeInsertedChartEx,
@@ -75,8 +76,11 @@ export const XLSX_CHART_KIT = {
 	writeSharedChartEx,
 	writeChartExSpaceOverSource,
 	chartWithCurrentCaches,
-	// Shared workbooks.
-	chartExSpec,
+	// Shared workbooks (`share/chart-ex-share.ts`).
+	chartExFrameXml,
+	hasChartExSource,
+	showChartEx,
+	writeChartExSpace,
 };
 
 export type XlsxChartKit = typeof XLSX_CHART_KIT;

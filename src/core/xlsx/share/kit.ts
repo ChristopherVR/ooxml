@@ -5,14 +5,12 @@ import type { PartSpec } from '../collab/keyed';
 import { drawingShareState } from './state';
 import { registerEngineKit } from '../engine-registry';
 import type { DrawingObject, Worksheet } from '../model';
-import { chartExSpec, isChartEx, pendingChartEx } from './chart-ex-share';
 import { controlSpec, isControl } from './control-share';
 import { diagramSpec, isDiagram, pendingDiagrams } from './diagram-share';
 import type { AssetCodecs } from './asset-share';
-import type { KitList } from './drawn';
+import { drawnListOf, type KitList, type LateList } from './drawn';
+import { lateSpec, pendingLate, prepareLate } from './late';
 import type { ShapeCodecs } from './shape-node';
-import { isLinkedPicture, linkedSpec } from './linked-share';
-import { isModel, modelSpec } from './model-share';
 import { isObjectDrawing, objectSpec } from './object-share';
 import { isShapeDrawing, settleTurns, shapeSpec } from './shape-share';
 import { applyLook, noteLook, startLook, writeLook } from './look';
@@ -30,20 +28,27 @@ const list = <T extends DrawingObject>(
 	spec: (codecs: ShapeCodecs & AssetCodecs) => PartSpec<T>,
 ): DrawingList => ({ is, spec: spec as unknown as DrawingList['spec'] });
 
+const late = (name: LateList): DrawingList => ({
+	is: (drawing) => drawnListOf(drawing) === name,
+	spec: (codecs) => lateSpec(name, codecs),
+});
+
 const LISTS: Record<KitList, DrawingList> = {
 	shapes: list(isShapeDrawing, shapeSpec),
 	controls: list(isControl, controlSpec),
 	diagrams: list(isDiagram, diagramSpec),
 	objects: list(isObjectDrawing, objectSpec),
-	models: list(isModel, modelSpec),
-	linked: list(isLinkedPicture, linkedSpec),
-	chartex: list(isChartEx, chartExSpec),
+	models: late('models'),
+	linked: late('linked'),
+	chartex: late('chartex'),
 };
 
 /** What is loading before the entries of a list can be read, after which the room is read again. */
 const PENDING: Partial<Record<KitList, () => Promise<boolean> | undefined>> = {
 	diagrams: pendingDiagrams,
-	chartex: pendingChartEx,
+	models: pendingLate('models'),
+	linked: pendingLate('linked'),
+	chartex: pendingLate('chartex'),
 };
 
 const DRAWING_SHARE_KIT = {
@@ -57,6 +62,7 @@ const DRAWING_SHARE_KIT = {
 	applyNamedStyles,
 	canGroup,
 	noteLook,
+	prepare: prepareLate,
 	pending: (list: string) => PENDING[list as KitList]?.(),
 	startLook,
 	writeLook,

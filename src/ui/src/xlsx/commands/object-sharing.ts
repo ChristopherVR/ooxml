@@ -21,7 +21,7 @@ export function warnLocalObject(
 	if (!book || !ctx.isCollaborating?.()) return false;
 	const shared =
 		object.kind === 'unsupported'
-			? sharedChartExAccepted(object)
+			? sharedChartExAccepted(book, object)
 			: sharedObjectAccepted(book, object);
 	if (shared) return false;
 	ctx.toast(ctx.t('This object is only on this device. Collaborators do not see it.'), 'warning');

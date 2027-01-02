@@ -1,14 +1,17 @@
 import JSZip from 'jszip';
-import { expect, it } from 'vitest';
+import { beforeAll, expect, it } from 'vitest';
 import { encodePng } from '../../drawingml/raster-encode';
 import { createEditSession } from '../edit/session';
 import { pictureAnchorAt } from '../layout/anchors';
 import type { UnsupportedDrawingObject } from '../model';
 import { loadXlsx } from '../read/index';
+import { loadSharedDrawings } from '../share/late';
 import { createWorkbook } from '../workbook';
 import { saveXlsx } from '../write/index';
 import { sharedWorkbook } from './schema';
 import { type Peer, peer, sync } from './test-support/peers';
+
+beforeAll(loadSharedDrawings);
 
 const url = 'https://pictures.example/logo.png?a=1&b=2';
 const moved = pictureAnchorAt({ row: 8, col: 6 }, 280, 160);
@@ -80,6 +83,26 @@ it('moves, hides, deletes and restores a linked picture for everybody, keeping i
 	expect(back.sheets[0]!.drawings[0]).toMatchObject({ hidden: true, linkedPicture: { url } });
 	expect([...a.errors, ...b.errors]).toEqual([]);
 });
+
+it.each(['see xmlns:xdr= here', 'see r:link= here', "see r:embed='rId1' here", 'see r:id= here'])(
+	'shares and saves a picture whose alternative text is "%s"',
+	async (text) => {
+		const source = await linked();
+		const picture = source.sheets[0]!.drawings[0] as UnsupportedDrawingObject;
+		picture.sourceXml = picture.sourceXml!.replace(/(<xdr:cNvPr )/, `$1title="${text}" `);
+		const a = peer(source, undefined, 1);
+		a.edit.setCellValue(0, 0, 0, 'kept');
+		const b = peer(createWorkbook(), a, 2);
+		b.edit.insertRows(0, 0, 1);
+		sync(a, b);
+		for (const p of [a, b]) {
+			expect(p.edit.workbook.sheets[0]!.rows.get(1)?.get(0)?.value).toBe('kept');
+			const back = await loadXlsx(await saveXlsx(p.edit.workbook));
+			expect(back.sheets[0]!.drawings[0]).toMatchObject({ linkedPicture: { url } });
+			expect([...p.errors, ...p.leftOut]).toEqual([]);
+		}
+	},
+);
 
 it.each([
 	['a script', { url: 'javascript:alert(1)' }],

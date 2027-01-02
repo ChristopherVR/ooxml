@@ -1,18 +1,22 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import JSZip from 'jszip';
-import { expect, it } from 'vitest';
+import * as Y from 'yjs';
+import { beforeAll, expect, it } from 'vitest';
 import { setChartExLegend, setChartExTitle } from '../../chart';
 import { FULL } from '../../chart/ex/test-support/full-part';
 import { loadXlsxChartEngine } from '../chart-engine';
 import { createEditSession } from '../edit/session';
 import { pictureAnchorAt } from '../layout/anchors';
 import { loadXlsx } from '../read/index';
+import { loadSharedDrawings } from '../share/late';
 import { buildChartEx } from '../ui/dialogs/insert-chart-ex-model';
 import { createWorkbook } from '../workbook';
 import { saveXlsx } from '../write/index';
 import { sharedWorkbook } from './schema';
 import { type Peer, peer, sync } from './test-support/peers';
+
+beforeAll(() => Promise.all([loadSharedDrawings(), loadXlsxChartEngine()]));
 
 const PART = 'xl/charts/chartEx1.xml';
 const EXT = '<cx:extLst><cx:ext uri="{A}"><x:keep xmlns:x="urn:x" v="1"/></cx:ext></cx:extLst>';
@@ -136,17 +140,110 @@ it("keeps the author's parts and extensions through another person's edit and it
 	expect([...a.errors, ...b.errors, ...a.leftOut, ...b.leftOut]).toEqual([]);
 });
 
-it('shares a chart that was inserted here, which either side can edit and save', async () => {
-	await loadXlsxChartEngine();
+const range = { start: { row: 0, col: 0 }, end: { row: 2, col: 1 } };
+/** A workbook with the cells of a small chart. */
+function figures() {
 	const book = createWorkbook();
 	const edit = createEditSession(book);
 	['Start', 'Up', 'Down'].forEach((label, row) => {
 		edit.setCellValue(0, row, 0, label);
 		edit.setCellValue(0, row, 1, row + 3);
 	});
+	return { book, edit };
+}
+
+it('gives a new chart no part of the one of the same name that was deleted with it', async () => {
+	const { book, edit } = figures();
+	edit.addChartEx(0, buildChartEx(book, 0, range, 'funnel'));
+	const zip = await JSZip.loadAsync(await saveXlsx(book));
+	const frames = 'xl/drawings/drawing1.xml';
+	zip.file(
+		frames,
+		(await zip.file(frames)!.async('string')).replace(/name="Chart[^"]*"/, 'name="Chart"'),
+	);
+	const file = await zip.generateAsync({ type: 'uint8array' });
+	const a = peer(await loadXlsx(file), undefined, 1);
+	const b = peer(await loadXlsx(file), a, 2);
+	const c = peer(await loadXlsx(file), a, 3);
+	b.edit.deleteDrawing(0, 0);
+	c.edit.addChartEx(0, buildChartEx(c.edit.workbook, 0, range, 'waterfall'));
+	const both = new Y.Doc();
+	for (const p of [b, c]) Y.applyUpdate(both, Y.encodeStateAsUpdate(p.doc));
+	Y.applyUpdate(a.doc, Y.encodeStateAsUpdate(both, Y.encodeStateVector(a.doc)));
+	expect(charts(a).map((d) => [d.description, d.chartExPartName])).toEqual([
+		['chart (waterfall)', undefined],
+	]);
+	b.room.undo();
+	sync(a, b, c);
+	expect(charts(a).map((d) => [d.description, d.chartExPartName])).toEqual([
+		['chart (funnel)', PART],
+		['chart (waterfall)', undefined],
+	]);
+	const saved = await saveXlsx(a.edit.workbook);
+	const xml = await (await JSZip.loadAsync(saved)).file(frames)!.async('string');
+	const ids = [...xml.matchAll(/<xdr:cNvPr [^>]*?\bid="(\d+)"/g)].map((match) => match[1]);
+	expect(new Set(ids).size).toBe(2);
+	expect((await loadXlsx(saved)).sheets[0]!.drawings).toMatchObject([
+		{ description: 'chart (funnel)' },
+		{ description: 'chart (waterfall)' },
+	]);
+});
+
+it.each([
+	['a sheet that was deleted', '#REF!'],
+	['a name that is gone', 'Gone'],
+])("keeps the author's values of %s through another person's edit", async (_label, formula) => {
+	const level = '<cx:lvl ptCount="1"><cx:pt idx="0">5</cx:pt></cx:lvl>';
+	const a = peer(
+		await families((xml) =>
+			xml
+				.replace(/_xlchart\.v1\.\d+/g, formula)
+				.replace(/(<cx:numDim [^>]*>)(<cx:f[^>]*>[^<]*<\/cx:f>)/g, `$1$2${level}`),
+		),
+		undefined,
+		1,
+	);
+	const points = (p: Peer) =>
+		charts(p)[0]!.space.chartData.data.flatMap((data) =>
+			data.dimensions.filter((d) => d.type === 'val').map((d) => d.levels[0]?.points.length),
+		);
+	const before = points(a);
+	expect(before).toContain(1);
+	const b = peer(createWorkbook(), a, 2);
+	expect(points(b)).toEqual(before);
+	b.edit.editChartEx(0, charts(b)[0]!.index, (space) => setChartExTitle(space, 'From B'));
+	sync(a, b);
+	expect(charts(a)[0]).toMatchObject({
+		chartExPartName: PART,
+		space: { title: { tx: { rich: { text: 'From B' } } } },
+	});
+	expect(points(a)).toEqual(before);
+	expect([...a.errors, ...b.errors, ...b.leftOut]).toEqual([]);
+});
+
+it('describes a chart without series, and one named like markup', () => {
+	const { book, edit } = figures();
+	const chart = buildChartEx(book, 0, range, 'funnel');
+	const { plotArea } = chart.chartExSpace;
+	edit.addChartEx(0, {
+		...chart,
+		chartExSpace: { ...chart.chartExSpace, plotArea: { ...plotArea, series: [] } },
+	});
+	const a = peer(book, undefined, 1);
+	const key = [...entries(a).keys()].find((name) => !name.endsWith('@'))!;
+	entries(a).set(key, {
+		...(entries(a).get(key) as object),
+		id: ['cNvPr', { name: 'a xmlns:xdr= b' }],
+	});
+	const b = peer(createWorkbook(), a, 2);
+	expect(charts(b).map((d) => d.description)).toEqual(['chart (newer type)']);
+	expect([...b.errors, ...b.leftOut]).toEqual([]);
+});
+
+it('shares a chart that was inserted here, which either side can edit and save', async () => {
+	const { book } = figures();
 	const a = peer(book, undefined, 1);
 	const b = peer(createWorkbook(), a, 2);
-	const range = { start: { row: 0, col: 0 }, end: { row: 2, col: 1 } };
 	a.edit.addChartEx(0, buildChartEx(book, 0, range, 'funnel'));
 	sync(a, b);
 	b.edit.editChartEx(0, 0, (space) => setChartExTitle(space, 'From B'));

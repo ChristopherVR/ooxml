@@ -66,6 +66,8 @@ export interface PartSpec<T extends object> {
 	adopt?: (decoded: T, local: T | undefined) => void;
 	/** An item that comes back (an undone delete) is adopted from the one it was here. */
 	recall?: boolean;
+	/** The item that this peer kept to itself while it could not read the entry, now the entry's. */
+	twin?: (raw: unknown) => T | undefined;
 }
 
 /** The name of an encoded item, as its natural key. */
@@ -451,6 +453,7 @@ export function writeKeyed<T extends object>(
 /**
  * The items of `map` in order, reusing the objects of `local` that still match; undefined when
  * unchanged. Items the room says nothing about stay, last: those it cannot carry and those in `own`.
+ * With `unread` only the entries without an item here are read, and `local` stays as it is.
  */
 export function readKeyed<T extends object>(
 	map: KeyedStore,
@@ -459,9 +462,11 @@ export function readKeyed<T extends object>(
 	spec: PartSpec<T>,
 	refuse?: RefuseValue,
 	own?: ReadonlySet<unknown>,
+	unread = false,
 ): T[] | undefined {
 	const entries = [...map.entries()]
 		.filter((pair): pair is [string, Entry] => isEntry(pair[1]))
+		.filter(([key]) => !unread || !ids.byKey.has(key))
 		.sort((a, b) => a[1].i - b[1].i || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
 	const held = new Set(entries.map(([key]) => ids.byKey.get(key)));
 	const unclaimed = new Set<T>(local);
@@ -478,12 +483,13 @@ export function readKeyed<T extends object>(
 		loose = new Map();
 		for (const item of local) {
 			// One with an entry of its own is not another that looks the same.
-			if (held.has(item)) continue;
+			if (held.has(item) || (unread && ids.byItem.has(item))) continue;
 			const encoded = encode(item);
 			if (encoded === undefined) continue;
 			push(exact, textOf(spec, encoded), item);
-			// As in `writeKeyed`.
-			const nat = own?.has(item) && 'anchor' in item ? undefined : naturalOf(spec, encoded);
+			// As in `writeKeyed`. One whose entry was just deleted is no other of the same name either.
+			const isOther = own?.has(item) ? 'anchor' in item : spec.recall && ids.byItem.has(item);
+			const nat = isOther ? undefined : naturalOf(spec, encoded);
 			if (nat !== undefined) push(loose, nat, item);
 		}
 	};
@@ -496,13 +502,14 @@ export function readKeyed<T extends object>(
 	};
 	const next: T[] = [];
 	const keep = new Map<string, T>();
-	ids.incomplete.clear();
-	for (const [key, entry] of entries) {
+	if (!unread) ids.incomplete.clear();
+	const read = (key: string, entry: Entry): void => {
 		let counterpart = ids.byKey.get(key) as T | undefined;
 		if (counterpart && !unclaimed.has(counterpart)) counterpart = undefined;
-		const recalled = spec.recall
-			? ((ids.byKey.get(key) ?? ids.gone.get(key)) as T | undefined)
-			: undefined;
+		const former = spec.recall ? (ids.byKey.get(key) ?? ids.gone.get(key)) : undefined;
+		// What it was here can be the item of an equal entry by now.
+		const recalled =
+			former && ids.byItem.get(former) === key ? (former as T | undefined) : undefined;
 		const admitted = spec.admit?.(entry.d, counterpart ?? recalled);
 		if (admitted !== undefined && admitted !== true) {
 			refuse?.('entry');
@@ -515,15 +522,16 @@ export function readKeyed<T extends object>(
 				keep.set(key, admitted);
 				next.push(admitted);
 			}
-			continue;
+			return;
 		}
 		if (!counterpart) {
 			index();
-			const nat = naturalOf(spec, entry.d);
+			const nat = unread ? undefined : naturalOf(spec, entry.d);
 			counterpart =
 				claim(exact?.get(textOf(spec, entry.d))) ??
 				claim(nat === undefined ? undefined : loose?.get(nat));
 		}
+		counterpart ??= spec.twin?.(entry.d);
 		let item: T | undefined;
 		if (
 			counterpart &&
@@ -536,15 +544,27 @@ export function readKeyed<T extends object>(
 			item = spec.decode(entry.d, refuse, localItem);
 			if (!item) {
 				refuse?.('entry');
-				continue;
+				return;
 			}
 			spec.adopt?.(item, localItem);
 		}
 		if (counterpart) unclaimed.delete(counterpart);
 		keep.set(key, item);
 		next.push(item);
+	};
+	for (const [key, entry] of entries)
+		try {
+			read(key, entry);
+		} catch {
+			// What a check missed must not keep the rest of the workbook from being read.
+			refuse?.('entry');
+		}
+	ids.overLimit = spec.overLimit === true || (unread && ids.overLimit);
+	if (unread) {
+		for (const [key, item] of keep) ids.set(item, key);
+		const added = next.filter((item) => !local.includes(item));
+		return added.length ? [...local, ...added] : undefined;
 	}
-	ids.overLimit = spec.overLimit === true;
 	if (spec.recall) for (const [key, item] of ids.byKey) if (!keep.has(key)) ids.gone.set(key, item);
 	ids.byKey.clear();
 	for (const [key, item] of keep) ids.set(item, key);

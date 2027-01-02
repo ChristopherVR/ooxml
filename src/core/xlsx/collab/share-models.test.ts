@@ -1,15 +1,18 @@
 import { createHash } from 'node:crypto';
-import { expect, it } from 'vitest';
+import { beforeAll, expect, it } from 'vitest';
 import { encodePng } from '../../drawingml/raster-encode';
 import { officeObjectFormat } from '../../office-object/index';
 import { pictureAnchorAt } from '../layout/anchors';
 import type { Model3DObject, Workbook } from '../model';
 import { loadXlsx } from '../read/index';
 import { sharedObjectAccepted } from '../share/asset-limit';
+import { loadSharedDrawings } from '../share/late';
 import { createWorkbook } from '../workbook';
 import { saveXlsx } from '../write/index';
 import { sharedWorkbook } from './schema';
 import { type Peer, peer, sync } from './test-support/peers';
+
+beforeAll(loadSharedDrawings);
 
 const preview = encodePng(2, 1, Uint8Array.of(200, 50, 50, 50, 50, 200));
 const anchor = pictureAnchorAt({ row: 2, col: 3 }, 180, 120);
@@ -105,6 +108,37 @@ it('counts embedded documents and 3D models in one limit per sheet', async () =>
 		'embeddedObject',
 	]);
 	expect([...a.errors, ...b.errors, ...b.leftOut]).toEqual([]);
+});
+
+it('shows a model that was only here once, when space for its entry comes free', async () => {
+	const seed = peer(createWorkbook());
+	const large = glb({}, 12 * MiB);
+	for (const name of ['One', 'Two', 'Three']) insert(seed, large, name);
+	const file = await saveXlsx(seed.edit.workbook);
+	const a = peer(await loadXlsx(file), undefined, 1);
+	const { models: map } = sharedWorkbook(a.doc).parts;
+	// Someone with more space shares the third one too.
+	const key = [...map.keys()].find((name) => !/[@+]$/.test(name))!;
+	const third = `${key.split('/')[0]}/third`;
+	a.doc.transact(() => {
+		map.set(third, { ...(map.get(key) as object), name: 'Three' });
+		map.set(`${third}@`, { ...(map.get(`${key}@`) as object), i: 9 });
+		map.set(`${third}+`, true);
+	});
+	const b = peer(await loadXlsx(file), a, 2);
+	expect(models(b).map((d) => [d.name, d.localOnly])).toEqual([
+		['One', undefined],
+		['Two', undefined],
+		['Three', true],
+	]);
+	a.edit.deleteDrawing(0, 0);
+	sync(a, b);
+	for (const p of [a, b])
+		expect(models(p).map((d) => [d.name, d.localOnly])).toEqual([
+			['Two', undefined],
+			['Three', undefined],
+		]);
+	expect([...a.errors, ...b.errors]).toEqual([]);
 });
 
 it('leaves out an entry whose file, scale or fields are not those of a model', () => {

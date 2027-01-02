@@ -19,7 +19,7 @@ import { writeCopiedChartPart } from './chart-copy';
 import { relativePartTarget as relativeTarget } from '../../opc/clone-part-graph';
 import type { PackageWriter } from './package-writer';
 
-export { writeInsertedChartEx, writeSharedChartEx } from './chart-ex';
+export { chartExFrameXml, writeInsertedChartEx, writeSharedChartEx } from './chart-ex';
 export { writeChartExSpaceOverSource };
 
 /**

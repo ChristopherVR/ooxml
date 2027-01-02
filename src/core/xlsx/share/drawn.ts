@@ -14,6 +14,10 @@ export const KIT_LISTS = [
 ] as const;
 export type KitList = (typeof KIT_LISTS)[number];
 
+/** Those of them whose code loads with the first of their drawings (`late.ts`). */
+export const LATE_LISTS = ['models', 'linked', 'chartex'] as const;
+export type LateList = (typeof LATE_LISTS)[number];
+
 /** The lists of files in one limit: what does not fit beside the first is of the second. */
 export const FILE_LISTS = ['objects', 'models'] as const;
 

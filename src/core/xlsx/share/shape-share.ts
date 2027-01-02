@@ -258,9 +258,12 @@ function keepMarkup(
 	return { ...decoded, shape: { ...read, sourceShapeXml: buildXml(element) } };
 }
 
+/** The declaration in the first tag only: a name or an alternative text can look like one. */
+const DECLARED = /^<[^\s/>]+(?:\s+(?!xmlns:xdr=)[^\s=/>]+="[^"]*")*\s+xmlns:xdr=/;
+
 /** Markup of a new shape uses the prefixes of the drawing it goes into. */
 export const own = (xml: string): string =>
-	xml.includes('xmlns:xdr=')
+	DECLARED.test(xml)
 		? xml
 		: xml.replace(/^<([\w:]+)/, `<$1 xmlns:xdr="${NS.xdr}" xmlns:a="${NS.a}"`);
 

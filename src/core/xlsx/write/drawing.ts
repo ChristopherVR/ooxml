@@ -12,7 +12,6 @@ import type {
 	ChartObject,
 	DrawingAnchor,
 	DrawingObject,
-	DrawingPlacement,
 	EmbeddedDocumentObject,
 	ImageObject,
 	ThemePalette,
@@ -42,26 +41,17 @@ import { droppedSmartArtDrawings, isRewrittenSmartArt } from './smart-art-rewrit
 import { xlsxSmartArtKit } from '../smart-art-engine';
 import { assignedButtonXml, movedControlDrawingXml } from './form-control-anchor';
 import { drawingMacroValue } from '../edit/drawing-macros';
+import { anchorXml, marker } from './drawing-anchor';
 import { drawingShell, patchChartFrame } from './drawing-source';
 
 /** A relationship target from `fromPart` to `toPart` (both package part names). */
 export { relativeTarget };
 
-const marker = (name: string, m: DrawingAnchor['from']) =>
-	`<xdr:${name}><xdr:col>${m.col}</xdr:col><xdr:colOff>${Math.round(m.colOffset)}</xdr:colOff><xdr:row>${m.row}</xdr:row><xdr:rowOff>${Math.round(m.rowOffset)}</xdr:rowOff></xdr:${name}>`;
-
-export function anchorXml(
-	anchor: DrawingAnchor,
-	content: string,
-	editAs?: string,
-	{ locked, printed }: DrawingPlacement = {},
-): string {
-	const client = `<xdr:clientData${locked === false ? ' fLocksWithSheet="0"' : ''}${printed === false ? ' fPrintsWithSheet="0"' : ''}/>`;
-	if (anchor.to)
-		return `<xdr:twoCellAnchor${editAs ? ` editAs="${editAs}"` : ''}>${marker('from', anchor.from)}${marker('to', anchor.to)}${content}${client}</xdr:twoCellAnchor>`;
-	const ext = anchor.ext ?? { cx: 914400, cy: 914400 };
-	return `<xdr:oneCellAnchor>${marker('from', anchor.from)}<xdr:ext cx="${Math.round(ext.cx)}" cy="${Math.round(ext.cy)}"/>${content}${client}</xdr:oneCellAnchor>`;
-}
+/** A relationship id as an attribute of a tag: a name or an alternative text can look like one. */
+const hasRelationship = (xml: string, kinds: string): boolean =>
+	new RegExp(
+		`<[^\\s<>/]+(?:\\s+[^\\s=<>/]+\\s*=\\s*(?:"[^"]*"|'[^']*'))*?\\s+r:(?:${kinds})\\s*=`,
+	).test(xml);
 
 /** Rewrites the position of a kept anchor element to the model's (moved) anchor. */
 function reanchor(xml: string, anchor: DrawingAnchor): string {
@@ -354,7 +344,7 @@ export function writeDrawing(
 			object.kind === 'unsupported' &&
 			object.linkedPicture &&
 			object.sourceXml &&
-			!/\br:(?:link|embed)=/.test(object.sourceXml)
+			!hasRelationship(object.sourceXml, 'link|embed')
 		) {
 			const more = context?.onDemand;
 			if (!more) throw new Error('Cannot save a linked picture without its link.');
@@ -412,7 +402,7 @@ export function writeDrawing(
 			// Without the source drawing's relationships, ids inside the kept XML would dangle.
 			if (
 				object.sourceXml &&
-				(sourceDrawing || !/\br:(?:id|embed|link|pict)\s*=/.test(object.sourceXml))
+				(sourceDrawing || !hasRelationship(object.sourceXml, 'id|embed|link|pict'))
 			)
 				return reanchor(
 					object.kind === 'unsupported' && object.shape && object.shapeEdit

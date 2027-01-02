@@ -15,6 +15,13 @@ function model(json: string): Uint8Array {
 	return result;
 }
 
+test('refuses JSON with more values than a model has before reading it', () => {
+	const json = (count: number) =>
+		model(`{"asset":{"version":"2.0"},"x":[${'{},'.repeat(count)}{}]}`);
+	expect(isSelfContainedGlb(json(100_000))).toBe(true);
+	expect(isSelfContainedGlb(json(600_000))).toBe(false);
+});
+
 test('admits GLB 2.0 payloads without external references', () => {
 	const valid = model('{"asset":{"version":"2.0"},"buffers":[{"byteLength":16}]}');
 	expect(isSelfContainedGlb(valid)).toBe(true);

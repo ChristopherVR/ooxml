@@ -6,18 +6,30 @@ import type { Workbook } from './model';
 // A per-workbook lease covers the lifetime of each live binding.
 const bindings = sharedWeakMap<Workbook, number>('xlsx.sharedViews.v1');
 const missingSheets = sharedWeakMap<Workbook, number>('xlsx.missingSheets.v1');
+const unreadRooms = sharedWeakMap<Workbook, number>('xlsx.unreadRooms.v1');
 
 export const MISSING_SHEET =
 	'The shared workbook has no visible sheet. Wait for the editor with the remaining sheet to reconnect before editing or saving.';
 
-export function setSheetRecoveryPending(book: Workbook, pending: boolean): void {
-	const count = (missingSheets.get(book) ?? 0) + (pending ? 1 : -1);
-	if (count > 0) missingSheets.set(book, count);
-	else missingSheets.delete(book);
+export const UNREAD_ROOM =
+	'The shared workbook could not be read completely. Leave the shared workbook, or wait for the next change, before editing or saving.';
+
+function hold(holds: WeakMap<Workbook, number>, book: Workbook, pending: boolean): void {
+	const count = (holds.get(book) ?? 0) + (pending ? 1 : -1);
+	if (count > 0) holds.set(book, count);
+	else holds.delete(book);
 }
+
+export const setSheetRecoveryPending = (book: Workbook, pending: boolean): void =>
+	hold(missingSheets, book, pending);
+
+/** While a read of the room has failed, `book` can lack what the others have. */
+export const setRoomUnread = (book: Workbook, pending: boolean): void =>
+	hold(unreadRooms, book, pending);
 
 export function requireSharedSheet(book: Workbook): void {
 	if (missingSheets.has(book)) throw new Error(MISSING_SHEET);
+	if (unreadRooms.has(book)) throw new Error(UNREAD_ROOM);
 }
 
 export function sharingWorkbook(book: Workbook): boolean {

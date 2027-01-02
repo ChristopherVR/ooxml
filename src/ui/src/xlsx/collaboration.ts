@@ -7,6 +7,7 @@ import type { CollabSession, ConnectionStatus } from 'ooxml-core/collab';
 import { pivotOutputMixed } from 'ooxml-core/xlsx';
 import type { CellRange, EditSession, RemoteRange } from 'ooxml-core/xlsx';
 import type { WorkbookBinding, XlsxPresence } from 'ooxml-core/xlsx/collab';
+import { loadSharedDrawings } from 'ooxml-core/xlsx/ui';
 import type { EditHistory, Selection, SelectionModel } from 'ooxml-core/xlsx/ui';
 import { createRoomSession, type CollabRuntime } from './collaboration-session';
 import type { EditorCore } from './editor-core';
@@ -17,8 +18,17 @@ import {
 	type XlsxCollaborationState,
 } from './collaboration-types';
 
-const loadRuntime = (): Promise<CollabRuntime> =>
-	Promise.all([import('ooxml-core/collab'), import('ooxml-core/xlsx/collab')]);
+const loadRuntime = async (): Promise<CollabRuntime> => {
+	// Beforehand, so that a drawing inserted right after joining is sent at once. A room without it
+	// still works: the binding tries again with the first drawing that needs it.
+	const drawings = loadSharedDrawings().catch(() => undefined);
+	const runtime = await Promise.all([
+		import('ooxml-core/collab'),
+		import('ooxml-core/xlsx/collab'),
+	]);
+	await drawings;
+	return runtime;
+};
 
 /** How long another peer has to put a PivotTable right before a notice names it. */
 const MIXED_NOTICE_DELAY = 3000;
