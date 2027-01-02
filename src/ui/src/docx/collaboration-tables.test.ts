@@ -15,6 +15,7 @@ import {
 	executeTableCommand,
 	tableCommandUnavailableReason,
 } from './table-commands';
+import { keepCells } from './table-navigation';
 import { applyColumnMove } from './table-resize-edit';
 
 import {
@@ -261,6 +262,22 @@ for (const [name, pair] of [
 			await agree(both, ['a1|-|b1', '-|-|-', 'a2|-|b2']);
 			press(both.b, 'Mod-z');
 			await agree(both, ['a1|-|b1', 'a2|-|b2']);
+		});
+
+		it.each([
+			['rowBefore', ['-|-', 'Beforea1|b1', 'a2|b2']],
+			['columnBefore', ['-|Beforea1|b1', '-|a2|b2']],
+		] as const)('moves text into the first cell beside a new %s', async (command, rows) => {
+			const both = pair(turned);
+			run(both.b, 'a1', command);
+			type(both.b, '', 'new');
+			caretIn(both.a, 'Before');
+			const { state, dispatch } = viewOf(both.a);
+			const end = state.selection.from + 'Before'.length;
+			dispatch(state.tr.setSelection(TextSelection.create(state.doc, end)));
+			expect(keepCells(1)(viewOf(both.a).state, dispatch)).toBe(true);
+			await agree(both, [rows[0].replace('-', 'new'), ...rows.slice(1)]);
+			expect(viewOf(both.a).state.doc.firstChild!.type.name).toBe('table');
 		});
 
 		it('takes the deleted column of one from the new row of the other', async () => {

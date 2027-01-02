@@ -19,7 +19,8 @@ function trackableMark(doc: Node, node: Node, pos: number, beforeTable = false):
 	return next === node.type || (beforeTable && next?.name === 'table');
 }
 
-function endsSection(doc: Node, node: Node): boolean {
+/** Whether a section ends with the paragraph `node`. */
+export function endsSection(doc: Node, node: Node): boolean {
 	return Boolean(
 		parseLayout(doc.attrs.sections)?.some((section) => section.endsAtBlockId === node.attrs.id),
 	);
@@ -109,8 +110,14 @@ export function trackInsertedParagraphMarks(
 	const tail = $to.depth ? $to.before() : -1;
 	const restoreTail =
 		original?.type === $to.parent.type && tail >= from && !inserted.includes(tail);
-	// Paragraph-level bookmarks cannot be safely assigned to two split fragments.
-	if (restoreTail && original?.attrs.bookmarks?.length) return;
+	// Paragraph-level bookmarks cannot be safely assigned to two split fragments, except around a
+	// table: its rows are tracked, and rejecting them has to join the paragraph again.
+	const dividedByTable = () =>
+		inserted.some((pos) => {
+			const node = expectNode(doc, pos);
+			return doc.resolve(pos + node.nodeSize).nodeAfter?.type.name === 'table';
+		});
+	if (restoreTail && original?.attrs.bookmarks?.length && !dividedByTable()) return;
 	const used = new Set<string>();
 	doc.descendants((node, pos) => {
 		if (node.attrs.id && !inserted.includes(pos)) used.add(String(node.attrs.id));

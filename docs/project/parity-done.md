@@ -3430,8 +3430,12 @@ An item here works within the scope it describes. It is not a claim of Office pa
       joins the paragraph again, and rejecting an inserted row that holds only continued merged cells
       leaves no empty row. As Word 16.0.20625 records it (`Tables.Add`, `FormattedText`, 2027-01-02),
       the break before the table is marked inserted, and it and the rows are accepted or rejected
-      together, in the editor and in `ooxml-core` (`table-tracked-rows.test.ts`,
-      `revision-split-table.test.ts`, `pasted-tables.test.ts`).
+      together, in the editor and in `ooxml-core`, also in a cell and in a paragraph with a bookmark
+      (`table-tracked-rows.test.ts`, `revision-split-table.test.ts`, `pasted-tables.test.ts`). Where
+      another reviewer changed one of the rows, the editor's `customization.revisions: 'own'` refuses
+      the whole of it, and Accept and Reject All for some reviewers leave it pending; that is this
+      editor's rule, not compared with Word. Without a paragraph after the table, or where the
+      paragraph ends a section, the break is not part of it (in `ooxml-core` only the first).
 - [x] **P2** Word tables: inserting and deleting columns, inserting rows and splitting beside merged
       cells keep every row whole. 257 of 260 random tables match Word 16; for the 47 with percentage
       widths the column widths were not compared (`table-column-edits.test.ts`).

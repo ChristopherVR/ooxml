@@ -1362,7 +1362,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       (a notice says so), and the left edge of a table always moves for every row. That a drag with
       cells selected equals Word's `Cells.SetWidth` is documented, not measured with the mouse.
       Delete before a table does nothing in a paragraph that ends a section (Word drops the break),
-      and does not join two tables that only an emptied paragraph kept apart.
+      and does not join two tables that only an emptied paragraph kept apart; what another person
+      types in that paragraph at the same moment goes with it, as in a deleted paragraph.
+- [ ] **P3** Word tracked changes: a paragraph with a bookmark (any heading in a table of contents)
+      that Enter or pasted paragraphs divide is not marked as divided, so rejecting does not join it
+      again; only a table put into it is. Reject All stops with an error, and changes nothing, where
+      the last paragraph of the text has an inserted mark and nothing follows it, also once the
+      inserted table after it is gone (files of other programs; Word ends the text with a paragraph).
 
 - [ ] **P2** A `btLr` or `tbRl` cell that holds a nested table, a floating object or a note is still
       laid out unturned, and the upright East Asian writing directions are not drawn: the standard

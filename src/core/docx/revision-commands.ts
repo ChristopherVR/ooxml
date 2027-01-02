@@ -221,16 +221,33 @@ export function resolveParagraphMark(
 	throw new Error(`Cannot locate the story containing paragraph ${paragraph.id}.`);
 }
 
+/** The blocks of each cell with nested tables: its paragraphs as they are now, and the tables. */
+const cellBlockLists = (blocks: Block[]): Block[][] =>
+	blocks.flatMap((block) =>
+		block.type === 'table'
+			? block.rows.flatMap((row) =>
+					row.flatMap(({ paragraphs, sourceBlocks }) => {
+						if (!sourceBlocks) return [];
+						const byId = new Map(paragraphs.map((item) => [item.id, item]));
+						return [sourceBlocks.map((item) => byId.get(item.id) ?? item)];
+					}),
+				)
+			: [],
+	);
+
 /**
  * The revisions of a table one reviewer inserted into a paragraph when `id` is one of them: its rows,
  * then the paragraph mark that breaks the paragraph before it. Word lists them as one revision.
  */
 function splitTableIds(model: DocumentModel, id: string): string[] | undefined {
-	for (const blocks of documentRevisionBlockLists(model))
+	const lists = documentRevisionBlockLists(model);
+	for (const blocks of [...lists, ...lists.flatMap(cellBlockLists)])
 		for (const [index, block] of blocks.entries()) {
-			const table = blocks[index + 1];
+			const [, table, following] = blocks.slice(index, index + 3);
 			const mark = block.type === 'paragraph' ? block.markRevision : undefined;
 			if (table?.type !== 'table' || mark?.kind !== 'insert') continue;
+			// Without a paragraph after the table there is nothing to join.
+			if (following?.type !== 'paragraph') continue;
 			const rows = table.rows.map((_, row) => table.rowProperties?.[row]?.revision);
 			if (!rows.every((row) => row?.kind === 'insert' && row.author === mark.author)) continue;
 			const ids = [...rows.map((row) => row!.id), mark.id];

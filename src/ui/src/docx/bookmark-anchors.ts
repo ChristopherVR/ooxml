@@ -26,6 +26,11 @@ import { PluginKey, type Plugin, type Transaction } from 'prosemirror-state';
 import type { StepMap } from 'prosemirror-transform';
 
 export const BOOKMARK_ANCHORS = 'bookmarkAnchors';
+/**
+ * On an edit whose steps write text again somewhere else and delete it where it was: the step map
+ * of the same edit with the text kept, which its bookmarks follow.
+ */
+export const MOVED_TEXT_META = 'dve-moved-text';
 export const bookmarkAnchorsKey = new PluginKey('docx-bookmark-anchors');
 
 /**
@@ -119,7 +124,11 @@ function netStepMaps(trs: readonly Transaction[]): StepMap[] {
 		if ((tr.getMeta(trackChangesPluginKey) as { tracked?: boolean } | undefined)?.tracked)
 			tracked = index;
 	});
-	if (tracked < 0) return trs.flatMap((tr) => tr.mapping.maps);
+	if (tracked < 0)
+		return trs.flatMap((tr) => {
+			const moved = tr.getMeta(MOVED_TEXT_META) as StepMap | undefined;
+			return moved ? [moved] : tr.mapping.maps;
+		});
 	const undone = trs
 		.slice(0, tracked)
 		.reduce((sum, tr) => sum + (tr.docChanged ? tr.steps.length : 0), 0);

@@ -251,15 +251,18 @@ export function changeAtCursor(view: EditorView | undefined): RevisionRange | un
  * case the document changed since collection), for a move every range on either side of it, and
  * for a table inserted into a paragraph the break before it with every row.
  */
-function linkedRanges(view: EditorView, range: RevisionRange): RevisionRange[] {
-	const current = collectRevisionRanges(view.state.doc);
+function linkedRanges(
+	doc: Node,
+	range: RevisionRange,
+	current: readonly RevisionRange[] = reviewQuery(doc).ranges,
+): RevisionRange[] {
 	const linked = current.filter(
 		(item) =>
 			item.author === range.author &&
 			((item.id === range.id && item.kind === range.kind) ||
 				(range.move !== undefined && item.move === range.move)),
 	);
-	const split = linked.flatMap((item) => splitTableRanges(view.state.doc, current, item));
+	const split = linked.flatMap((item) => splitTableRanges(doc, current, item));
 	return split.length ? [...new Set([...linked, ...split])] : linked;
 }
 
@@ -335,7 +338,7 @@ function resolveRanges(view: EditorView, ranges: RevisionRange[], mode: 'accept'
 /** Accepting an insertion keeps the text; accepting a deletion removes it. Moves resolve both sides. */
 export function acceptRevisionRange(view: EditorView, range: RevisionRange): void {
 	if (!view.editable) return;
-	const tr = resolveRanges(view, linkedRanges(view, range), 'accept');
+	const tr = resolveRanges(view, linkedRanges(view.state.doc, range), 'accept');
 	settlePendingControls(view.state.doc, tr, 'accept');
 	dispatchIsolatedCommand(
 		view.state,
@@ -346,7 +349,7 @@ export function acceptRevisionRange(view: EditorView, range: RevisionRange): voi
 /** Rejecting an insertion removes the text; rejecting a deletion restores it. Moves resolve both sides. */
 export function rejectRevisionRange(view: EditorView, range: RevisionRange): void {
 	if (!view.editable) return;
-	const tr = resolveRanges(view, linkedRanges(view, range), 'reject');
+	const tr = resolveRanges(view, linkedRanges(view.state.doc, range), 'reject');
 	settlePendingControls(view.state.doc, tr, 'reject');
 	dispatchIsolatedCommand(
 		view.state,
@@ -427,40 +430,65 @@ function rejectRestoredInsertions(before: Node, tr: Transaction, filter: Revisio
 	}
 }
 
-/**
- * The authors of the changes inside a tracked row other than the ones the row stands for (its own
- * kind and author), for example another reviewer's insertion in a row someone inserted. Resolving
- * the row keeps or removes it whole, so those changes go with it. Empty for any other range.
- */
-export function otherChangeAuthorsInRow(doc: Node, range: RevisionRange): string[] {
-	if (range.rowPos === undefined) return [];
+/** The authors, other than the rows' own, of the changes inside the tracked rows of `linked`. */
+function otherAuthorsIn(
+	linked: readonly RevisionRange[],
+	current: readonly RevisionRange[],
+): string[] {
+	const rows = linked.filter((range) => range.rowPos !== undefined);
 	const authors = new Set<string>();
-	for (const inner of collectRevisionRanges(doc))
+	for (const inner of rows.length ? current : [])
 		if (
-			inner.from >= range.from &&
-			inner.to <= range.to &&
-			!(inner.id === range.id && inner.rowPos !== undefined) &&
-			inner.author !== range.author
+			rows.some(
+				(row) => inner.from >= row.from && inner.to <= row.to && inner.author !== row.author,
+			)
 		)
 			authors.add(inner.author);
 	return [...authors];
 }
 
+/**
+ * The authors of the changes inside a tracked row other than the ones the row stands for (its own
+ * kind and author), for example another reviewer's insertion in a row someone inserted. Resolving
+ * the row keeps or removes it whole, so those changes go with it. A row or a paragraph mark that
+ * is one change with other rows (`splitTableRanges`) counts those rows too. Empty for any other
+ * range.
+ */
+export function otherChangeAuthorsInRow(doc: Node, range: RevisionRange): string[] {
+	if (range.rowPos === undefined && range.kind !== 'paragraphMark') return [];
+	const current = reviewQuery(doc).ranges;
+	return otherAuthorsIn(linkedRanges(doc, range, current), current);
+}
+
+/**
+ * The ranges that a bulk action limited to the reviewers `named` leaves pending: a tracked row with
+ * another reviewer's change inside, which resolving the row would keep or remove too, and what is
+ * one change with that row.
+ */
+function heldRanges(
+	doc: Node,
+	all: readonly RevisionRange[],
+	named: readonly string[],
+): Set<RevisionRange> {
+	const held = new Set<RevisionRange>();
+	const seen = new Set<RevisionRange>();
+	for (const range of all) {
+		if (range.rowPos === undefined || seen.has(range)) continue;
+		const linked = linkedRanges(doc, range, all);
+		const hold = otherAuthorsIn(linked, all).some((author) => !named.includes(author));
+		for (const item of linked) {
+			seen.add(item);
+			if (hold) held.add(item);
+		}
+	}
+	return held;
+}
+
 function applyToAll(view: EditorView, mode: 'accept' | 'reject', filter: RevisionFilter): boolean {
 	if (!view.editable) return false;
-	const all = collectRevisionRanges(view.state.doc);
-	// A bulk action limited to some reviewers leaves a tracked row pending when another reviewer's
-	// change is inside it: resolving the row would keep or remove that change too.
-	const named = filter.authors;
-	const ranges = all.filter(
-		(range) =>
-			rangeMatches(range, filter) &&
-			!(
-				named &&
-				range.rowPos !== undefined &&
-				otherChangeAuthorsInRow(view.state.doc, range).some((author) => !named.includes(author))
-			),
-	);
+	const all = reviewQuery(view.state.doc).ranges;
+	const held = filter.authors && heldRanges(view.state.doc, all, filter.authors);
+	const ranges = all.filter((range) => rangeMatches(range, filter) && !held?.has(range));
 	const tr = resolveRanges(view, ranges, mode);
 	if (mode === 'reject') rejectRestoredInsertions(view.state.doc, tr, filter);
 	settlePendingControls(view.state.doc, tr, mode);

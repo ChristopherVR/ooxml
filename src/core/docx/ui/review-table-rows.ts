@@ -6,6 +6,7 @@ import type { Transaction } from 'prosemirror-state';
 import type { Revision } from '../model';
 import { clearInlineTextRevisions, restoreRunInsertions } from './review-inline-revisions';
 import { removeTableRow } from './table-slots';
+import { endsSection } from './track-paragraph-marks';
 import { rowRevisionOf } from './track-table-rows';
 
 export interface RowRange {
@@ -91,6 +92,9 @@ export function splitTableRanges<T extends Inner & { rowPos?: number }>(
 	const { nodeBefore: paragraph, nodeAfter: table } = doc.resolve(tablePos);
 	const mark = paragraph?.attrs.markRevision as Revision | null | undefined;
 	if (table?.type.name !== 'table' || mark?.kind !== 'insert') return [];
+	// Without a paragraph after the table, or across a section break, there is nothing to join.
+	const following = doc.resolve(tablePos + table.nodeSize).nodeAfter;
+	if (following?.type !== paragraph!.type || endsSection(doc, paragraph!)) return [];
 	const whole = table.children.every((row) => {
 		const revision = rowRevisionOf(row);
 		return revision?.kind === 'insert' && revision.author === mark.author;

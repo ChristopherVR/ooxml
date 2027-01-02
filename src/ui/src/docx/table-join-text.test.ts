@@ -58,6 +58,25 @@ it('keeps the formatting of the paragraph in the cell', async () => {
 	expect(view.state.selection.$head.parent.attrs.align).toBe('right');
 });
 
+it('takes the bookmarks of the text along', async () => {
+	const mark = (id: number, name: string, text: string) =>
+		`<w:bookmarkStart w:id="${id}" w:name="${name}"/><w:r><w:t>${text}</w:t></w:r><w:bookmarkEnd w:id="${id}"/>`;
+	const { view, save, before } = await press(
+		`<w:p>${mark(1, 'moved', 'Before')}</w:p>` +
+			tbl(tc(`<w:p>${mark(2, 'kept', 'A')}</w:p>`) + tc(p('B'))) +
+			p('z'),
+	);
+	const [table] = (await save()).blocks;
+	const [paragraph] = table?.type === 'table' ? table.rows[0]![0]!.paragraphs : [];
+	expect(
+		paragraph?.bookmarkAnchors?.anchors.map(
+			({ name, edge, offset }) => `${name} ${edge} ${offset}`,
+		),
+	).toEqual(['moved start 0', 'moved end 6', 'kept start 6', 'kept end 7']);
+	undo(view.state, view.dispatch);
+	expect(view.state.doc.eq(before)).toBe(true);
+});
+
 it('goes into the table that the first cell starts with', async () => {
 	const { view } = await press(p('Before') + tbl(tc(FOUR + p('x')) + tc(p('y'))) + p('z'));
 	expect(view.state.selection.$head.parent.textContent).toBe('BeforeA');
