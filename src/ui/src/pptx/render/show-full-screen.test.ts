@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fillsScreen } from './show-full-screen';
+import { afterFullScreen, fillsScreen } from './show-full-screen';
 
 const fill = (target: Document | ShadowRoot, value: Element | null) =>
 	Object.defineProperty(target, 'fullscreenElement', { configurable: true, value });
 
 afterEach(() => {
 	Reflect.deleteProperty(document, 'fullscreenElement');
+	Reflect.deleteProperty(document, 'exitFullscreen');
 	document.body.replaceChildren();
 });
 
@@ -46,5 +47,45 @@ describe('whether a show fills the screen', () => {
 		expect(fillsScreen(root)).toBe(true);
 		fill(tree, null);
 		expect(fillsScreen(root, true)).toBe(false);
+	});
+});
+
+describe('what follows the full screen of a show', () => {
+	it('waits until the show and the video over it left, and the page has it again', async () => {
+		const root = document.createElement('div');
+		const video = document.createElement('video');
+		root.append(video);
+		document.body.append(root);
+		const full: Element[] = [document.documentElement, root, video];
+		Object.defineProperties(document, {
+			fullscreenElement: { configurable: true, get: () => full.at(-1) ?? null },
+			exitFullscreen: { configurable: true, value: async () => void full.pop() },
+		});
+		const then = vi.fn(() => expect(document.fullscreenElement).toBe(document.documentElement));
+		afterFullScreen(root, then);
+		expect(then).not.toHaveBeenCalled();
+		await vi.waitFor(() => expect(then).toHaveBeenCalledOnce());
+		// The page alone: nothing to wait for.
+		afterFullScreen(root, then);
+		expect(then).toHaveBeenCalledTimes(2);
+		expect(full).toHaveLength(1);
+	});
+
+	it('comes also when the browser does not let go, or cannot', async () => {
+		const root = document.createElement('div');
+		document.body.append(root);
+		fill(document, root);
+		const then = vi.fn();
+		// No `exitFullscreen` at all.
+		afterFullScreen(root, then);
+		await vi.waitFor(() => expect(then).toHaveBeenCalledOnce());
+		const exitFullscreen = vi.fn(async () => undefined);
+		Object.defineProperty(document, 'exitFullscreen', {
+			configurable: true,
+			value: exitFullscreen,
+		});
+		afterFullScreen(root, then);
+		await vi.waitFor(() => expect(then).toHaveBeenCalledTimes(2));
+		expect(exitFullscreen).toHaveBeenCalledTimes(5);
 	});
 });

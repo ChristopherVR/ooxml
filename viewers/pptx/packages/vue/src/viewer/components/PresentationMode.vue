@@ -5,6 +5,7 @@ import type {
 	PresentationContextMenuActionId,
 } from 'ooxml-ui/pptx';
 import {
+	afterFullScreen,
 	ANIMATION_KEYFRAMES_CSS,
 	applyHighlightClickStyle,
 	asksAboutInk,
@@ -362,6 +363,7 @@ const annotatedSlideCount = computed(() => annotations.allSlideAnnotations.value
  * keep ink annotations when exiting" is off, and in a read-only deck. Hoisted (a function declaration)
  * so `nav`, created above it, can take it as its close callback.
  */
+let isClosing = false;
 function close(): void {
 	// An audience display mirrors the presenter's screen: Escape, the toolbar and
 	// the advance past the end screen must never reveal the editor to the room.
@@ -380,7 +382,14 @@ function close(): void {
 		exitFullscreen();
 		return;
 	}
-	emit('close');
+	if (isClosing) {
+		return;
+	}
+	isClosing = true;
+	afterFullScreen(overlayRef.value, () => {
+		isClosing = false;
+		emit('close');
+	});
 }
 
 /** Keep: hand the per-slide stroke map to the host, which persists it as ink. */

@@ -35,6 +35,7 @@ import {
 	slideContinuity,
 	slideShowChrome,
 	fillsScreen,
+	afterFullScreen,
 } from 'ooxml-ui/pptx';
 import type { PptxSlide } from 'pptx-viewer-core';
 
@@ -386,6 +387,8 @@ export class PresentationOverlayComponent implements OnInit {
 	 * both fire for one tap.
 	 */
 	private closing = false;
+	/** The host may take the overlay away while it leaves full screen. */
+	private isDestroyed = false;
 
 	/**
 	 * Managed per-slide keyframes `<style>` element (colour animations + staged
@@ -437,6 +440,7 @@ export class PresentationOverlayComponent implements OnInit {
 
 		ensurePresetAnimationKeyframes();
 		inject(DestroyRef).onDestroy(() => {
+			this.isDestroyed = true;
 			this.slideKeyframes.dispose();
 			this.navigator.clearAutoAdvance();
 		});
@@ -876,9 +880,14 @@ export class PresentationOverlayComponent implements OnInit {
 			return;
 		}
 		this.closing = true;
-		if (this.annotations.hasAnyAnnotations()) {
-			this.annotationsExit.emit(this.annotations.getAllSlideAnnotations());
-		}
-		this.closed.emit();
+		afterFullScreen(this.rootRef()?.nativeElement, () => {
+			if (this.isDestroyed) {
+				return;
+			}
+			if (this.annotations.hasAnyAnnotations()) {
+				this.annotationsExit.emit(this.annotations.getAllSlideAnnotations());
+			}
+			this.closed.emit();
+		});
 	}
 }

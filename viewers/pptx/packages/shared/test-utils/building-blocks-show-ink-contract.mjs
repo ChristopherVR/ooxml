@@ -52,15 +52,23 @@ const press = (target, key, init = {}) =>
  */
 function withFullScreen(grants = () => true) {
 	const full = [];
+	const top = () => {
+		// An element that is taken away takes the full screen of the page with it, as in Chromium.
+		if (full.length > 0 && !full.at(-1).isConnected) {
+			full.length = 0;
+		}
+		return full.at(-1) ?? null;
+	};
 	const changed = () => document.dispatchEvent(new Event('fullscreenchange', { bubbles: true }));
 	const added = [
-		[document, 'fullscreenElement', { get: () => full.at(-1) ?? null }],
+		[document, 'fullscreenElement', { get: top }],
 		[document, 'fullscreenEnabled', { value: true }],
 		[
 			document,
 			'exitFullscreen',
 			{
 				async value() {
+					top();
 					full.pop();
 					changed();
 				},

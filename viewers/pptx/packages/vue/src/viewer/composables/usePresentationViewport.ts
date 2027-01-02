@@ -151,7 +151,7 @@ export function usePresentationViewport(
 		removeInteractionListeners();
 		window.removeEventListener('resize', handleResize);
 		showGuard.disarm();
-		exitFullscreen();
+		// The full screen ended before (`afterFullScreen`), or ends as the browser sees the overlay go.
 	});
 
 	return { scale, frameStyle, openAudience, exitFullscreen };

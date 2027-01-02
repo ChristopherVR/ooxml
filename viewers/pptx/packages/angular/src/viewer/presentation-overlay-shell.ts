@@ -12,10 +12,7 @@
  */
 import { DestroyRef, afterNextRender, inject } from '@angular/core';
 
-import {
-	exitPresentationFullscreen,
-	requestPresentationFullscreen,
-} from './presentation-fullscreen';
+import { requestPresentationFullscreen } from './presentation-fullscreen';
 import { attachTouchGestures } from './touch-gestures';
 
 /** Resolves the overlay's root element once it has rendered. */
@@ -58,20 +55,13 @@ export function setupPresentationTouchGestures(
 }
 
 /**
- * Request real fullscreen on the overlay root once it mounts, and release it
- * again when the overlay is destroyed. Mirrors Vue's `onMounted` /
- * `onBeforeUnmount` pair on its own overlay root; feature-detected, so
- * unsupported environments (iOS Safari's partial support, jsdom in tests)
- * degrade silently to the plain CSS overlay.
+ * Request real fullscreen on the overlay root once it mounts. Mirrors Vue's `onMounted` on its own
+ * overlay root; feature-detected, so unsupported environments (iOS Safari's partial support, jsdom
+ * in tests) degrade silently to the plain CSS overlay. The overlay leaves it before it closes
+ * (`afterFullScreen`); when it is destroyed without that, the browser ends it.
  */
 export function setupPresentationFullscreen(root: OverlayRootRef): void {
-	const destroyRef = inject(DestroyRef);
-	let show: HTMLElement | null | undefined;
 	afterNextRender(() => {
-		show = root();
-		requestPresentationFullscreen(show);
-	});
-	destroyRef.onDestroy(() => {
-		exitPresentationFullscreen(show);
+		requestPresentationFullscreen(root());
 	});
 }
