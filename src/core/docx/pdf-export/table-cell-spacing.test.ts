@@ -4,9 +4,9 @@ import { courier, layOutCase, pageDifferences, wordTableCases } from '../test-su
 import type { WordPage } from '../test-support/word-tables';
 import { exportDocxPdf } from './index';
 
-const cases = wordTableCases(
-	new URL('../__fixtures__/table-cell-spacing/word-tables.json', import.meta.url),
-);
+const casesOf = (name: string) =>
+	wordTableCases(new URL(`../__fixtures__/table-cell-spacing/${name}.json`, import.meta.url));
+const cases = { ...casesOf('word-tables'), ...casesOf('word-mixed-spacing') };
 
 /** The lines and fills of each page: a filled box in a line colour is a line. */
 async function exportedPages(name: string): Promise<WordPage[]> {
@@ -37,6 +37,17 @@ describe('PDF export of tables with cell spacing', () => {
 			expect(pages).toHaveLength(word.length);
 			for (const [index, page] of word.entries())
 				expect(pageDifferences({ ...page, texts: [] }, pages[index]!)).toEqual([]);
+		},
+	);
+
+	// A merge is as wide in each row as the spacing of that row leaves it.
+	it.each(['mix20-120-60-b4', 'mixL120-20-60-b4', 'mix60-None-None-b4', 'mixL60-None-None-b4'])(
+		'%s has the lines of the PDF that Word exports',
+		async (name) => {
+			const [page] = await exportedPages(name);
+			const word = cases[name]!.pages![0]!;
+			const lines = ({ lines }: WordPage): WordPage => ({ lines, fills: [], texts: [] });
+			expect(pageDifferences(lines(word), lines(page!))).toEqual([]);
 		},
 	);
 });

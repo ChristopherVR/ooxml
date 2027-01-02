@@ -8,7 +8,8 @@ import type { LayoutTable, LayoutTableFloating, LayoutTableRow, LayoutTextFrame 
  * text column horizontally and, vertically, the top of the paragraph that follows the table; an
  * absent `w:vertAnchor` measures from the top margin, and an absent `w:horzAnchor` from the column
  * (the same as the margin for a single-column page). `tblpXSpec`/`tblpYSpec` win over the offsets;
- * `inline` keeps the table at its place in the flow.
+ * `inline` keeps the table at its place in the flow. Before mode 15 the table stands out of any of
+ * these places by what lies outside its text (`outerCellMarginsPx`).
  */
 export function floatingFrame(
 	position: TableFloatingPosition,
@@ -31,10 +32,7 @@ export function floatingFrame(
 		relativeFromH,
 		...(position.xAlign ? { alignH: position.xAlign } : {}),
 		offsetXPx: px(position.xTwips),
-		...(outerCellMarginsPx &&
-		(position.xAlign || (relativeFromH !== 'column' && position.xTwips !== undefined))
-			? { outerCellMarginsPx }
-			: {}),
+		...(outerCellMarginsPx ? { outerCellMarginsPx } : {}),
 		relativeFromV,
 		...(alignV ? { alignV } : {}),
 		offsetYPx: position.yAlign === 'inline' ? 0 : px(position.yTwips),

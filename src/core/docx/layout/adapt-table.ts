@@ -26,7 +26,7 @@ import { expectDefined } from '../expect-defined';
 import { resolveSharedCellBorders } from './shared-cell-borders';
 import { tableCellSpacing } from '../cell-spacing';
 import { tableShadingFill } from '../table-shading';
-import { addRowSpacing, tableEdgePx, withOuterSpacing } from './adapt-cell-spacing';
+import { addRowSpacing, tableEdgePx, outsideText } from './adapt-cell-spacing';
 
 export { strongerBorder } from './shared-cell-borders';
 import {
@@ -796,17 +796,12 @@ export function adaptTable(
 					floating: {
 						...floatingFrame(
 							table.floating,
-							parentLayout === undefined
-								? spacing?.[0] && outerCellMarginsPx && !rightToLeft
-									? withOuterSpacing(outerCellMarginsPx, rows[0]!)
-									: outerCellMarginsPx
-								: undefined,
+							parentLayout !== undefined
+								? undefined
+								: profile.generation === 'legacy' && !rightToLeft && rows[0]
+									? outsideText(outerCellMarginsPx, rows[0])
+									: outerCellMarginsPx,
 						),
-						...(table.floating.horizontalAnchor === 'margin' &&
-							!table.floating.xAlign &&
-							table.floating.xTwips === undefined &&
-							firstCellLeftMarginPx !== 0 &&
-							!rightToLeft && { offsetXPx: -firstCellLeftMarginPx }),
 						// Word 2013 and later ignore the option (measured, `table-word-layout` p22, p23).
 						...(model.doNotBreakWrappedTables && profile.generation === 'legacy'
 							? { keepWhole: true as const }

@@ -1352,12 +1352,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       READMEs of `__fixtures__/table-autofit` and `__fixtures__/table-fixed`.
 - [ ] **P2** Cell spacing: the editing view shows one gap for the whole table where rows have their
       own (Print Layout and PDF use each row's), and Table Properties cannot set it for tables in
-      headers, notes or cells, or for tables that are not rectangular. Not drawn as in Word: a merge
-      over rows with different spacing (Word narrows it in each row), border lines that run on past
-      cells without side borders, a spacing of 0 with borders of 1.5 pt or more (text about 1 pt too
-      far right), a floating table with a thick border in mode 14 (1.6 pt), and the rest of a row
-      cut by the page below repeated headers with a thick border (4.5 pt too high). A row that
-      somebody adds while another person changes the spacing keeps the old one.
+      headers, notes or cells, or for tables that are not rectangular. Not drawn as in Word: border
+      lines that run on past cells without side borders, or through a merge that goes from a row
+      without spacing into one with it, and the rest of a row cut by the page below repeated headers
+      with a thick border (4.5 pt too high). A row that somebody adds while another person changes
+      the spacing keeps the old one.
 - [ ] **P2** Word tables at a page break: a table with outer borders and no inside ones is not closed
       and opened again with its outer borders where a page cuts it, as Word does, and a border that
       only one of the rows at the cut has is drawn on both pages. Recorded in

@@ -265,9 +265,15 @@ export interface LayoutCellGeometry {
 	alignmentHeightPx?: number;
 	/**
 	 * With cell spacing: where the cell's own box lies in its row, its borders inside it. A merged
-	 * cell's box runs over the rows below, whose continuing cells have a height of 0.
+	 * cell's box runs over the rows below, whose continuing cells have a height of 0. Where the spacing
+	 * changes, the continuing cell has a box of its own for the rest, without a border between them.
 	 */
-	box?: { topPx: number; heightPx: number };
+	box?: {
+		topPx: number;
+		heightPx: number;
+		/** In the first cell of such a merge: the height of all its boxes. */
+		mergedHeightPx?: number;
+	};
 	/** Rows covered by a vertical merge that starts in this cell; its alignment spans them all. */
 	mergeRows?: number;
 	/** What its content height counts below the text of a cell with `mergeRows`. */

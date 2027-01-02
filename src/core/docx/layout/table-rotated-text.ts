@@ -56,8 +56,10 @@ export function layOutRotatedCellText(
 			if (!rotation || !geometry || !turnsInFragment(cell, source, hidesContinuations)) continue;
 			const lastIndex = Math.min(rowIndex + (cell.rowSpan ?? 1) - 1, rows.length - 1);
 			const last = rows[lastIndex] ?? row;
-			const height = geometry.box
-				? geometry.box.heightPx - reservedBorderPx(geometry.borders?.bottom)
+			const { box } = geometry;
+			const height = box
+				? (box.mergedHeightPx ?? box.heightPx) -
+					reservedBorderPx(box.mergedHeightPx ? cell.borders?.bottom : geometry.borders?.bottom)
 				: last.yPx + last.heightPx - row.yPx;
 			const top = (cell.padding?.top ?? 0) + reservedBorderPx(geometry.borders?.top);
 			const bottom = cell.padding?.bottom ?? 0;

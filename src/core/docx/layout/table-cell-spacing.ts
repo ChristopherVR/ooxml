@@ -109,6 +109,10 @@ export function layoutSpacedRow(
 			// The content keeps the room of the table's edge, and the cell's border goes around it.
 			const left = px * (index === 0 ? 2 : 1) + sideEdgePx(cell, 'left') - leftBorder;
 			const right = px * (index === count - 1 ? 2 : 1) + sideEdgePx(cell, 'right') - rightBorder;
+			// With a spacing of 0 the margin is measured from the middle of the left border: the text
+			// stands that much further left at both its ends, but not on the border. Any other spacing,
+			// of 1 twip too, leaves the whole border out.
+			const shared = px ? 0 : Math.min(sideEdgePx(cell, 'left') / 2, cell.padding?.left ?? 0);
 			return {
 				...kept,
 				xPx: x + source.edgeInsetPx + left,
@@ -116,8 +120,8 @@ export function layoutSpacedRow(
 				padding: {
 					top: (cell.padding?.top ?? 0) + borderTopPx + abovePx,
 					bottom: (cell.padding?.bottom ?? 0) + borderBottomPx + belowPx,
-					left: (cell.padding?.left ?? 0) + leftBorder,
-					right: (cell.padding?.right ?? 0) + rightBorder,
+					left: (cell.padding?.left ?? 0) + leftBorder - shared,
+					right: (cell.padding?.right ?? 0) + rightBorder + shared,
 				},
 			};
 		}),
@@ -161,7 +165,7 @@ export function layoutSpacedRow(
 	}
 	return {
 		...layout,
-		borderBottomPx: outlineBottomPx + (source.joinsNext ? outlineTopPx : 0),
+		borderBottomPx: outlineBottomPx + (source.joinsNext ? reservedBorderPx(outline?.top) : 0),
 		spacing: {
 			source,
 			outlineTopPx,

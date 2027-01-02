@@ -3800,6 +3800,15 @@ An item here works within the scope it describes. It is not a claim of Office pa
       and adds the bottom margin below (`docx/layout/table-layout.ts`). Evidence: Word 16.0.20625,
       modes 14 and 15; `table-layout.test.ts`.
 
+- [x] **P2** Cell spacing as in Word in three more cases: a merge over rows of different spacing is as
+      wide in each row as that row leaves it; with a spacing of 0 the text stands half of the left
+      border further left; and a second spaced row below one without spacing starts where it should (it was
+      one table border too low). Before mode 15, floating tables stand out by half of their border as
+      well as by the cell margin, also with a text anchor, where the margin was missing (5.4 pt).
+      Evidence: 566 tables recorded from Word 16.0.20625, 168 of them kept in
+      `__fixtures__/table-cell-spacing/word-mixed-spacing.json` and equal within 0.5 pt;
+      `layout/table-cell-spacing.test.ts`, `pdf-export/table-cell-spacing.test.ts` and
+      `pdf-export/export-pdf-graphics.test.ts` (2027-01-02).
 - [x] **P2** Column widths as in Word where percentages, widths in twips and merged cells meet: a merged
       width over a percentage column is shared in proportion, a merged percentage gives the columns
       without one what the others leave, and a column nothing gives a width is dropped. An AutoFit

@@ -106,14 +106,21 @@ export function addRowSpacing(
 	});
 }
 
-/** What a floating table of an older document has outside its text: margins, gap and border. */
-export function withOuterSpacing(
-	margins: { left: number; right: number },
+/**
+ * What a floating table of an older document has outside its text, which stands at the table's
+ * position (Word 16): half the border of its first row's outer cell and the margin, or the whole
+ * border when it is wider; with cell spacing the margin, the gap and both borders.
+ */
+export function outsideText(
+	margins: { left: number; right: number } | undefined,
 	{ cells, cellSpacing }: LayoutTableRow,
 ): { left: number; right: number } {
-	const gap = 2 * (cellSpacing?.px ?? 0);
-	return {
-		left: margins.left + gap + sideEdgePx(cells[0], 'left'),
-		right: margins.right + gap + sideEdgePx(cells.at(-1), 'right'),
+	const outside = (side: 'left' | 'right') => {
+		const border = sideEdgePx(side === 'left' ? cells[0] : cells.at(-1), side);
+		const margin = margins?.[side] ?? 0;
+		return cellSpacing
+			? margin + 2 * cellSpacing.px + 1.5 * border
+			: border / 2 + Math.max(margin, border / 2);
 	};
+	return { left: outside('left'), right: outside('right') };
 }

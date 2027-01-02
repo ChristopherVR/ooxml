@@ -60,7 +60,7 @@ function cellHeight(
 	index: number,
 	geometry: LayoutCellGeometry,
 ): number {
-	if (geometry.box) return geometry.box.heightPx;
+	if (geometry.box) return geometry.box.mergedHeightPx ?? geometry.box.heightPx;
 	const row = rows[index]!;
 	const last = rows[Math.min(index + (geometry.mergeRows ?? 1) - 1, rows.length - 1)] ?? row;
 	return last.yPx + last.heightPx - row.yPx;
@@ -101,7 +101,7 @@ export function nestedTurnedCells(
 			const geometry = row?.geometry?.[cellIndex];
 			const first = rotated.cell.paragraphs[0];
 			if (!row || !geometry || !first || (starts && !starts.has(first.id))) continue;
-			const heightPx = geometry.box?.heightPx ?? row.heightPx;
+			const heightPx = geometry.box?.mergedHeightPx ?? geometry.box?.heightPx ?? row.heightPx;
 			const turn = (cellHeightPx: number): LayoutTurnedText => {
 				const turned = turnCellText(rotated, geometry.widthPx, cellHeightPx, measurer, note);
 				refits.set(turned, turn);

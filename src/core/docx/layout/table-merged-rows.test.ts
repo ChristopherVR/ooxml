@@ -206,7 +206,9 @@ describe('rows spanned by a vertical merge', () => {
 		const [table] = await tables(5, [
 			'<w:tblpPr w:horzAnchor="text" w:vertAnchor="text" w:tblpX="1200" w:tblpY="900"/>',
 		]);
-		expect(table).toMatchObject({ xPx: 80, yPx: 60, heightPx: 120, floating: {} });
+		expect(table).toMatchObject({ yPx: 60, heightPx: 120, floating: {} });
+		// Without a compatibility mode the table stands out by its cell margin (7.2 px), as in Word.
+		expect(table?.xPx).toBeCloseTo(80 - 7.2, 6);
 		expect(table?.rows.map((row) => row.heightPx)).toEqual([20, 80, 20]);
 		expect(table?.rows[0]?.geometry?.[0]?.mergeRows).toBe(2);
 	});
@@ -220,9 +222,9 @@ describe('rows spanned by a vertical merge', () => {
 			anchor(0),
 		]);
 		expect(floats.map(({ xPx, yPx }) => [Math.round(xPx ?? 0), yPx])).toEqual([
-			[0, 0],
-			[333, 0],
-			[0, 120],
+			[-7, 0],
+			[326, 0],
+			[-7, 120],
 		]);
 	});
 
@@ -244,12 +246,12 @@ describe('rows spanned by a vertical merge', () => {
 				})),
 			),
 		).toEqual([
-			[{ x: 0, y: 0, rows: 2, floating: true }],
+			[{ x: -7, y: 0, rows: 2, floating: true }],
 			[
-				{ x: 0, y: 0, rows: 1, floating: true },
-				{ x: 333, y: 0, rows: 2, floating: true },
+				{ x: -7, y: 0, rows: 1, floating: true },
+				{ x: 326, y: 0, rows: 2, floating: true },
 			],
-			[{ x: 333, y: 0, rows: 1, floating: true }],
+			[{ x: 326, y: 0, rows: 1, floating: true }],
 		]);
 	});
 

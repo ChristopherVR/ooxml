@@ -26,6 +26,7 @@ const courier: TextMeasurer = {
 const pt = (px: number) => (px * 72) / 96;
 /** The fixtures' cell margin (108 twips) between the table edge and the cell text. */
 const CELL_MARGIN_PT = 5.4;
+const HALF_BORDER_PT = 0.25;
 
 async function layOut(name: string) {
 	const { model } = await loadDocx(new Uint8Array(readFileSync(new URL(`${name}.docx`, fixtures))));
@@ -88,20 +89,23 @@ describe('floating tables against Word 16', () => {
 	});
 
 	it.each([
-		['margin-left', -CELL_MARGIN_PT],
+		['margin-left', -CELL_MARGIN_PT - HALF_BORDER_PT],
 		['margin-center', 0],
-		['page-right', CELL_MARGIN_PT],
-	] as const)('overhangs the cell margins of %s in compatibility mode 14', async (name, shift) => {
-		const { model } = await loadDocx(
-			new Uint8Array(readFileSync(new URL(`${name}.docx`, fixtures))),
-		);
-		const tableX = (compatibilityMode: number) => {
-			const { pages } = layoutDocumentModel({ ...model, compatibilityMode }, courier);
-			const table = pages[0]?.columns[0]?.blocks.find((block) => block.kind === 'table');
-			return pt(table?.xPx ?? NaN);
-		};
-		expect(tableX(14) - tableX(15)).toBeCloseTo(shift, 3);
-	});
+		['page-right', CELL_MARGIN_PT + HALF_BORDER_PT],
+	] as const)(
+		'overhangs the cell margin and half the border of %s in compatibility mode 14',
+		async (name, shift) => {
+			const { model } = await loadDocx(
+				new Uint8Array(readFileSync(new URL(`${name}.docx`, fixtures))),
+			);
+			const tableX = (compatibilityMode: number) => {
+				const { pages } = layoutDocumentModel({ ...model, compatibilityMode }, courier);
+				const table = pages[0]?.columns[0]?.blocks.find((block) => block.kind === 'table');
+				return pt(table?.xPx ?? NaN);
+			};
+			expect(tableX(14) - tableX(15)).toBeCloseTo(shift, 3);
+		},
+	);
 });
 
 describe('floatingFrame', () => {

@@ -235,7 +235,7 @@ export function renderTable(
 					left: `${geometry.xPx}px`,
 					top: '0px',
 					width: `${geometry.widthPx}px`,
-					height: `${Math.max(row.heightPx, cellTop + cellHeight)}px`,
+					height: `${Math.max(row.heightPx, cellTop + (spaced?.mergedHeightPx ?? cellHeight))}px`,
 					overflowX: 'visible',
 					overflowY: 'clip',
 					pointerEvents: 'none',

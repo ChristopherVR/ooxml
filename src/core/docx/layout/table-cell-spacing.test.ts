@@ -18,6 +18,12 @@ const named = Object.entries(cases);
 const edges = wordTableCases(
 	new URL('../__fixtures__/table-cell-spacing/word-edges.json', import.meta.url),
 );
+/** A spacing of 0, merges over rows of different spacing, and where older floating tables stand. */
+const mixed = Object.entries(
+	wordTableCases(
+		new URL('../__fixtures__/table-cell-spacing/word-mixed-spacing.json', import.meta.url),
+	),
+) as [string, WordTableCase & Required<Pick<WordTableCase, 'pages'>>][];
 
 /** Where each cell of the first row starts in Word: its column, then the space before its box. */
 function boxStarts(grid: readonly number[], spacing: number): number[] {
@@ -90,6 +96,44 @@ describe('tables with cell spacing drawn as in Word', () => {
 				differences = differences.filter((line) => !line.startsWith('line'));
 			expect(differences).toEqual([]);
 		}
+	});
+});
+
+describe('a spacing of 0, rows of different spacing and older floating tables as in Word', () => {
+	it.each(mixed)('%s', async (name, entry) => {
+		const { layout } = await layOutCase(entry);
+		const pages = drawnPages(layout);
+		expect(pages).toHaveLength(entry.pages.length);
+		// The lines are kept for thin borders, and rows without spacing have their own painters.
+		const withLines = /^mixL?\d+-\d+-\d+-b4$/.test(name);
+		for (const [index, page] of entry.pages.entries()) {
+			const texts = page.texts.filter(([text]) => !['before', 'after', 'f'].includes(text));
+			const differences = pageDifferences(
+				{ ...page, texts },
+				pages[index]!,
+				widestBorder(entry),
+				0.5,
+			);
+			expect(differences.filter((line) => withLines || !line.startsWith('line'))).toEqual([]);
+		}
+	});
+
+	it('draws a merge in one piece where the rows agree, with the height of all of it kept', async () => {
+		const merge = async (name: string) => {
+			const { rows } = firstTableBox((await layOutCase(Object.fromEntries(mixed)[name]!)).layout);
+			return rows.map((row) => row.geometry![1]!);
+		};
+		const [first, second, third] = await merge('mix20-20-120-b4');
+		expect(second!.box!.heightPx).toBe(0);
+		expect(third!.box!.heightPx).toBeGreaterThan(0);
+		expect(first!.borders!.bottom).toBeUndefined();
+		expect(third!.borders!.top).toBeUndefined();
+		expect(third!.borders!.bottom).toBeDefined();
+		expect(first!.box!.mergedHeightPx).toBeCloseTo(first!.box!.heightPx + third!.box!.heightPx, 3);
+		// Rows without spacing draw their part of the merge as a plain cell.
+		const [spaced, ...plain] = await merge('mix60-None-None-b4');
+		expect(spaced!.box!.mergedHeightPx).toBeGreaterThan(spaced!.box!.heightPx);
+		expect(plain.map((cell) => cell.box)).toEqual([undefined, undefined]);
 	});
 });
 

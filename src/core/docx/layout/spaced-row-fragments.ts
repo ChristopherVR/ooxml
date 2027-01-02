@@ -27,6 +27,47 @@ function coveredRows(
 }
 
 /**
+ * Gives a merge a box for each run of rows that agree on its sides: every row has its own gap, and
+ * nothing is drawn between two boxes (Word 16). A row without spacing draws its part as a plain cell.
+ */
+function boxMerge(
+	parts: { cell: LayoutCellGeometry; row: LayoutTableRowBox; spaced: boolean }[],
+	belowPx: number,
+	bottom: LayoutBorder | undefined,
+): void {
+	const [first] = parts;
+	const box = first?.cell.box;
+	if (!first || !box) return;
+	const runs = [[first]];
+	for (const [offset, part] of parts.slice(1).entries()) {
+		const above = parts[offset]!;
+		if (!part.spaced) continue;
+		part.cell.box = { topPx: 0, heightPx: 0 };
+		const agrees =
+			above.spaced &&
+			Math.abs(part.cell.xPx - above.cell.xPx) < 0.01 &&
+			Math.abs(part.cell.widthPx - above.cell.widthPx) < 0.01;
+		if (agrees) runs.at(-1)!.push(part);
+		else runs.push([part]);
+	}
+	if (runs.length > 1 || !parts.at(-1)!.spaced) box.mergedHeightPx = box.heightPx;
+	for (const run of runs) {
+		const { cell, row } = run[0]!;
+		const end = run.at(-1)!;
+		const closes = end === parts.at(-1);
+		const bottomPx = end.row.yPx + end.row.heightPx - (closes ? belowPx : 0);
+		cell.box!.heightPx = Math.max(0, bottomPx - row.yPx - cell.box!.topPx);
+		if (!cell.borders) continue;
+		const { top, bottom: _bottom, ...sides } = cell.borders;
+		cell.borders = {
+			...sides,
+			...(top && cell === first.cell ? { top } : {}),
+			...(bottom && closes ? { bottom } : {}),
+		};
+	}
+}
+
+/**
  * Places the boxes of a fragment's spaced rows once its rows are final: rows are moved to where
  * they are drawn (each was laid out with the table's borders of its own), every cell gets its box
  * and every row its part of the table's frame.
@@ -39,7 +80,8 @@ export function settleSpacedRows(rows: LayoutTableRowBox[]): void {
 		const joined = Boolean(spacings[index - 1]);
 		const last = index === rows.length - 1;
 		const up = joined ? spacing.outlineTopPx : 0;
-		const gaveTop = !last && spacing.source.joinsNext ? spacing.outlineTopPx : 0;
+		const gaveTop =
+			!last && spacing.source.joinsNext ? reservedBorderPx(spacing.source.outline?.top) : 0;
 		row.yPx += up;
 		row.heightPx += gaveTop - up;
 		if (up) {
@@ -89,21 +131,24 @@ export function settleSpacedRows(rows: LayoutTableRowBox[]): void {
 					spacing.lowerPx[column]! -
 					reservedBorderPx(geometry.borders?.top);
 			const covered = coveredRows(rows, index, geometry);
-			for (const part of covered) part.box = { topPx: 0, heightPx: 0 };
 			const lastIndex = index + covered.length;
 			const lastRow = rows[lastIndex]!;
 			const bottom = covered.at(-1)?.borders?.bottom ?? geometry.borders?.bottom;
-			if (covered.length && geometry.borders) {
-				const { bottom: _bottom, ...sides } = geometry.borders;
-				geometry.borders = { ...sides, ...(bottom ? { bottom } : {}) };
-			}
 			const below = Math.max(0, insetBelow(lastIndex) - reservedBorderPx(bottom));
 			// The text of a merge stands in all of its rows, down to the last one's inset.
 			if (covered.length) geometry.contentHeightPx += insetBelow(lastIndex) - insetBelow(index);
-			geometry.box = {
-				topPx: top,
-				heightPx: Math.max(0, lastRow.yPx + lastRow.heightPx - row.yPx - below - top),
-			};
+			const heightPx = Math.max(0, lastRow.yPx + lastRow.heightPx - row.yPx - below - top);
+			geometry.box = { topPx: top, heightPx };
+			if (covered.length)
+				boxMerge(
+					[geometry, ...covered].map((cell, offset) => ({
+						cell,
+						row: rows[index + offset]!,
+						spaced: spacings[index + offset] !== undefined,
+					})),
+					below,
+					bottom,
+				);
 		}
 	});
 	for (const row of rows) delete row.spacing;

@@ -310,12 +310,14 @@ describe('exportDocxPdf graphics', () => {
 	});
 
 	it.each([
-		['centered', 'margin', 'w:tblpXSpec="center"', ['242.09']],
-		['page offset', 'page', 'w:tblpX="1816"', ['90.744', '168.5', '218.09']],
-		['negative margin offset', 'margin', 'w:tblpX="-37"', ['70.104', '147.86', '197.45']],
+		['centered', 'margin', 'w:tblpXSpec="center"', 15, ['242.09']],
+		['page offset', 'page', 'w:tblpX="1816"', 15, ['90.744', '168.5', '218.09']],
+		['negative margin offset', 'margin', 'w:tblpX="-37"', 15, ['70.104', '147.86', '197.45']],
+		['older page offset', 'page', 'w:tblpX="1816"', 14, ['90.264', '168.02', '217.61']],
+		['older negative margin offset', 'margin', 'w:tblpX="-37"', 14, ['69.624', '147.38', '196.97']],
 	])(
 		'paints the Word border grid for a %s floating table',
-		async (_name, anchor, position, rails) => {
+		async (_name, anchor, position, mode, rails) => {
 			const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
 				.map((side) => `<w:${side} w:val="single" w:sz="4"/>`)
 				.join('');
@@ -332,6 +334,7 @@ describe('exportDocxPdf graphics', () => {
 				<w:tblGrid><w:gridCol w:w="1555"/><w:gridCol w:w="992"/></w:tblGrid>${row}${row}</w:tbl>` +
 					para('After'),
 			);
+			model.compatibilityMode = mode;
 			const { bytes } = await exportDocxPdf(model, { measurer });
 			const { content } = inspect(bytes);
 			const verticalEdges = [...content.matchAll(/^([\d.]+) [\d.]+ 0\.48 [\d.]+ re\nf\*/gm)];
