@@ -30,6 +30,7 @@ import { buildNotesElement } from './notes-view';
 import { bookmarkAnchorsPlugin } from './bookmark-anchors';
 import { attachNoteEditing, withMark, withoutMark } from './note-editor';
 import { noteStoryPlugin } from './note-story';
+import { storyDrawingsPlugin } from './story-drawing-objects';
 import { convertNotesInView, insertNote, type NoteKind } from './note-commands';
 import {
 	hasEditableText,
@@ -307,6 +308,7 @@ export class PartsController {
 			},
 			plugins: [
 				...(kind === 'note' ? [noteStoryPlugin()] : []),
+				...(header ? [] : [storyDrawingsPlugin(this.host)]),
 				...this.host.plugins(),
 				protectionPlugin(this.host),
 				// Typing in a header, footer or note is recorded like typing in the body, as in Word.

@@ -7,6 +7,7 @@ import { CHART_POINTS_LIMITED } from '../chart/point-limit';
 import { chartSpacePictureIds } from '../chart/picture-parts';
 import { GlossaryCopy, withLink, type GlossaryCopyOptions } from './glossary-copy';
 import type { DocxChart } from './chart-model';
+import { isDrawingObject, nestsDrawingObjects } from './drawing-stories';
 import type { InlineImage, TextBoxContent } from './inline-model';
 import { isModelledDrawing } from './placeholder-drawing';
 import { createDocument, type Block, type TextRun } from './model';
@@ -150,7 +151,12 @@ function copyWith(
 		const comments = commentIds?.flatMap((id) => options.comment?.(id) ?? []);
 		const made = withLink(comments?.length ? { ...rest, commentIds: comments } : rest, link);
 		if (!held) return made;
-		const image = isModelledDrawing(held) ? own(held) : options.picture(held);
+		const image =
+			isStory && isDrawingObject(held)
+				? undefined
+				: isModelledDrawing(held)
+					? own(held)
+					: options.picture(held);
 		if (image) return { ...made, image };
 		onLost();
 		return made;
@@ -169,6 +175,7 @@ export function drawingCopy(
 	prefix: string,
 	options: DrawingCopyOptions,
 ): InlineImage | undefined {
+	if (nestsDrawingObjects(image)) return undefined;
 	let whole = true;
 	const holder: Block = { type: 'paragraph', id: '', runs: [{ text: '', image }] };
 	const [copy] = copyWith([holder], prefix, options, false, () => (whole = false));

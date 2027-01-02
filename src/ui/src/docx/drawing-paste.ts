@@ -11,6 +11,7 @@ import {
 } from 'ooxml-core/docx';
 import {
 	drawingCopy,
+	isDrawingObject,
 	inlineNodeRun,
 	inlineRunFormattingAttrs,
 	isRepeatable,
@@ -27,6 +28,7 @@ import { carriedCopy } from './drawing-carry';
 import { entryCopyOptions } from './glossary-copy';
 import { docToModel } from './model-adapter';
 import { schema } from './schema';
+import { refusesDrawingObjects } from './story-drawing-objects';
 
 /** The pictures of the document that a paste goes into. */
 export interface PasteMedia {
@@ -68,6 +70,9 @@ export function adoptPicture(
 			};
 }
 
+/** Markup of what Word puts in the text only (`isDrawingObject`). */
+const DRAWING_OBJECT = /uri="[^"]*wordprocessing(?:Shape|Group|Canvas|Ink)"|txbxContent/;
+
 /** Whether `drawing` is SmartArt that was cut here: its parts can go back, but not serve two drawings. */
 function isCutSmartArt({ image, source, home }: CopiedDrawing, target: DrawingTarget): boolean {
 	const { doc, plugins } = target.view.state;
@@ -103,6 +108,9 @@ export function pastedDrawing(
 ): Node | 'unknown' | 'unwritable' {
 	if (!drawing) return 'unknown';
 	const { view, model, references } = target;
+	// What is dragged within this text was there.
+	const isPlainStory = refusesDrawingObjects(view.state) && !view.dragging;
+	if (isPlainStory && isDrawingObject(drawing.image)) return 'unwritable';
 	const options: DrawingCopyOptions = {
 		...entryCopyOptions(view, model, false, () => {}),
 		...(references && { style: references.style, list: references.list }),
@@ -111,8 +119,14 @@ export function pastedDrawing(
 	const carried = () => {
 		// A room has no place for the parts.
 		const copy = isSharedDocument(view.state) ? undefined : carriedCopy(drawing, options);
-		if (copy) target.keep(copy.media);
-		return copy?.image;
+		if (!copy) return undefined;
+		// The model does not tell of all that the markup has.
+		const isObject = [...copy.media.values()].some(({ drawing: made }) =>
+			DRAWING_OBJECT.test(made?.xml ?? ''),
+		);
+		if (isPlainStory && isObject) return undefined;
+		target.keep(copy.media);
+		return copy.image;
 	};
 	const image =
 		drawingCopy(drawing.image, `paste-${newToken()}-`, options) ??

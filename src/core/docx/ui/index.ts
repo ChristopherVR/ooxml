@@ -76,7 +76,7 @@ export * from './run-format-command';
 export * from './note-parts';
 export { levelsForCopy } from '../list-levels';
 export { drawingCopy, storyCopy, type DrawingCopyOptions } from '../drawing-copy';
-export { drawingTexts, withoutBookmarks } from '../drawing-stories';
+export { drawingTexts, isDrawingObject, withoutBookmarks } from '../drawing-stories';
 export type { CarriedCopy, CarriedDrawing } from '../carried-drawings';
 export { copiedRanges, type CutRanges } from './cut-anchors';
 export { fromRoom, isPasteOrDrop } from './pasted-ranges';
