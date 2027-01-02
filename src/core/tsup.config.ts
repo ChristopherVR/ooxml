@@ -727,9 +727,9 @@ const configs: Options[] = [
 			{
 				name: 'math-lazy-equation-tools',
 				setup(build) {
-					build.onResolve({ filter: /^\.\/equation-tools$/ }, (args) =>
+					build.onResolve({ filter: /^\.\/(equation-tools|mathml-to-omml)$/ }, (args) =>
 						args.kind === 'dynamic-import'
-							? { path: './equation-tools.mjs', external: true }
+							? { path: `${args.path}.mjs`, external: true }
 							: undefined,
 					);
 				},
@@ -738,7 +738,10 @@ const configs: Options[] = [
 	},
 	{
 		...shared,
-		entry: { 'math/equation-tools': 'math/equation-tools.ts' },
+		entry: {
+			'math/equation-tools': 'math/equation-tools.ts',
+			'math/mathml-to-omml': 'math/mathml-to-omml.ts',
+		},
 		format: ['esm'],
 		splitting: false,
 		esbuildPlugins: [

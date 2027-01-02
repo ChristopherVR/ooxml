@@ -67,7 +67,7 @@ export type HtmlToken =
 			name: string;
 			attrs: Map<string, string>;
 			selfClosing: boolean;
-			/** The whole element as written: an `<svg>` read with `HtmlTokenOptions.svg`. */
+			/** The whole element as written: an `<svg>` or `<math>` that `HtmlTokenOptions` asks for. */
 			markup?: string;
 	  }
 	| { kind: 'close'; name: string }
@@ -80,6 +80,8 @@ export interface HtmlTokenOptions {
 	noscript?: boolean;
 	/** Return an `<svg>` element as one self-closing `open` token with its `markup`. */
 	svg?: boolean;
+	/** Return a `<math>` element as one self-closing `open` token with its `markup`. */
+	math?: boolean;
 }
 
 const MAX_TAG_LENGTH = 8192;
@@ -151,12 +153,17 @@ function tagEnd(
 	return limit < html.length ? -2 : -1;
 }
 
+const WHOLE_ELEMENTS = {
+	svg: /<(\/?)svg(?=[\s/>])/gi,
+	math: /<(\/?)math(?=[\s/>])/gi,
+};
+
 /**
- * The index after the `</svg>` that closes the `<svg>` whose content starts at `from`, nested ones
- * counted, or -1 when it is never closed. Linear: each tag is looked at once.
+ * The index after the end tag that closes the `<svg>` or `<math>` whose content starts at `from`,
+ * nested ones counted, or -1 when it is never closed. Linear: each tag is looked at once.
  */
-function svgEnd(html: string, from: number): number {
-	const tags = /<(\/?)svg(?=[\s/>])/gi;
+function elementEnd(html: string, from: number, name: keyof typeof WHOLE_ELEMENTS): number {
+	const tags = WHOLE_ELEMENTS[name];
 	tags.lastIndex = from;
 	let depth = 1;
 	for (let tag = tags.exec(html); tag; tag = tags.exec(html)) {
@@ -187,8 +194,8 @@ export function tokenizeHtml(
 		if (text) tokens.push({ kind: 'text', text: decodeHtmlEntities(text) });
 		text = '';
 	};
-	/** Cleared once an `<svg>` is never closed, so a flood of them costs one scan. */
-	let nestedSvg = true;
+	/** Cleared once an element is never closed, so a flood of them costs one scan. */
+	const nested = { svg: true, math: true };
 	/** Long tags that may turn out never to close, each read to the end at most. */
 	let unclosed = 8;
 	let i = 0;
@@ -253,11 +260,11 @@ export function tokenizeHtml(
 		const attrs = parseHtmlAttributes(long ? '' : inner);
 		const token: HtmlToken = { kind: 'open', name, attrs, selfClosing };
 		i = end + 1;
-		if (options.svg && name === 'svg') {
-			let after = selfClosing ? i : nestedSvg ? svgEnd(html, i) : -1;
+		if ((name === 'svg' || name === 'math') && options[name]) {
+			let after = selfClosing ? i : nested[name] ? elementEnd(html, i, name) : -1;
 			if (after < 0) {
-				nestedSvg = false;
-				const close = html.slice(i).search(/<\/svg[\s>]/i);
+				nested[name] = false;
+				const close = html.slice(i).search(name === 'svg' ? /<\/svg[\s>]/i : /<\/math[\s>]/i);
 				after = close < 0 ? -1 : html.indexOf('>', i + close) + 1 || -1;
 			}
 			if (after >= 0) {

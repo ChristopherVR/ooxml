@@ -1,6 +1,7 @@
 import { convertLatexToOmml, convertOmmlToMathMl, parseOmml } from '../../../math/index';
 import { buildUpEquation, unicodeMathToLatex } from '../../../math/equation-tools';
 import { editableEquation } from '../../../math/linear-format';
+import { convertMathmlToOmml, mathmlText } from '../../../math/mathml-to-omml';
 import type { SecurityCase } from '../case';
 
 export const cases: readonly SecurityCase[] = [
@@ -70,5 +71,29 @@ export const cases: readonly SecurityCase[] = [
 				},
 			}).match(/<mi[^>]*>/u)?.[0],
 		expected: `<mi mathvariant="normal" style="font-family: 'A, B title=C'">`,
+	},
+	{
+		// From the clipboard of a web page: nesting, operators without an end, and a table whose short
+		// rows are all filled up to the width of one.
+		name: 'hostile MathML is refused, and is pasted as its text',
+		limits: { ms: 3000, heapMb: 256 },
+		run: () =>
+			[
+				'<mrow>'.repeat(30_000),
+				`${'<mo>(</mo>'.repeat(9_000)}<mi>x</mi>`,
+				`${'<mo>∑</mo>'.repeat(9_000)}<mi>x</mi>`,
+				`<mtable><mtr>${'<mtd/>'.repeat(5_000)}</mtr>${'<mtr/>'.repeat(5_000)}</mtable>`,
+				`${'<a>'.repeat(120)}${'</b>'.repeat(25_000)}`,
+			].map((content) => {
+				const formula = `<math>${content}</math>`;
+				return [convertMathmlToOmml(formula) === undefined, mathmlText(formula).length];
+			}),
+		expected: [
+			[true, 0],
+			[true, 18_001],
+			[true, 18_001],
+			[true, 0],
+			[true, 0],
+		],
 	},
 ];

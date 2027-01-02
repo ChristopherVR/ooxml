@@ -22,6 +22,9 @@ export { MAX_LATEX_LENGTH } from './limits';
 export { EQUATION_PLACEHOLDER, fillPlaceholders } from './equation-placeholder';
 /** The equation editor's galleries, linear format and math AutoCorrect, loaded on first use. */
 export const loadEquationTools = () => import('./equation-tools');
+/** MathML as an equation, for a paste; loaded on first use. */
+export const loadMathmlReader = () => import('./mathml-to-omml');
+export type MathmlReader = Awaited<ReturnType<typeof loadMathmlReader>>;
 export type EquationTools = Awaited<ReturnType<typeof loadEquationTools>>;
 export type { EditableEquation, EquationFrame, EquationInputFormat } from './linear-format';
 export type { EquationReadOnlyReason } from './equation-parts';

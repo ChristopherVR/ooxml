@@ -5,6 +5,7 @@
 // model has no place for degrades to its text.
 import { hyperlinkPolicy } from '../opc/safe-href';
 import { htmlClipboardFragment, tokenizeHtml } from '../text/html-tokens';
+import { withoutDrawnFormulas } from './html-drawn-math';
 import {
 	blockAlignment,
 	bulletFromMarker,
@@ -79,16 +80,27 @@ const LEVEL_STEP_EMU = 457200;
 const sameProps = (a?: DrawingRunProperties, b?: DrawingRunProperties): boolean =>
 	JSON.stringify(a ?? {}) === JSON.stringify(b ?? {});
 
+/** What a caller can also take from the HTML. */
+export interface HtmlTextPasteOptions {
+	/**
+	 * Keep each `<math>` element, as written, as an item of kind `unknown` at its place in the text.
+	 * The caller makes the equation; without this a formula is left out.
+	 */
+	math?: boolean;
+}
+
 /** Converts clipboard HTML into DrawingML paragraphs within `limits`. */
 export function htmlToDrawingParagraphs(
 	html: string,
 	limits: Partial<HtmlTextPasteLimits> = {},
+	{ math = false }: HtmlTextPasteOptions = {},
 ): HtmlTextPasteResult {
 	const bounds = { ...DEFAULT_HTML_TEXT_PASTE_LIMITS, ...limits };
 	let truncated = html.length > bounds.maxInputLength;
 	const source = htmlClipboardFragment(truncated ? html.slice(0, bounds.maxInputLength) : html);
-	const tokens = tokenizeHtml(source, bounds.maxTokens);
-	if (tokens.length >= bounds.maxTokens) truncated = true;
+	const read = tokenizeHtml(source, bounds.maxTokens, { math });
+	if (read.length >= bounds.maxTokens) truncated = true;
+	const tokens = math ? withoutDrawnFormulas(read) : read;
 
 	const paragraphs: DrawingParagraph[] = [];
 	const hyperlinks: Record<string, string> = {};
@@ -148,6 +160,7 @@ export function htmlToDrawingParagraphs(
 	const lastChar = (paragraph: DrawingParagraph): string => {
 		const last = paragraph.items[paragraph.items.length - 1];
 		if (!last) return '';
+		if (last.kind === 'unknown') return 'x';
 		return last.kind === 'run' ? last.text.slice(-1) : '\n';
 	};
 	const addText = (raw: string, verbatim = false): void => {
@@ -232,6 +245,10 @@ export function htmlToDrawingParagraphs(
 		if (name === 'br') {
 			const paragraph = ensure();
 			paragraph?.items.push({ kind: 'break', properties: { ...top().run } });
+			continue;
+		}
+		if (token.markup !== undefined) {
+			if (marker === null) ensure()?.items.push({ kind: 'unknown', xml: token.markup });
 			continue;
 		}
 		if (name === 'hr') {

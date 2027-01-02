@@ -46,4 +46,18 @@ describe('tokenizeHtml and tags too long to read', () => {
 			tokenizeHtml(tag.repeat(Math.ceil(400_000 / tag.length)));
 		expect(performance.now() - started).toBeLessThan(5000);
 	});
+
+	it('hands over the markup of a formula as a whole, when asked', () => {
+		const html = 'a <math><mi>x</mi></math> b';
+		const [before, formula, after] = tokenizeHtml(html, undefined, { math: true });
+		expect([before, after]).toEqual([
+			{ kind: 'text', text: 'a ' },
+			{ kind: 'text', text: ' b' },
+		]);
+		expect(formula).toMatchObject({ kind: 'open', name: 'math' });
+		expect(JSON.stringify(formula)).toContain('<math><mi>x</mi></math>');
+		expect(tokenizeHtml(html).some((token) => token.kind === 'open' && token.name === 'mi')).toBe(
+			true,
+		);
+	});
 });

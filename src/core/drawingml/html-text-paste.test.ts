@@ -166,3 +166,27 @@ describe('htmlToDrawingParagraphs limits', () => {
 		}
 	});
 });
+
+describe('formulas in HTML', () => {
+	const math = '<math><mi>x</mi></math>';
+	const read = (html: string, options?: { math: boolean }) =>
+		htmlToDrawingParagraphs(html, undefined, options).paragraphs.map(({ items }) =>
+			items.map((item) => (item.kind === 'unknown' ? item.xml : item.kind === 'run' && item.text)),
+		);
+
+	it('keeps each at its place in the text, when asked', () => {
+		expect(read(`<p>where ${math} is <b>big</b></p>`, { math: true })).toEqual([
+			['where ', math, ' is ', 'big'],
+		]);
+		expect(read(`<p>where ${math}</p>`)).toEqual([['where']]);
+	});
+
+	it('leaves out the drawing beside one, and nothing else that is hidden', () => {
+		const drawing = '<span aria-hidden="true"><span>x</span></span>';
+		expect(read(`<p>a <span><span>${math}</span>${drawing}</span> b</p>`, { math: true })).toEqual([
+			['a ', math, ' b'],
+		]);
+		const icon = read(`<p>Text <i aria-hidden="true">icon</i> ${math}</p>`, { math: true });
+		expect(icon.flat().join('')).toContain('icon');
+	});
+});
