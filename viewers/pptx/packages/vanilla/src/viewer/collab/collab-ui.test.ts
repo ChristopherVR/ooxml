@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createTranslator } from '../i18n';
 import { createInitialViewerState, createStore } from '../state';
+import type { ViewerState } from '../state';
 import type { ViewerChrome } from '../ui';
 import { createCollabUi } from './collab-ui';
 import type { CollabUiDeps } from './collab-ui';
@@ -68,6 +69,33 @@ describe('createCollabUi', () => {
 		// The follow bar is a viewer-viewport pill, not a stage overlay.
 		expect(chrome.stageWrap.querySelector('.pptxv-follow-bar')).toBeNull();
 		expect(chrome.root.querySelector('.pptxv-follow-bar')).not.toBeNull();
+	});
+
+	it('shows the cursors and selections of the others again after the stage is redrawn', () => {
+		const deps = makeDeps();
+		const element = { id: 'shape-1', type: 'shape', x: 10, y: 20, width: 30, height: 40 };
+		deps.store.set({
+			slides: [{ id: 's1', elements: [element] }] as unknown as ViewerState['slides'],
+		});
+		const ui = createCollabUi(deps);
+		deps.store.set({
+			remotePresences: [
+				{ clientId: 7, userName: 'Ann', userColor: '#f00', activeSlideIndex: 0 },
+			].map((peer) => ({
+				...peer,
+				selectedElementId: 'shape-1',
+			})) as unknown as ViewerState['remotePresences'],
+		});
+		const { stageWrap } = deps.getChrome();
+		const shown = () => stageWrap.querySelectorAll('[data-pptx-remote-selection="shape-1"]').length;
+		expect(shown()).toBe(1);
+
+		// As `renderStage` does, also when nothing about the others changed.
+		stageWrap.replaceChildren();
+		expect(shown()).toBe(0);
+		ui.onStageRendered();
+		expect(shown()).toBe(1);
+		expect(stageWrap.querySelector('.pptxv-collab-cursors')).not.toBeNull();
 	});
 
 	it("'broadcast' in hiddenActions does not remove the Share quick-access button", () => {

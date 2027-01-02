@@ -137,6 +137,8 @@ export interface SessionControllers {
 	setAutosaveIntervalMs(ms: number | undefined): void;
 	/** Open the viewer's built-in broadcast dialog. */
 	openBroadcast(): void;
+	/** The stage was drawn anew: show the cursors and selections of the others on it again. */
+	onStageRendered(): void;
 	/** Open the viewer's built-in collaboration sharing dialog. */
 	openShare(): void;
 	/**
@@ -323,6 +325,7 @@ export function createSessionControllers(deps: SessionControllersDeps): SessionC
 		getAutosaveActivation: () => autosave.getActivation(),
 		setAutosaveIntervalMs: (ms) => autosave.setOptionsIntervalMs(ms),
 		openBroadcast: () => collabUi.openBroadcast(),
+		onStageRendered: () => collabUi.onStageRendered(),
 		openShare: () => collabUi.openShare(),
 		remountUi() {
 			collabUi.destroy();

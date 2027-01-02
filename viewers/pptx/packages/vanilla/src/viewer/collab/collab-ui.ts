@@ -75,6 +75,8 @@ export interface CollabUiDeps {
 export interface CollabUiController {
 	/** Reflect a connection-status transition (dialogs + status pill). */
 	onStatusChange(status: ConnectionStatus): void;
+	/** Put the cursors and selections of the others back: a redrawn stage took them out. */
+	onStageRendered(): void;
 	/** Open the existing collaboration sharing dialog from another chrome surface. */
 	openShare(): void;
 	/** Open the existing broadcast dialog from another chrome surface. */
@@ -257,7 +259,7 @@ export function createCollabUi(deps: CollabUiDeps): CollabUiController {
 		};
 	}
 
-	function render(state: ViewerState): void {
+	function renderOverlays(state: ViewerState): void {
 		mountOverlay();
 		cursors.update(state.cursors, deps.getScale());
 		remoteSelections.update(
@@ -266,6 +268,10 @@ export function createCollabUi(deps: CollabUiDeps): CollabUiController {
 			state.currentSlide,
 			deps.getScale(),
 		);
+	}
+
+	function render(state: ViewerState): void {
+		renderOverlays(state);
 		followBar.update(state.remotePresences, state.followedClientId);
 		statusPill.update(deps.getStatus(), connectedCount(state), deps.getFailure());
 		shareDialog.updateSession(shareSession(state));
@@ -307,6 +313,7 @@ export function createCollabUi(deps: CollabUiDeps): CollabUiController {
 				broadcastDialog.setActive(false, '');
 			}
 		},
+		onStageRendered: () => renderOverlays(deps.store.get()),
 		openShare,
 		openBroadcast,
 		destroy() {

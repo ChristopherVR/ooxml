@@ -722,6 +722,7 @@ export class PptxViewer extends ViewerCustomizationHost implements PptxViewerIns
 			},
 			onStageRendered: () => {
 				this.editor?.onStageRendered();
+				this.sessions?.onStageRendered();
 				// The stage wrap's children are replaced on every stage render, so
 				// the ruler strips have to be re-attached here.
 				this.rulers?.sync();
