@@ -487,6 +487,7 @@ export class ViewerInlineText {
 		);
 		const initial = shape.text?.plainText ?? '';
 		this.#stale = undefined;
+		void this.clipboard.open();
 		this.#session = {
 			pageId: page.id,
 			shapeId: shape.id,

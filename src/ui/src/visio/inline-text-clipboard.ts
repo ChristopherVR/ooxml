@@ -1,10 +1,10 @@
 import { VISIO_CLIPBOARD_MAGIC, type VisioShape } from 'ooxml-core/visio';
 import { loadVisioTextClipboard } from 'ooxml-core/visio/ui';
-import { readClipboardContents } from '../files/clipboard-read';
 import { clipboardRtf } from '../files/clipboard-rtf';
 import type { FormattedInsert } from './typed-text-format';
 
 type TextTools = Awaited<ReturnType<typeof loadVisioTextClipboard>>;
+type ClipboardReader = typeof import('../files/clipboard-read');
 interface Content {
 	html: string;
 	text: string;
@@ -28,6 +28,7 @@ export interface InlineClipboardHost {
 /** Copy, cut and paste of the text of a shape while it is edited. */
 export class InlineTextClipboard {
 	#tools: TextTools | undefined;
+	#reader: ClipboardReader | undefined;
 	/** Ctrl+Shift+V was pressed: the paste that it starts takes the text alone. */
 	#plain = false;
 	/** Set while the browser runs a command of ours: the text that a cut takes out afterwards. */
@@ -36,6 +37,17 @@ export class InlineTextClipboard {
 	blocked: (operation: 'copy' | 'cut') => boolean = () => false;
 	constructor(private readonly host: InlineClipboardHost) {}
 
+	/**
+	 * Ready the reader of the clipboard as an edit opens: a browser may let a page read it only right
+	 * after the press that asks for it.
+	 */
+	async open(): Promise<void> {
+		try {
+			this.#reader ??= await import('../files/clipboard-read');
+		} catch {
+			// Offline before it was ever loaded: the paste asks again.
+		}
+	}
 	/** Ready the formats for a copy, which cannot wait for them. */
 	async load(): Promise<void> {
 		try {
@@ -104,12 +116,14 @@ export class InlineTextClipboard {
 	 * clipboard has shapes rather than text.
 	 */
 	async read(plain = false): Promise<boolean> {
-		const contents = readClipboardContents().then((found) => {
+		const contents = async () => {
+			const reader = this.#reader ?? (await import('../files/clipboard-read'));
+			const found = await reader.readClipboardContents();
 			const text = found?.text ?? '';
 			const html = plain ? '' : found?.html || found?.rtf?.html || '';
 			return { html, text };
-		});
-		return this.#take(contents);
+		};
+		return this.#take(contents());
 	}
 	async #take(content: Content | Promise<Content>): Promise<boolean> {
 		const { host } = this;
