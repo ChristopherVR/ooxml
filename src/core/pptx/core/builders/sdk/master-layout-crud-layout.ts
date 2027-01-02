@@ -22,6 +22,7 @@ import type { LayoutDefinition, PlaceholderDefinition } from './layout-operation
 import { findLayoutOwner, findMaster, NOT_FOUND } from './master-layout-crud-lookup';
 import { collectLayoutNames, uniqueDisplayName } from './master-layout-crud-names';
 import {
+	layoutsInUse,
 	masterIndexFromPath,
 	relsPathFor,
 	reload,
@@ -161,6 +162,8 @@ export async function deleteLayout(
 	}
 
 	const zip = await saveToZip(handler, data);
+	// A slide of a shared session can be saved on it in the place of a layout that is not here.
+	if ((await layoutsInUse(zip)).has(layoutId)) return { ok: false, reason: 'inUse' };
 	await removeLayoutFromMaster(zip, owner.master.path, layoutId);
 	await removeContentTypeOverride(zip, layoutId);
 	zip.remove(layoutId);

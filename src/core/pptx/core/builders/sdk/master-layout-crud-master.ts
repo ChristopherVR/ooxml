@@ -25,6 +25,8 @@ import {
 	addMasterContentType,
 	addMasterToPresentation,
 	countExistingMasters,
+	layoutsInUse,
+	layoutsOfMaster,
 	newMasterXmlFromSource,
 	relsPathFor,
 	reload,
@@ -125,6 +127,12 @@ export async function deleteSlideMaster(
 	}
 
 	const zip = await saveToZip(handler, data);
+	// A layout that came from a shared session is in the package, and not in `data` yet.
+	const used = await layoutsInUse(zip);
+	for (const layoutPath of await layoutsOfMaster(zip, masterId)) {
+		if (used.has(layoutPath)) return { ok: false, reason: 'inUse' };
+		layoutPaths.add(layoutPath);
+	}
 	await removeMasterFromPresentation(zip, masterId);
 	await removeContentTypeOverride(zip, masterId);
 	zip.remove(masterId);

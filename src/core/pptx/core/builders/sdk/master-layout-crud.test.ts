@@ -308,6 +308,32 @@ describe('master-layout-crud: slide masters', () => {
 			for (const path of ['ppt/_rels/presentation.xml.rels', '[Content_Types].xml'])
 				expect(await text(path)).not.toContain(inserted.masterId.replace(/^ppt\//u, ''));
 		});
+
+		it('refuses to delete a master with a layout in use that the loaded model lacks', async () => {
+			const { handler, data, createSlide } = await PresentationBuilder.create();
+			const inserted = await insertSlideMaster(handler, data);
+			if (!inserted.ok) throw new Error(inserted.reason);
+			const { masterId } = inserted;
+			const layouts = inserted.data.slideMasters!.find(({ path }) => path === masterId)!.layouts!;
+			inserted.data.slides.push({ ...createSlide().build(), layoutPath: at(layouts, 0).path });
+			// A layout of a shared session comes into the package, and into the model with the next load.
+			const slideMasters = inserted.data.slideMasters!.map((master) =>
+				master.path === masterId
+					? {
+							...master,
+							layouts: layouts.slice(1),
+							layoutPaths: layouts.slice(1).map((l) => l.path),
+						}
+					: master,
+			);
+
+			const result = await deleteSlideMaster(
+				inserted.handler,
+				{ ...inserted.data, slideMasters },
+				masterId,
+			);
+			expect(result).toStrictEqual({ ok: false, reason: 'inUse' });
+		});
 	});
 
 	describe('renameSlideMaster', () => {

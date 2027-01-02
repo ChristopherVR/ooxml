@@ -133,6 +133,25 @@ export async function addMasterContentType(zip: JSZip, masterIndex: number): Pro
 // Master <-> layout wiring
 // ---------------------------------------------------------------------------
 
+/** Every part `source` leads to with a relationship of this kind. */
+async function targetsOf(zip: JSZip, source: string, type: string): Promise<string[]> {
+	const rels = parseRelationships(await zip.file(relsPathFor(source))?.async('string'));
+	return [...rels.values()]
+		.filter((rel) => rel.mode === 'Internal' && rel.type.endsWith(`/${type}`))
+		.map(({ target }) => resolvePartPath(source, target));
+}
+
+/** The layouts of a master as the package has them, also those the loaded model does not list. */
+export const layoutsOfMaster = (zip: JSZip, masterPath: string): Promise<string[]> =>
+	targetsOf(zip, masterPath, 'slideLayout');
+
+/** The layouts the slides of the package are on. */
+export async function layoutsInUse(zip: JSZip): Promise<Set<string>> {
+	const slides = Object.keys(zip.files).filter((name) => /^ppt\/slides\/[^/]+\.xml$/u.test(name));
+	const used = await Promise.all(slides.map((slide) => targetsOf(zip, slide, 'slideLayout')));
+	return new Set(used.flat());
+}
+
 /**
  * Take `target` out of `source`: its relationship, and its entry in the list of ids, which would
  * lead to nothing. A save writes both with end tags, other programs without.
