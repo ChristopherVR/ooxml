@@ -15,7 +15,7 @@ const SAME_BORDER_PX = 4;
 /** One border for each line across the table, and one for each row. */
 function bordersOf(core: EditorCore, hit: CellHit): TableBorder[] {
 	const found: TableBorder[] = [];
-	const view = core.view!;
+	const view = core.targetView()!;
 	for (const cell of drawnCells(view, hit)) {
 		const target = cell.hit();
 		if (!target) continue;
@@ -43,7 +43,7 @@ export function attachResizeGrips(
 	layer.setAttribute('aria-hidden', 'true');
 	const hide = () => layer.remove();
 	const show = (target: Element) => {
-		const { view } = core;
+		const view = core.targetView();
 		const hit = view && hitCell(view, target);
 		const table = hit?.element.closest('table, .dve-print-table')?.getBoundingClientRect();
 		hide();

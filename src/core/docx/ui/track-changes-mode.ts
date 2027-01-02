@@ -28,7 +28,7 @@ import { FIELD_RESULT_REPAIR_META } from './field-guard';
 import { CONTROL_EDIT_META } from './content-control-commands';
 import { ReplayMap, replayedSelection } from './track-changes-selection';
 import { changesControl, replayControlSteps, type ControlStep } from './track-control-changes';
-import { UNRECORDED_META } from './unrecorded-meta';
+import { UNRECORDED_META, UNTRACKABLE_META } from './unrecorded-meta';
 
 /** Text removed by the latest tracked cut, so pasting it back records a move. */
 interface TrackState {
@@ -53,7 +53,7 @@ export const REMOTE_TRANSACTION_META = 'dve-remote';
  */
 export const DERIVED_TRANSACTION_META = 'dve-derived';
 
-export { UNRECORDED_META };
+export { UNRECORDED_META, UNTRACKABLE_META };
 const unrecorded = (tr: Transaction): boolean =>
 	Boolean(
 		((tr.getMeta('appendedTransaction') as Transaction | undefined) ?? tr).getMeta(UNRECORDED_META),
@@ -287,6 +287,7 @@ export function trackChangesPlugin(
 			},
 		},
 		key: trackChangesPluginKey,
+		filterTransaction: (tr) => !tr.getMeta(UNTRACKABLE_META) || !isEnabled(),
 		state: {
 			init: () => ({}),
 			apply(tr, state) {

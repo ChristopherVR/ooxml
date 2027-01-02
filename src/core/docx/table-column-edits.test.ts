@@ -3,6 +3,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Table, TableCell } from './model';
 import { tableGrid } from './table-grid';
+import { insertSelectedColumns, insertSelectedRows } from './table-insert-selected';
+import type { ColumnDragMode } from './table-resize';
+import { cellEdgeTravel, moveCellEdge } from './table-resize-cells';
 import { deleteColumns, deleteRow, insertColumn, insertRow } from './table-structure';
 import { splitCell } from './table-structure-split';
 import { eighthPoints, twips } from './units';
@@ -15,8 +18,13 @@ interface Recorded {
 	grid: number[];
 	row: number;
 	index: number;
+	/** The cells Word says are selected: row and position in the row. */
+	cells?: [row: number, index: number][];
+	/** How far the border of the selected cells moves, and what follows it. */
+	delta?: number;
+	ruler?: ColumnDragMode;
 	before: string[];
-	after: { grid: number[]; rows: string[] } | null | 'refused';
+	after: { grid: number[]; rows: string[]; width?: [number, string] } | null | 'refused';
 }
 const casesOf = (name: string) =>
 	(
@@ -131,6 +139,97 @@ describe.each(['word-buttons', 'word-held-out'])('the table buttons of Word: %s'
 				expect(Math.abs(to - word[row]![index]!.to)).toBeLessThanOrEqual(2);
 			}),
 		);
+	});
+});
+
+/** What a table with these cells selected becomes. */
+function applySelected(entry: Recorded): Table | undefined {
+	const table = tableOf(entry.grid, entry.before);
+	const total = entry.grid.reduce((sum, width) => sum + width, 0);
+	if (entry.width === 'dxa') table.widthTwips = twips(total);
+	const places = entry.cells!.map(([row, index]) => ({ row, index }));
+	switch (entry.action) {
+		case 'colLeft':
+			return insertSelectedColumns(table, places, 'left', newId);
+		case 'colRight':
+			return insertSelectedColumns(table, places, 'right', newId);
+		case 'rowAbove':
+			return insertSelectedRows(table, places, 'above', newId);
+		case 'rowBelow':
+			return insertSelectedRows(table, places, 'below', newId);
+		default: {
+			const { col, span } = tableGrid(table)!.rows[entry.row]![entry.index]!;
+			return moveCellEdge(table, {
+				edge: col + span,
+				deltaTwips: entry.delta!,
+				mode: entry.ruler!,
+				rows: new Set(places.map(({ row }) => row)),
+			})?.table;
+		}
+	}
+}
+
+/**
+ * Where Word did not go by the cells it says are selected: it also counted a continued cell it does
+ * not list or the marks at the ends of the rows, refused the insertion, widened the cells beside
+ * those of the selection, or (the last one) inserted after the merged cell.
+ */
+const SELECTED_DIFFERENTLY: Record<string, readonly number[]> = {
+	'word-selected': [11, 17, 18, 33, 34, 47, 48, 49, 57],
+	'word-selected-held-out': [4, 9, 15, 16, 45, 55, 52],
+	'word-widths': [24, 47, 68],
+	'word-widths-held-out': [],
+};
+
+describe.each(Object.keys(SELECTED_DIFFERENTLY))('with several cells selected: %s', (file) => {
+	it.each(
+		casesOf(file)
+			.map((entry, index) => ({ entry, index }))
+			.filter(({ index }) => !SELECTED_DIFFERENTLY[file]!.includes(index))
+			.map(({ entry, index }) => [`${index} ${entry.action}: ${entry.before.join(' / ')}`, entry]),
+	)('%s', (_name, entry) => {
+		const next = applySelected(entry)!;
+		const wanted = entry.after as { grid: number[]; rows: string[]; width?: [number, string] };
+		const word = placed(tableOf(wanted.grid, wanted.rows));
+		const ours = placed(next);
+		const texts = (rows: typeof ours) => rows.map((cells) => cells.map(({ text }) => text));
+		expect(texts(ours)).toEqual(texts(word));
+		if (entry.width === 'pct') return;
+		ours.forEach((cells, row) =>
+			cells.forEach(({ from, to }, index) => {
+				expect(Math.abs(from - word[row]![index]!.from)).toBeLessThanOrEqual(2);
+				expect(Math.abs(to - word[row]![index]!.to)).toBeLessThanOrEqual(2);
+			}),
+		);
+		if (entry.width === 'dxa' && wanted.width)
+			expect(Math.abs(Number(next.widthTwips) - wanted.width[0])).toBeLessThanOrEqual(2);
+	});
+});
+
+describe('the border of selected cells', () => {
+	const plain = () => tableOf([1000, 1000, 1000], ['A1 B1 C1', 'A2 B2 C2']);
+	const move = { edge: 1, mode: 'neighbour', rows: new Set([0]), minTwips: 276 } as const;
+
+	it('leaves every cell its room', () => {
+		expect(cellEdgeTravel(plain(), { ...move, deltaTwips: 5000 })).toBe(724);
+		expect(cellEdgeTravel(plain(), { ...move, deltaTwips: -5000 })).toBe(-724);
+		expect(
+			cellEdgeTravel(plain(), { ...move, deltaTwips: 1e9, mode: 'table' }),
+		).toBeLessThanOrEqual(31680);
+	});
+
+	it('joins the border of the other rows again, and the grid columns with it', () => {
+		const apart = moveCellEdge(plain(), { ...move, deltaTwips: 300 })!.table;
+		expect(apart.grid).toEqual([1000, 300, 700, 1000]);
+		const back = moveCellEdge(apart, { ...move, edge: 2, deltaTwips: -280, snapTwips: 45 })!;
+		expect(back.movedTwips).toBe(-300);
+		expect(back.table.grid).toEqual([1000, 1000, 1000]);
+	});
+
+	it('does nothing where no selected cell has the border', () => {
+		const rows = new Set([7]);
+		expect(moveCellEdge(plain(), { ...move, rows, deltaTwips: 100 })).toBeUndefined();
+		expect(moveCellEdge(plain(), { ...move, edge: 0, deltaTwips: 100 })).toBeUndefined();
 	});
 });
 

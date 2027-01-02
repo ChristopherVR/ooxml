@@ -94,6 +94,8 @@ export const enTableTab = {
 		'Cells cannot be merged, split or moved while others edit too, nor can the rows and columns of a table with merged cells be changed: what others type there could be lost.',
 	'tableTab.resizeLocked':
 		'Columns and rows cannot be resized here: the document is read-only or protected.',
+	'tableTab.resizeCells':
+		'The border of only the selected cells cannot be moved while changes are tracked or others edit too. Select none to move the whole border.',
 	'tableTab.editable': 'This command requires an editable body table outside collaboration.',
 	'tableTab.headerStart': 'Select the first row or the next row after the existing headers.',
 	'tableTab.valueError': 'Enter a valid value.',

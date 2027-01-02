@@ -10,8 +10,8 @@ import {
 	deleteRow,
 	insertCellsShiftDown,
 	insertCellsShiftRight,
-	insertColumn,
-	insertRow,
+	insertSelectedColumns,
+	insertSelectedRows,
 	isSharedDocument,
 	mergeCells,
 	wordYjsPluginKey,
@@ -26,7 +26,7 @@ import type { EditorView } from 'prosemirror-view';
 import { schema } from './schema';
 import { dispatchTableEdit } from './table-edit-transaction';
 import { nodeFromResult, skeletonOf, slotsOf, type Slot } from './table-restructure';
-import { insertSharedColumn, insertSharedRow } from './table-shared-edits';
+import { insertSharedColumns, insertSharedRows } from './table-shared-edits';
 import { selectionAfterRestructure } from './table-restructure-caret';
 import { splitDimensions, splitSelection, type Split } from './table-restructure-split';
 
@@ -160,9 +160,14 @@ function compute(
 	const { skeleton, rect } = ctx;
 	switch (action) {
 		case 'rowBefore':
-			return insertRow(skeleton, rect.firstRow, 'above', newId);
 		case 'rowAfter':
-			return insertRow(skeleton, cursorRow(ctx) ?? rect.lastRow, 'below', newId);
+			return insertSelectedRows(
+				skeleton,
+				placesOf(ctx),
+				action === 'rowBefore' ? 'above' : 'below',
+				newId,
+				cursorRow(ctx) !== undefined,
+			);
 		case 'deleteRow': {
 			let table: Table = skeleton;
 			const last = cursorRow(ctx) ?? rect.lastRow;
@@ -177,13 +182,7 @@ function compute(
 		case 'columnAfter': {
 			// Left and right are as seen, the other way round than the cells of a right-to-left table.
 			const before = (action === 'columnBefore') !== Boolean(ctx.table.attrs.rightToLeft);
-			const { firstRow, firstCol, lastCol } = ctx.mergeRect;
-			const cells = ctx.selected.filter(
-				({ slot }) =>
-					slot.row === firstRow && slot.col + slot.span > firstCol && slot.col <= lastCol,
-			);
-			const slot = (before ? cells[0] : cells.at(-1))?.slot;
-			return slot && insertColumn(skeleton, slot.col, before ? 'left' : 'right', newId, firstRow);
+			return insertSelectedColumns(skeleton, placesOf(ctx), before ? 'left' : 'right', newId);
 		}
 		case 'deleteColumn':
 			// Taking out every cell takes the table with it; a refused edit stays refused.
@@ -211,6 +210,31 @@ function compute(
 		case 'insertCellsRight':
 			return insertCellsShiftRight(skeleton, ctx.mergeRect, newId);
 	}
+}
+
+/** The cells of the chosen rectangle: a drag over several rows also runs through those beside it. */
+const placesOf = ({ selected, mergeRect: { firstCol, lastCol } }: RestructureContext) =>
+	selected
+		.filter(({ slot }) => slot.col + slot.span > firstCol && slot.col <= lastCol)
+		.map(({ slot, index }) => ({ row: slot.row, index }));
+
+/**
+ * The rows of the selected cells when several are selected, or one as a whole, in the table at
+ * `tablePos`: a cursor or text inside one cell is none.
+ */
+export function selectedCellRows(view: EditorView, tablePos: number, edge: number) {
+	const ctx = restructureContext(view, true);
+	if (!ctx || ctx.tablePos !== tablePos) return undefined;
+	if (ctx.selected.length === 1 && ctx.mergeRect !== ctx.rect) return undefined;
+	const { firstCol, lastCol } = ctx.mergeRect;
+	const rows = new Set<number>();
+	for (const { slot } of ctx.selected) {
+		if (slot.col + slot.span <= firstCol || slot.col > lastCol) continue;
+		if (slot.col !== edge && slot.col + slot.span !== edge) continue;
+		const height = Number(slot.cell.attrs.rowspan) || 1;
+		for (let row = slot.row; row < slot.row + height; row++) rows.add(row);
+	}
+	return rows;
 }
 
 const splitInput = (ctx: RestructureContext) => ({
@@ -303,12 +327,12 @@ function tableTransaction(
 		const { tr } = view.state;
 		const room = !!wordYjsPluginKey.getState(view.state);
 		if (action === 'rowBefore')
-			return insertSharedRow(tr, ctx, replacement, ctx.rect.firstRow, room);
+			return insertSharedRows(tr, ctx, replacement, ctx.rect.firstRow, room);
 		// A shared table has no merged cells.
 		if (action === 'rowAfter')
-			return insertSharedRow(tr, ctx, replacement, ctx.rect.lastRow + 1, room);
+			return insertSharedRows(tr, ctx, replacement, ctx.rect.lastRow + 1, room);
 		if (action === 'columnBefore' || action === 'columnAfter')
-			return insertSharedColumn(tr, ctx, replacement);
+			return insertSharedColumns(tr, ctx, replacement);
 	}
 	const transaction = view.state.tr.replaceWith(tablePos, tablePos + table.nodeSize, replacement);
 	transaction.setMeta(RESTRUCTURE_TABLE_META, true);

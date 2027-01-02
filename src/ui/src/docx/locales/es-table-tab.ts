@@ -96,6 +96,8 @@ export const esTableTab = {
 		'Mientras otras personas editan no se pueden combinar, dividir ni mover celdas, ni cambiar las filas y columnas de una tabla con celdas combinadas: podría perderse lo que escriben en ella.',
 	'tableTab.resizeLocked':
 		'Aquí no se puede cambiar el tamaño de columnas ni filas: el documento es de solo lectura o está protegido.',
+	'tableTab.resizeCells':
+		'El borde de solo las celdas seleccionadas no se puede mover mientras se realiza el control de cambios o editan otras personas. Anule la selección para mover todo el borde.',
 	'tableTab.editable':
 		'Este comando requiere una tabla editable en el cuerpo del documento fuera de la colaboración.',
 	'tableTab.headerStart':

@@ -14,7 +14,9 @@ import {
 	applyColumnMove,
 	applyRowHeight,
 	columnEdit,
+	draggedRows,
 	presentTable,
+	rowsResizeReason,
 	tableResizeReason,
 	type ColumnDrag,
 	type TableAt,
@@ -35,6 +37,17 @@ const tableOf = ({ hit }: TableBorder): TableAt => ({
 	tablePos: hit.tablePos,
 	nested: hit.nested,
 });
+
+/** The rows whose cells are selected beside a column border, when it moves for them only. */
+const rowsOf = (core: EditorCore, border: TableBorder) =>
+	border.kind === 'column'
+		? draggedRows(core, tableOf(border), border.index, border.hit.row)
+		: undefined;
+
+/** Why a border cannot be dragged now. */
+const resizeReason = (core: EditorCore, border: TableBorder): LocalizationKey | undefined =>
+	tableResizeReason(core, border.hit.table) ??
+	(rowsOf(core, border) ? rowsResizeReason(core) : undefined);
 
 export const dragMode = (event: Pick<PointerEvent, 'shiftKey' | 'ctrlKey' | 'metaKey'>) => {
 	const ctrl = event.ctrlKey || event.metaKey;
@@ -93,8 +106,8 @@ function clickText(
 	// The drawn pages take it from here.
 	const ours = send('pointerdown', target);
 	send('pointerup', window);
-	const { view } = core;
-	if (!ours || !view || core.pages.viewMode === 'print') return;
+	const view = core.targetView();
+	if (!ours || !view || (view === core.view && core.pages.viewMode === 'print')) return;
 	// Between the cells, and on the lines where they meet, the border's own cell is the nearest.
 	const between = target.closest('table') && hit.element.isConnected ? hit.element : undefined;
 	const cell = target.closest('td') ?? between;
@@ -137,7 +150,7 @@ export async function startTableResize(
 
 	/** The border under the pointer, unless another tool has the canvas. */
 	const under = (event: MouseEvent): TableBorder | undefined => {
-		const { view } = core;
+		const view = core.targetView();
 		if (!view || canvas.dataset.tableDraw || canvas.classList.contains('dve-inking')) return;
 		return borderAt(view, canvas, event.clientX, event.clientY);
 	};
@@ -192,11 +205,12 @@ export async function startTableResize(
 					clickText(core, canvas, event, border);
 					return;
 				}
-				const at = core.view && presentTable(core.view.state.doc, tableOf(border));
+				const view = core.targetView();
+				const at = view && presentTable(view.state.doc, tableOf(border));
 				if (!at || !drag.apply(travel(end), dragMode(end), at))
 					say('tableTab.resizeLocked', end.clientX, end.clientY);
 				// The keyboard goes on in the document (undo); a touch would bring up its keyboard.
-				else if (end.pointerType !== 'touch') focusView(core.view);
+				else if (end.pointerType !== 'touch') focusView(view);
 			},
 			{ signal, capture: true },
 		);
@@ -216,7 +230,7 @@ export async function startTableResize(
 
 	/** A press on `border`: false when its table cannot be resized, and the press is the text's. */
 	const press = (event: PointerEvent, border: TableBorder, grip = false): boolean => {
-		const reason = tableResizeReason(core, border.hit.table);
+		const reason = resizeReason(core, border);
 		if (reason) {
 			if (grip || reason !== 'tableTab.resizeLocked') say(reason, event.clientX, event.clientY);
 			return false;
@@ -231,7 +245,7 @@ export async function startTableResize(
 	const hover = (event: PointerEvent) => {
 		if (abort || event.pointerType === 'touch') return;
 		const border = event.buttons ? undefined : under(event);
-		const reason = border && tableResizeReason(core, border.hit.table);
+		const reason = border && resizeReason(core, border);
 		show(reason ? undefined : border);
 		// A locked table says why its borders stay where they are, and its text can still be selected.
 		if (reason) canvas.title = translate(core.locale, reason);
@@ -285,13 +299,16 @@ function dragOf(core: EditorCore, tools: WordTableTools, border: TableBorder) {
 	// The columns of a right-to-left table grow to the left.
 	const direction = hit.rtl ? -1 : 1;
 	const edit = columnEdit(core, tools, tableOf(border));
-	const widths = core.view && drawnColumns(core.view, border);
+	const view = core.targetView();
+	const widths = view && drawnColumns(view, border);
+	const rows = rowsOf(core, border);
 	const drag = (px: number, mode: ColumnDragMode): ColumnDrag => ({
 		edge: index,
 		deltaTwips: twips(px) * direction,
 		mode,
 		widths,
 		snapTwips: twips(SNAP_PX),
+		rows,
 	});
 	return {
 		guide: (px: number, mode: ColumnDragMode) =>
@@ -320,7 +337,7 @@ function placeGuide(
 
 /** Fits the column that ends at `border` (the first one, at the table's start) to its text. */
 function fitColumn(core: EditorCore, tools: WordTableTools, border: TableBorder): void {
-	const { view } = core;
+	const view = core.targetView();
 	if (!view) return;
 	const at = tableOf(border);
 	const column = Math.max(0, border.index - 1);

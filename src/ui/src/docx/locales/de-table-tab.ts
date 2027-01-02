@@ -97,6 +97,8 @@ export const deTableTab = {
 		'Solange andere mitarbeiten, können Zellen nicht verbunden, geteilt oder verschoben und Zeilen und Spalten einer Tabelle mit verbundenen Zellen nicht geändert werden: Der Text der anderen könnte verloren gehen.',
 	'tableTab.resizeLocked':
 		'Spalten und Zeilen können hier nicht verändert werden: Das Dokument ist schreibgeschützt oder geschützt.',
+	'tableTab.resizeCells':
+		'Der Rahmen nur der markierten Zellen kann nicht verschoben werden, während Änderungen nachverfolgt werden oder andere mitbearbeiten. Heben Sie die Markierung auf, um den ganzen Rahmen zu verschieben.',
 	'tableTab.editable':
 		'Dieser Befehl erfordert eine bearbeitbare Tabelle im Dokumenttext außerhalb der Zusammenarbeit.',
 	'tableTab.headerStart':

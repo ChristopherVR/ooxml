@@ -140,8 +140,8 @@
 		0 0 0 1px var(--blue);
 }
 /* Columns follow the table's grid and cell widths (equal when it has none), as Word lays them out;
-   tables add no space around themselves. */
-.dve-paper table {
+   tables add no space around themselves. A header, footer or note open on a drawn page too. */
+:is(.dve-paper, .dve-header-footer-editor) table {
 	width: 100%;
 	table-layout: fixed;
 	border-collapse: collapse;
@@ -149,18 +149,18 @@
 }
 /* A Word cell width includes its margins, and a word wider than its cell breaks inside it, so
    Draft keeps a table as wide as Print Layout does (#322). */
-.dve-paper td {
+:is(.dve-paper, .dve-header-footer-editor) td {
 	box-sizing: border-box;
 	min-width: 44px;
 	border: var(--dve-cell-border, 1px dashed #c8c6c4);
 	vertical-align: top;
 	overflow-wrap: anywhere;
 }
-.dve-paper td p {
+:is(.dve-paper, .dve-header-footer-editor) td p {
 	margin: 0;
 }
 /* A right-to-left table turns its columns round, not the text in them nor the tables inside. */
-.dve-paper :is(table, td > p):not([dir]) {
+:is(.dve-paper, .dve-header-footer-editor) :is(table, td > p):not([dir]) {
 	direction: ltr;
 }
 [data-table-gridlines] :is(.dve-paper td, .dve-print-cell) {

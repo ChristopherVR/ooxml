@@ -1,10 +1,13 @@
 # Records what the table buttons of Word make of random tables with merged cells: Insert Left,
 # Insert Right, Insert Above, Insert Below, Delete Columns, Delete Rows, and Split Cells.
 #
-#   python src/core/scripts/docx-word-table-edits.py <seed> <count> <out.json> [more]
+#   python src/core/scripts/docx-word-table-edits.py <seed> <count> <out.json> [more|selected|widths]
 #
 # With `more` the tables also have rows that leave columns out, a right-to-left order and set
-# widths. The buttons are pressed through the documented `CommandBars.ExecuteMso`, with the cursor
+# widths. With `selected` a block of cells is selected before a row or column is inserted, and the
+# file names the cells (`cells`: row and position in the row) that Word says are selected. With
+# `widths` cells of one column in some of the rows are selected and `Cells.SetWidth` moves their border
+# (`delta` twips, `ruler`: how the rest follows, a WdRulerStyle). The buttons are pressed through the documented `CommandBars.ExecuteMso`, with the cursor
 # in one cell: `Selection.InsertColumns` and `InsertColumnsRight` of the object model number the
 # cells of the first row instead and give other tables. Word is started, watched and closed as in
 # docx-word-table-cases.py. Needs pywin32 and PyMuPDF.
@@ -94,6 +97,55 @@ def random_case(rnd, more):
     return {**case, 'grid': grid, 'rows': table, 'row': r, 'index': i, 'action': action}
 
 
+INSERTS = ('colLeft', 'colRight', 'rowAbove', 'rowBelow')
+
+
+def selected_case(rnd):
+    """A table with how many cells to the right and down the selection is extended."""
+    while True:
+        case = random_case(rnd, False)
+        case['action'] = rnd.choice(INSERTS)
+        case.pop('arg', None)
+        rows, row, index = case['rows'], case['row'], case['index']
+        across = rnd.randint(0, min(2, len(rows[row]) - 1 - index))
+        down = rnd.randint(0, min(2, len(rows) - 1 - row))
+        if across or down or rows[row][index][2]:
+            return {**case, 'extend': [across, down]}
+
+
+RULERS = {'table': 0, 'proportional': 1, 'neighbour': 2, 'even': 3}
+
+
+def widths_case(rnd):
+    """A table with some rows that have a cell on the same columns, and how far its border moves."""
+    while True:
+        case = random_case(rnd, False)
+        rows, row, index = case['rows'], case['row'], case['index']
+        place = lambda r, i: (sum(cell[1] for cell in rows[r][:i]), rows[r][i][1])
+        below = 0
+        while row + below + 1 < len(rows):
+            same = [i for i in range(len(rows[row + below + 1])) if place(row + below + 1, i) == place(row, index)]
+            if not same or rows[row + below + 1][same[0]][2]:
+                break
+            below += 1
+        below = rnd.randint(0, below)
+        if rows[row][index][2] or below + 1 == len(rows):
+            continue
+        case.pop('arg', None)
+        case.update(action='width', ruler=rnd.choice(list(RULERS)), delta=rnd.choice([-1, 1]) * rnd.randint(4, 24) * 20)
+        return {**case, 'width': rnd.choice(['auto', 'dxa', 'pct']), 'extend': [0, below]}
+
+
+def select_block(word, cell, across, down):
+    """Selects the cell and extends the block; returns the cells Word then has selected."""
+    cell.Select()
+    if across:
+        word.Selection.MoveRight(1, across, 1)
+    if down:
+        word.Selection.MoveDown(5, down, 1)
+    return [[picked.RowIndex - 1, picked.ColumnIndex - 1] for picked in word.Selection.Cells]
+
+
 def body_of(case):
     grid, gap = case['grid'], case.get('gap')
     width = {'auto': '<w:tblW w:w="0" w:type="auto"/>', 'dxa': f'<w:tblW w:w="{sum(grid)}" w:type="dxa"/>', 'pct': '<w:tblW w:w="3500" w:type="pct"/>'}
@@ -141,13 +193,15 @@ def saved_table(path):
             cells.append((''.join(t.text or '' for t in cell.iter(W + 't')), number(properties, 'gridSpan') or 1, mark))
         rows.append(line(cells, number(row.find(W + 'trPr'), 'gridBefore') or 0))
     grid = [int(column.get(W + 'w')) for column in table.find(W + 'tblGrid').findall(W + 'gridCol')]
-    return {'grid': grid, 'rows': rows}
+    width = table.find(f'{W}tblPr/{W}tblW')
+    return {'grid': grid, 'rows': rows, 'width': [int(width.get(W + 'w')), width.get(W + 'type')]}
 
 
 def main():
     seed, count, target = int(sys.argv[1]), int(sys.argv[2]), pathlib.Path(sys.argv[3])
     rnd = random.Random(seed)
-    made = [random_case(rnd, len(sys.argv) > 4) for _ in range(count)]
+    mode = sys.argv[4] if len(sys.argv) > 4 else ''
+    made = [selected_case(rnd) if mode == 'selected' else widths_case(rnd) if mode == 'widths' else random_case(rnd, mode == 'more') for _ in range(count)]
     word = cases.own_word()
     recorded = []
     try:
@@ -161,6 +215,12 @@ def main():
                     cell = document.Tables(1).Cell(case['row'] + 1, case['index'] + 1)
                     if case['action'] == 'split':
                         cell.Split(*case['arg'])
+                    elif 'extend' in case:
+                        case['cells'] = select_block(word, cell, *case.pop('extend'))
+                        if case['action'] == 'width':
+                            word.Selection.Cells.SetWidth(cell.Width + case['delta'] / 20, RULERS[case['ruler']])
+                        else:
+                            word.CommandBars.ExecuteMso(BUTTONS[case['action']])
                     else:
                         cursor = cell.Range
                         cursor.Collapse(1)
@@ -176,7 +236,10 @@ def main():
                     case.pop('rtl', None)
                 if case.get('width') == 'auto':
                     case.pop('width')
-                recorded.append({'action': case.pop('action'), **case, 'before': before, 'after': 'refused' if error else saved_table(result)})
+                after = 'refused' if error else saved_table(result)
+                if 'ruler' not in case and isinstance(after, dict):
+                    after.pop('width')
+                recorded.append({'action': case.pop('action'), **case, 'before': before, 'after': after})
         build = word.Build
     finally:
         word.Quit(0)

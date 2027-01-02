@@ -1356,11 +1356,13 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       somebody adds while another person changes the spacing keeps the old one.
 - [ ] **P2** Word tables: the text of a merged cell that a page cuts ends about 11 pt later than in
       Word.
-- [ ] **P3** Word tables: Insert Column or Row adds one however many cells are selected (Word adds
-      as many); borders of only the selected cells cannot be dragged; columns and rows cannot be
-      resized with the mouse in headers, footers and notes, nor in a shared table with merged cells;
-      Delete at the end of a paragraph before a table does nothing (Word moves its text into the
-      first cell).
+- [ ] **P3** Word tables: columns and rows of a shared table with merged cells cannot be resized
+      with the mouse, nor those of a table in a header, footer or note while others edit too. The
+      border of only the selected cells cannot be dragged while changes are tracked or others edit
+      (a notice says so), and the left edge of a table always moves for every row. That a drag with
+      cells selected equals Word's `Cells.SetWidth` is documented, not measured with the mouse.
+      Delete before a table does nothing in a paragraph that ends a section (Word drops the break),
+      and does not join two tables that only an emptied paragraph kept apart.
 
 - [ ] **P2** A `btLr` or `tbRl` cell that holds a nested table, a floating object or a note is still
       laid out unturned, and the upright East Asian writing directions are not drawn: the standard

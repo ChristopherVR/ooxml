@@ -38,30 +38,32 @@ export function normalizeMerges(table: Table): void {
 }
 
 /**
- * Inserts a row above or below row `row`, shaped like it. A cell inside a vertical merge that
- * continues through the new row is part of that merge; any other new cell stands alone.
+ * Inserts `count` rows above or below row `row`, shaped like it. A cell inside a vertical merge that
+ * continues through the new rows is part of that merge; any other new cell stands alone.
  */
 export function insertRow(
 	table: Table,
 	row: number,
 	where: 'above' | 'below',
 	newId: IdFactory,
+	count = 1,
 ): Table | undefined {
 	const grid = tableGrid(table);
 	const reference = grid?.rows[row];
-	if (!grid || !reference) return undefined;
+	if (!grid || !reference || count < 1) return undefined;
 	const at = where === 'above' ? row : row + 1;
 	const next = copyTable(table);
-	const added = reference.map((entry) => {
-		const cell = emptyCell(newId, entry.cell, entry.span, entry.cell.widthTwips);
-		const following = grid.cellAt(at, entry.col);
-		if (following?.cell.verticalMerge === 'continue' && following.span === entry.span)
-			cell.verticalMerge = 'continue';
-		return cell;
-	});
+	const added = () =>
+		reference.map((entry) => {
+			const cell = emptyCell(newId, entry.cell, entry.span, entry.cell.widthTwips);
+			const following = grid.cellAt(at, entry.col);
+			if (following?.cell.verticalMerge === 'continue' && following.span === entry.span)
+				cell.verticalMerge = 'continue';
+			return cell;
+		});
 	const properties = paddedRowProperties(table);
-	next.rows.splice(at, 0, added);
-	properties.splice(at, 0, copiedRowProperties(table, row));
+	next.rows.splice(at, 0, ...Array.from({ length: count }, added));
+	properties.splice(at, 0, ...Array.from({ length: count }, () => copiedRowProperties(table, row)));
 	storeRowProperties(next, properties);
 	return next;
 }
@@ -119,9 +121,9 @@ const columnEdges = (table: Table, columns: number): number[] =>
 	edgesOf(Array.from({ length: columns }, (_, index) => Math.max(1, table.grid?.[index] ?? 1)));
 
 /**
- * Inserts a column to the left or right of the cell that covers grid column `col` in row `row`, as
- * the buttons of Word 16 do (`word-table-columns.json`; its object model numbers the cells instead).
- * Every row gets one cell there: at that edge of the cell, before a merged cell that the edge runs
+ * Inserts `count` columns to the left or right of the cell that covers grid column `col` in row `row`,
+ * as the buttons of Word 16 do (`table-column-edits`; its object model numbers the cells instead).
+ * Every row gets that many cells there: at that edge of the cell, before a merged cell that the edge runs
  * through, or after the last cell of a row that ends sooner. All are as wide as the cell they go
  * before in `row`, or as its last cell, so the rows stay as long as they were among each other. The
  * grid is counted again from the cell edges.
@@ -132,10 +134,11 @@ export function insertColumn(
 	where: 'left' | 'right',
 	newId: IdFactory,
 	row = 0,
+	count = 1,
 ): Table | undefined {
 	const grid = tableGrid(table);
 	const chosen = grid?.cellAt(row, col);
-	if (!grid || !chosen) return undefined;
+	if (!grid || !chosen || count < 1) return undefined;
 	const edges = columnEdges(table, grid.columns);
 	const leftOf = (entry: GridCell) => edges[entry.col] ?? 0;
 	const rightOf = (entry: GridCell) => edges[entry.col + entry.span] ?? leftOf(entry);
@@ -152,18 +155,28 @@ export function insertColumn(
 		next.rows[r]!.splice(
 			at,
 			0,
-			newColumnCell(newId, mergeOrigin(grid, like).cell, at > 0 && !!following, twips(width)),
+			...Array.from({ length: count }, () =>
+				newColumnCell(newId, mergeOrigin(grid, like).cell, at > 0 && !!following, twips(width)),
+			),
 		);
 		const items = cells.map((entry, index) => {
-			const shift = index >= at ? width : 0;
+			const shift = index >= at ? width * count : 0;
 			return {
-				index: index + (index >= at ? 1 : 0),
+				index: index + (index >= at ? count : 0),
 				left: leftOf(entry) + shift,
 				right: rightOf(entry) + shift,
 			};
 		});
 		const left = following ? leftOf(following) : rightOf(like);
-		items.splice(at, 0, { index: at, left, right: left + width });
+		items.splice(
+			at,
+			0,
+			...Array.from({ length: count }, (_, added) => ({
+				index: at + added,
+				left: left + width * added,
+				right: left + width * (added + 1),
+			})),
+		);
 		return items;
 	});
 	if (!regridFromEdges(next, placed)) return undefined;
@@ -177,7 +190,7 @@ export function insertColumn(
  * Takes apart the vertical merges a re-grid moved off the cell they continue: such a continuation
  * starts a merge of its own (which ends at once unless the cells below still line up with it).
  */
-function separateMisalignedMerges(table: Table): void {
+export function separateMisalignedMerges(table: Table): void {
 	const places = table.rows.map((cells, r) => {
 		let col = table.rowProperties?.[r]?.gridBefore ?? 0;
 		return cells.map((cell) => {

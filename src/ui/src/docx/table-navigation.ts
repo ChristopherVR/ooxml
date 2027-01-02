@@ -2,6 +2,7 @@ import { Selection, TextSelection, type Command, type EditorState } from 'prosem
 import type { Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model';
 import { slotsOf } from './table-restructure';
 import { canExecuteTableCommand, executeTableCommand } from './table-commands';
+import { endsSection, joinIntoTable } from './table-join-text';
 
 /** Depth of the innermost table cell holding the position, or -1 outside a table. */
 function cellDepth($pos: ResolvedPos): number {
@@ -47,12 +48,14 @@ function positionsAround($pos: ResolvedPos): number[] {
 }
 
 /**
- * Backspace at the start of a cell and Delete at its end leave the cell as it is, and so does either
- * beside a table: they would join the cell's text with what is around it. Delete in an empty
- * paragraph before a table takes the paragraph away, as in Word.
+ * Backspace at the start of a cell and Delete at its end leave the cell as it is, and so does
+ * Backspace after a table: they would join the cell's text with what is around it. Delete before a
+ * table takes an empty paragraph away and moves the text of any other into the first cell, as in
+ * Word. A paragraph that ends a section stays.
  */
 export function keepCells(direction: 1 | -1): Command {
-	return ({ doc, selection, tr }, dispatch) => {
+	return (state, dispatch) => {
+		const { doc, selection, tr } = state;
 		const { $head, empty } = selection;
 		const { parent } = $head;
 		const forward = direction === 1;
@@ -61,10 +64,14 @@ export function keepCells(direction: 1 | -1): Command {
 		const [from, to] = [$head.before(), $head.after()];
 		const next = forward ? doc.resolve(to).nodeAfter : doc.resolve(from).nodeBefore;
 		if (next ? next.type.name !== 'table' : $head.node(-1).type.name !== 'tableCell') return false;
-		if (next && forward && !parent.childCount && dispatch) {
-			tr.delete(from, to);
-			dispatch(tr.setSelection(Selection.near(tr.doc.resolve(from))).scrollIntoView());
+		if (!next || !forward || !dispatch || endsSection(doc, parent)) return true;
+		if (parent.childCount) {
+			const joined = joinIntoTable(state);
+			if (joined) dispatch(joined);
+			return true;
 		}
+		tr.delete(from, to);
+		dispatch(tr.setSelection(Selection.near(tr.doc.resolve(from))).scrollIntoView());
 		return true;
 	};
 }

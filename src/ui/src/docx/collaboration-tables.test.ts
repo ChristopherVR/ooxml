@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Rows and columns that two people add to one table, or take out of it, at the same time, in a Yjs
 // room and in a step session: both have the same table, it is a whole one, and no text is lost.
+import { TextSelection } from 'prosemirror-state';
 import { describe, expect, it } from 'vitest';
 import { createMemoryHub } from 'ooxml-core/collab';
 import { loadDocx, type Table } from 'ooxml-core/docx';
@@ -9,7 +10,11 @@ import { CollaborationAuthority, type DocxEditorElement } from './index';
 import type { EditorCore } from './editor-core';
 import { runRibbonCommand } from './editor-commands';
 import { modelToDoc } from './model-adapter';
-import { canExecuteTableCommand, tableCommandUnavailableReason } from './table-commands';
+import {
+	canExecuteTableCommand,
+	executeTableCommand,
+	tableCommandUnavailableReason,
+} from './table-commands';
 import { applyColumnMove } from './table-resize-edit';
 
 import {
@@ -124,6 +129,20 @@ for (const [name, pair] of [
 		};
 		const ribbonUndo = (editor: DocxEditorElement) =>
 			runRibbonCommand(viewOf(editor), { type: 'history', key: 'undo' });
+
+		it.each([
+			['rowAfter', ['a1|b1', '-|-', 'a2|b2', '-|-', '-|-']],
+			['columnAfter', ['a1|-|b1|-|-', 'a2|-|b2|-|-']],
+		] as const)('adds as many as are selected: %s', async (command, rows) => {
+			const { a, b, meet } = pair(turned);
+			caretIn(a, 'a1');
+			const { state, dispatch } = viewOf(a);
+			const to = state.doc.content.size - 'After'.length - 'b2'.length - 4;
+			dispatch(state.tr.setSelection(TextSelection.create(state.doc, state.selection.from, to)));
+			expect(executeTableCommand(viewOf(a), command)).toBe(true);
+			run(b, 'a1', command);
+			await agree({ a, b, meet }, [...rows]);
+		});
 
 		it.each(['rowAfter', 'columnAfter', 'table'] as const)(
 			'asks before undoing %s with shared text and keeps the history on Cancel',

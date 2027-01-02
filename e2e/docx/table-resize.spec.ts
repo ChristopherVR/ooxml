@@ -1,5 +1,6 @@
-import { expect, test, type Locator } from '@playwright/test';
-import { clickInEditor, insertTableOfSize, newDocument } from './helpers';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import JSZip from 'jszip';
+import { clickInEditor, insertTableOfSize, newDocument, waitForEditorFocus } from './helpers';
 import { savedDocument } from './saved-document';
 
 /** The box of a cell; none is read of a page that a drag replaces while the cell is looked up. */
@@ -129,3 +130,72 @@ for (const view of ['Print Layout', 'Draft'])
 		// Nothing was resized.
 		expect((await boxOf(cells.first())).width).toBeCloseTo(left.width, 0);
 	});
+
+const gridOf = (xml: string) =>
+	[...xml.matchAll(/<w:gridCol w:w="(\d+)"/g)].map((match) => Number(match[1]));
+
+/** Drags the border at (x, y) as far as `by` pixels to the right. */
+async function dragBorder(page: Page, x: number, y: number, by: number) {
+	const canvas = page.locator('docx-editor .dve-canvas');
+	await expect(async () => {
+		await page.mouse.move(x - 12, y);
+		await page.mouse.move(x, y);
+		await expect(canvas).toHaveAttribute('data-table-resize', 'column', { timeout: 500 });
+	}).toPass();
+	await page.mouse.down();
+	await page.mouse.move(x + by, y, { steps: 3 });
+	await page.mouse.up();
+}
+
+test('with cells selected only their border moves', async ({ page }) => {
+	await page.setViewportSize({ width: 1500, height: 960 });
+	await page.goto('/?framework=vanilla');
+	await newDocument(page);
+	await insertTableOfSize(page, 3, 2);
+	const editor = page.locator('docx-editor');
+	await editor.getByRole('tab', { name: 'View', exact: true }).click();
+	await editor.getByRole('button', { name: 'Print Layout', exact: true }).click();
+	const cells = editor.locator('.dve-print-pages .dve-print-cell');
+	await expect(cells).toHaveCount(6);
+	const [first, below] = [await boxOf(cells.first()), await boxOf(cells.nth(2))];
+	await page.mouse.move(first.x + 10, first.y + first.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(below.x + 20, below.y + below.height / 2, { steps: 5 });
+	await page.mouse.up();
+	await dragBorder(page, first.x + first.width, first.y + first.height / 2, 60);
+	await expect
+		.poll(async () => (await boxOf(cells.first())).width)
+		.toBeCloseTo(first.width + 60, 0);
+	expect((await boxOf(cells.nth(2))).width).toBeCloseTo(first.width + 60, 0);
+	expect((await boxOf(cells.nth(4))).width).toBeCloseTo(first.width, 0);
+	const { xml } = await savedDocument(page, 'dragged-cells.docx');
+	expect(gridOf(xml)).toHaveLength(3);
+});
+
+test('a column border follows the mouse in an open header', async ({ page }) => {
+	await page.setViewportSize({ width: 1500, height: 960 });
+	await page.goto('/?framework=vanilla');
+	await newDocument(page);
+	const editor = page.locator('docx-editor');
+	await editor.getByRole('tab', { name: 'View', exact: true }).click();
+	await editor.getByRole('button', { name: 'Print Layout', exact: true }).click();
+	const sheet = (await editor.locator('.dve-print-page').first().boundingBox())!;
+	await page.mouse.dblclick(sheet.x + sheet.width / 2, sheet.y + 50);
+	const story = editor.locator('.dve-header-footer-editor .ProseMirror');
+	await waitForEditorFocus(story);
+	await insertTableOfSize(page, 2, 2);
+	const cells = story.locator('td');
+	await expect(cells).toHaveCount(4);
+	const first = await boxOf(cells.first());
+	await dragBorder(page, first.x + first.width, first.y + first.height / 2, 60);
+	await expect
+		.poll(async () => (await boxOf(cells.first())).width)
+		.toBeCloseTo(first.width + 60, 0);
+	// The header stays open, and its table is the one that is saved.
+	await expect(story).toBeVisible();
+	const { bytes } = await savedDocument(page, 'dragged-header.docx');
+	const zip = await JSZip.loadAsync(bytes);
+	const [name] = Object.keys(zip.files).filter((part) => /^word\/header\d+\.xml$/.test(part));
+	const [left, right] = gridOf(await zip.file(name!)!.async('string'));
+	expect(Math.abs(left! - right! - 1800)).toBeLessThanOrEqual(60);
+});

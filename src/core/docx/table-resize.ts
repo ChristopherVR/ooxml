@@ -47,13 +47,13 @@ export interface MovedColumnEdge {
 /** The narrowest column Word 16 leaves beside a column set wider (`wdAdjustFirstColumn`). */
 export const NARROWEST_COLUMN_TWIPS = 40;
 /** Word takes no measurement of a table past 22 inches. */
-const WIDEST_TWIPS = 31680;
+export const WIDEST_TWIPS = 31680;
 const MODEL_OPTIONS = { allowTrailingGaps: true };
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 /** The grid lines of `table`, in twips; undefined when it has no sound grid. */
-function linesOf(
+export function linesOf(
 	table: Table,
 	layout: TableGrid,
 	drawn: readonly number[] | undefined,
@@ -90,9 +90,9 @@ function limits(layout: TableGrid, lines: readonly number[], move: ColumnEdgeMov
 }
 
 /** The nearest grid line to `target` within reach that is not the moved one. */
-function snapped(
+export function snappedLine(
 	lines: readonly number[],
-	{ edge, snapTwips = 0 }: ColumnEdgeMove,
+	{ edge, snapTwips = 0 }: Pick<ColumnEdgeMove, 'edge' | 'snapTwips'>,
 	target: number,
 ) {
 	let best = target;
@@ -142,7 +142,7 @@ export function columnEdgeTravel(table: Table, move: ColumnEdgeMove): number | u
 	const at = lines[move.edge]!;
 	const delta = Math.round(clamp(move.deltaTwips, range.low, range.high));
 	if (move.keepGrid || mode !== 'neighbour' || !delta) return delta || 0;
-	return clamp(snapped(lines, move, at + delta) - at, range.low, range.high);
+	return clamp(snappedLine(lines, move, at + delta) - at, range.low, range.high);
 }
 
 /** Moves a column border; undefined when the table has no such border or nothing would move. */

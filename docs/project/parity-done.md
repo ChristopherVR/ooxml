@@ -3415,8 +3415,17 @@ An item here works within the scope it describes. It is not a claim of Office pa
 - [x] **P2** Word tables: column borders, table edges and row heights are dragged with mouse, touch
       or pen in the editing view and Print Layout, with Shift, Ctrl, a double-click to fit, Escape,
       one undo step and Track Changes. 160 of 165 random tables match Word 16 within 2 twips a
-      column (`e2e/docx/table-resize.spec.ts`). Not in headers, footers or notes, not for only the
-      selected cells, and off in shared tables with merged cells.
+      column (`e2e/docx/table-resize.spec.ts`). Off in shared tables with merged cells.
+- [x] **P3** Word tables: with several cells selected, Insert Above, Below, Left and Right add as
+      many rows or columns as are selected, also in shared tables and with changes tracked, and a
+      dragged border moves for those cells only. Recorded in Word 16.0.20625 (2027-01-02): 104 of 114
+      random insertions that Word did not refuse, and 157 of 160 moved borders (all 80 held out),
+      match; the others are listed in `table-column-edits.test.ts`. Column and row borders also
+      follow the mouse in an open header, footer or note, in Draft and Print Layout (checked in
+      Chromium; `table-resize-stories.test.ts`, `table-selected-cells.test.ts`,
+      `e2e/docx/table-resize.spec.ts`). Delete at the end of a paragraph before a table moves its
+      text in front of the first cell's, as Word does, and like Word does nothing there while
+      changes are tracked (`table-join-text.test.ts`).
 - [x] **P3** Word tables: rejecting a tracked table that was put into the middle of a paragraph
       joins the paragraph again, and rejecting an inserted row that holds only continued merged cells
       leaves no empty row. As Word 16.0.20625 records it (`Tables.Add`, `FormattedText`, 2027-01-02),
@@ -3425,8 +3434,7 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `revision-split-table.test.ts`, `pasted-tables.test.ts`).
 - [x] **P2** Word tables: inserting and deleting columns, inserting rows and splitting beside merged
       cells keep every row whole. 257 of 260 random tables match Word 16; for the 47 with percentage
-      widths the column widths were not compared. One column or row is inserted however many cells
-      are selected (`table-column-edits.test.ts`).
+      widths the column widths were not compared (`table-column-edits.test.ts`).
 - [x] **P2** Tables pasted from Word, spreadsheets, web pages and this editor keep their borders,
       widths, heights, margins, spacing, shading and alignment. Floating tables come in line,
       pattern shading becomes plain, and at most 20 tables are nested in one another (deeper ones

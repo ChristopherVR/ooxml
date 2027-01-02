@@ -55,6 +55,7 @@ export * from './table-structure-guard';
 export { cellKeyOf, keysOf, slotsOf, type Slot } from './table-slots';
 export { cellTextSelectionPlugin, replaceInCell } from './cell-text-selection';
 export * from '../table-grid';
+export * from '../table-insert-selected';
 export * from '../table-structure';
 export { DEFAULT_TABLE_LOOK } from '../table-defaults';
 export * from '../table-structure-merge';

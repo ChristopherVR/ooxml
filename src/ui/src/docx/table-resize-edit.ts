@@ -11,12 +11,13 @@ import {
 	type WordTableTools,
 } from 'ooxml-core/docx/ui';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
-import type { Transaction } from 'prosemirror-state';
+import { Selection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { EditorCore } from './editor-core';
 import type { LocalizationKey } from './localization';
 import { dispatchTableEdit, tableCaret } from './table-edit-transaction';
 import { nodeFromResult, skeletonOf, slotsOf } from './table-restructure';
+import { selectedCellRows } from './table-restructure-commands';
 
 export interface TableAt {
 	table: ProseMirrorNode;
@@ -30,6 +31,8 @@ export interface ColumnDrag {
 	mode: ColumnDragMode;
 	widths?: readonly number[] | undefined;
 	snapTwips?: number;
+	/** The rows of the selected cells, when only their border moves. */
+	rows?: ReadonlySet<number> | undefined;
 }
 
 /** The narrowest a cell gets by dragging, past its side margins. */
@@ -57,23 +60,56 @@ export function presentTable(doc: ProseMirrorNode, at: TableAt): TableAt | undef
 	return found && frame(found.table) === frame(at.table) ? found : undefined;
 }
 
-/** Why the borders of `table` cannot be dragged now. */
+/** Why the borders of `table`, in the text or the open header, footer or note, cannot be dragged now. */
 export function tableResizeReason(
 	core: EditorCore,
 	table: ProseMirrorNode,
 ): LocalizationKey | undefined {
 	const { protection } = core.model;
+	const view = core.targetView();
+	const inStory = view !== core.view;
 	if (
-		!core.view?.editable ||
-		!core.canEditBody() ||
-		core.targetView() !== core.view ||
+		!view?.editable ||
+		!(inStory ? core.host.canEditOutsideBody() : core.canEditBody()) ||
 		(protection?.enforced && protection.edit !== 'trackedChanges')
 	)
 		return 'tableTab.resizeLocked';
+	// The table commands do nothing there either while others edit too.
+	if (inStory && core.collab.active) return 'tableTab.editable';
 	if (table.attrs.structureEditable !== false) return undefined;
 	if (core.collab.active) return 'tableTab.shared';
 	return table.attrs.restructurable ? undefined : 'tableTab.rectangular';
 }
+
+/** Whether a drag must leave every cell's span: a cell that spans other columns is no formatting change. */
+const keepsGrid = (core: EditorCore): boolean => core.recordsChanges() || core.collab.active;
+
+/**
+ * The rows of a border when it moves for the selected cells only, as in Word: those that are
+ * selected beside it, unless it is a border of none of them, or every row is. Where the grid has to
+ * stay, a border that no other row has is the whole one too. The start edge is the whole table's.
+ */
+export function draggedRows(
+	core: EditorCore,
+	{ table, tablePos }: TableAt,
+	edge: number,
+	row: number,
+): ReadonlySet<number> | undefined {
+	const view = core.targetView();
+	const rows = edge && view ? selectedCellRows(view, tablePos, edge) : undefined;
+	if (!rows?.has(row)) return undefined;
+	const keep = keepsGrid(core);
+	const all = slotsOf(table).every(
+		(slots, index) =>
+			rows.has(index) ||
+			(keep && !slots.some(({ col, span }) => col === edge || col + span === edge)),
+	);
+	return all ? undefined : rows;
+}
+
+/** Why the border of only some rows cannot be dragged now. */
+export const rowsResizeReason = (core: EditorCore): LocalizationKey | undefined =>
+	keepsGrid(core) ? 'tableTab.resizeCells' : undefined;
 
 const number = (value: unknown) => (typeof value === 'number' ? value : undefined);
 
@@ -114,18 +150,23 @@ interface ColumnEdit {
 /** The core edit of a drag: how far it goes (for the guide), and the table it leaves. */
 export function columnEdit(core: EditorCore, tools: WordTableTools, at: TableAt): ColumnEdit {
 	const model = sizedTable(at.table);
-	// A cell that spans other columns is no formatting change: Word's own record cannot hold it.
-	const keepGrid = core.recordsChanges() || core.collab.active;
+	const keepGrid = keepsGrid(core);
 	const minTwips = narrowest(at.table);
-	const move = ({ widths, ...drag }: ColumnDrag) => ({
+	const move = ({ widths, rows: _rows, ...drag }: ColumnDrag) => ({
 		...drag,
 		minTwips,
-		keepGrid,
 		...(widths && { widths }),
 	});
+	const { tableStyles } = core.model;
 	return {
-		travel: (drag: ColumnDrag) => tools.columnEdgeTravel(model, move(drag)) ?? 0,
-		result: (drag: ColumnDrag) => tools.moveColumnEdge(model, move(drag), core.model.tableStyles),
+		travel: (drag: ColumnDrag) =>
+			(drag.rows
+				? tools.cellEdgeTravel(model, { ...move(drag), rows: drag.rows })
+				: tools.columnEdgeTravel(model, { ...move(drag), keepGrid })) ?? 0,
+		result: (drag: ColumnDrag) =>
+			drag.rows
+				? tools.moveCellEdge(model, { ...move(drag), rows: drag.rows }, tableStyles)
+				: tools.moveColumnEdge(model, { ...move(drag), keepGrid }, tableStyles),
 	};
 }
 
@@ -157,7 +198,7 @@ export function applyColumnMove(
 	at: TableAt,
 	drag: ColumnDrag,
 ): boolean {
-	const { view } = core;
+	const view = core.targetView();
 	const moved = columnEdit(core, tools, at).result(drag);
 	if (!view || !moved) return true;
 	const { table, tablePos, nested } = at;
@@ -182,7 +223,10 @@ export function applyColumnMove(
 		const placed = node.type.create({ ...node.attrs, ...attrs }, node.content, node.marks);
 		tr.replaceWith(tablePos, tablePos + table.nodeSize, placed);
 		const { $head } = selection;
-		if ($head.pos > tablePos && $head.pos < tablePos + table.nodeSize)
+		// The same cells stay selected, so that their border can be dragged on, unless a merge came apart.
+		if (placed.nodeSize === table.nodeSize)
+			tr.setSelection(Selection.fromJSON(tr.doc, selection.toJSON()));
+		else if ($head.pos > tablePos && $head.pos < tablePos + table.nodeSize)
 			tr.setSelection(tableCaret(tr, placed, tablePos, $head));
 		tr.setMeta(RESTRUCTURE_TABLE_META, true);
 		return commit(view, tr, at);
@@ -210,7 +254,7 @@ export function applyRowHeight(
 	row: number,
 	heightTwips: number,
 ): boolean {
-	const { view } = core;
+	const view = core.targetView();
 	const node = at.table.maybeChild(row);
 	if (!view || !node) return true;
 	let pos = at.tablePos + 1;

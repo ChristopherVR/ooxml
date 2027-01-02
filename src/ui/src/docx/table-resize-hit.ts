@@ -53,6 +53,7 @@ function nestedCell(cell: HTMLElement, x: number, y: number): HTMLElement {
 /** The cell at a point, or the nearest one just beside it (the outer half of a table's edge). */
 function cellNear(view: EditorView, canvas: HTMLElement, x: number, y: number, reach: number) {
 	const root = canvas.getRootNode() as Document | ShadowRoot;
+	const inStory = Boolean(view.dom.closest('.dve-header-footer-editor'));
 	const around = [
 		[0, 0],
 		[-reach, 0],
@@ -64,6 +65,8 @@ function cellNear(view: EditorView, canvas: HTMLElement, x: number, y: number, r
 		if (!target || !canvas.contains(target)) continue;
 		if (target.closest(OWN_POINTER)) return undefined;
 		const cell = target.closest<HTMLElement>('td, .dve-print-cell');
+		// An open header, footer or note is edited where it is shown; the drawn pages are the text's.
+		if (cell && inStory && !view.dom.contains(cell)) return undefined;
 		if (cell) return hitCell(view, nestedCell(cell, x, y));
 	}
 	return undefined;

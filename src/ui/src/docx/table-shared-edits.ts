@@ -39,29 +39,30 @@ const sourceRow = (table: ProseMirrorNode) =>
 const inColumn = (cell: ProseMirrorNode, source: ProseMirrorNode) =>
 	cell.type.create({ ...cell.attrs, sharedColumn: cellKeyOf(source) }, cell.content);
 
-/** Puts the row at `row` of `next` in the table. */
-export function insertSharedRow(
+/** Puts the rows that `next` has more than the table, from `row` on, in the table. */
+export function insertSharedRows(
 	tr: Transaction,
 	at: TableAt,
 	next: ProseMirrorNode,
 	row: number,
 	room: boolean,
 ): Transaction | undefined {
-	let added = next.maybeChild(row);
-	if (added && room) {
-		const index = sourceRow(at.table);
-		const source = index >= 0 ? at.table.child(index) : undefined;
-		if (source && added.childCount === source.childCount)
-			added = added.type.create(
-				added.attrs,
-				added.children.map((cell, i) => inColumn(cell, source.child(i))),
-			);
-	}
-	return added ? marked(tr.insert(startOf(at, row), added), at) : undefined;
+	const added = next.children.slice(row, row + next.childCount - at.table.childCount);
+	const index = room ? sourceRow(at.table) : -1;
+	const source = index >= 0 ? at.table.child(index) : undefined;
+	const rows = added.map((node) =>
+		source && node.childCount === source.childCount
+			? node.type.create(
+					node.attrs,
+					node.children.map((cell, i) => inColumn(cell, source.child(i))),
+				)
+			: node,
+	);
+	return rows.length ? marked(tr.insert(startOf(at, row), rows), at) : undefined;
 }
 
 /** Puts the cells that `next` has and the table lacks in its rows, and says how wide they are. */
-export function insertSharedColumn(
+export function insertSharedColumns(
 	tr: Transaction,
 	at: TableAt,
 	next: ProseMirrorNode,
@@ -70,18 +71,21 @@ export function insertSharedColumn(
 	const source = sourceRow(at.table);
 	const keys = new Set(source < 0 ? [] : at.table.child(source).children.map(cellKeyOf));
 	const key = (cell: ProseMirrorNode) => cell.firstChild?.attrs.id as unknown;
+	const width = at.table.firstChild?.childCount ?? 0;
+	const count = (next.firstChild?.childCount ?? 0) - width;
 	for (let row = next.childCount - 1; row >= 0; row--) {
 		const held = new Set(at.table.child(row).children.map(key));
 		const cells = next.child(row).children;
 		const index = cells.findIndex((cell) => !held.has(key(cell)));
-		if (index < 0 || cells.length !== held.size + 1) return undefined;
-		const newCell = cells[index]!;
+		if (index < 0 || count < 1 || cells.length !== held.size + count) return undefined;
 		// If the source row was removed, a new key from a different row would
 		// make all surviving cells look like deletions.
 		const tagged = at.table.child(row).children.some((cell) => keys.has(cell.attrs.sharedColumn));
 		tr.insert(
 			startOf(at, row, index),
-			tagged ? inColumn(newCell, next.child(source).child(index)) : newCell,
+			cells
+				.slice(index, index + count)
+				.map((cell, i) => (tagged ? inColumn(cell, next.child(source).child(index + i)) : cell)),
 		);
 	}
 	setWidths(tr, at, gridOf(next));
