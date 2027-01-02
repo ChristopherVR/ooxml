@@ -9,6 +9,9 @@
  * Naming convention: `chartData*` prefix to avoid collisions with the
  * element-level SDK operations (`addChartSeries`, etc.).
  *
+ * The edits throw `ChartDataEditRefusedError` for a chart whose data could not be saved
+ * (`chartDataEditRefusal`).
+ *
  * @module utils/chart-data-utils
  */
 
@@ -21,6 +24,7 @@ import type {
 } from '../types/chart';
 import { categoryLevelsWithoutRow, categoryLevelsWithRow } from '../../../chart/category-levels';
 import { at } from '../../../geometry/indexed';
+import { assertChartDataEditable } from './chart-data-edit-refusal';
 
 /** Adds `edit` to the structure edits the save of `chartData` replays, in place. */
 export function recordChartStructureEdit(
@@ -82,6 +86,7 @@ export function chartDataAddSeries(
 	chartData: PptxChartData,
 	series: { name: string; values: number[]; color?: string },
 ): PptxChartData {
+	assertChartDataEditable(chartData);
 	const rows = chartData.categories.length > 0 ? chartDataRowCount(chartData) : 0;
 	let values = series.values;
 
@@ -130,6 +135,7 @@ export function chartDataRemoveSeries(
 	chartData: PptxChartData,
 	seriesIndex: number,
 ): PptxChartData {
+	assertChartDataEditable(chartData);
 	if (seriesIndex < 0 || seriesIndex >= chartData.series.length) {
 		throw new RangeError(
 			`Series index ${seriesIndex} is out of range. Chart has ${chartData.series.length} series (indices 0\u2013${chartData.series.length - 1}).`,
@@ -170,6 +176,7 @@ export function chartDataUpdatePoint(
 	pointIndex: number,
 	value: number,
 ): PptxChartData {
+	assertChartDataEditable(chartData);
 	if (seriesIndex < 0 || seriesIndex >= chartData.series.length) {
 		throw new RangeError(
 			`Series index ${seriesIndex} is out of range. Chart has ${chartData.series.length} series.`,
@@ -273,6 +280,7 @@ export function chartDataAddCategory(
 	chartData: PptxChartData,
 	categoryName: string,
 ): PptxChartData {
+	assertChartDataEditable(chartData);
 	const row = chartDataRowCount(chartData);
 	const padded = <T>(items: readonly T[], fill: T) => [
 		...items,
@@ -337,6 +345,7 @@ export function chartDataRemoveCategory(
 	categoryIndex: number,
 	followDataPoint = true,
 ): PptxChartData {
+	assertChartDataEditable(chartData);
 	const rows = chartDataRowCount(chartData);
 	if (categoryIndex < 0 || categoryIndex >= rows) {
 		throw new RangeError(

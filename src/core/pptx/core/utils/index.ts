@@ -714,6 +714,11 @@ export {
 
 export * from './chart-grid-operations';
 export * from './chart-data-sheet';
+export {
+	CHART_DATA_EDIT_REFUSALS,
+	ChartDataEditRefusedError,
+	chartDataEditRefusal,
+} from './chart-data-edit-refusal';
 
 /** Moves a comment's @-mention records onto its edited text (the save uses it too). */
 export { rebaseCommentMentions } from './modern-comment-mentions';

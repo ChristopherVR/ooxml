@@ -125,6 +125,8 @@ export async function switchChartPartFamily(
 	await rewriteChartGraphicFrames(deps, slidePath, relationship, extended);
 
 	chartData.chartPartPath = newPartPath;
+	// The new part is written from the data and refers to no other workbook.
+	delete chartData.dataEditRefusal;
 	chartData.chartRelationshipId = relationship;
 	return newPartPath;
 }

@@ -95,6 +95,12 @@ export const translations = {
 	'pptx.chart.seriesValues': 'Valeurs de la série',
 	'pptx.chart.seriesValueCell': '{{name}} valeur {{number}}',
 	'pptx.chart.dataSheetInvalidNumber': 'Entrez un nombre',
+	'pptx.chart.dataLockedLinkedWorkbook':
+		'Les données de ce graphique se trouvent dans un classeur lié. Modifiez-les dans ce classeur.',
+	'pptx.chart.dataLockedMissingWorkbook':
+		'Impossible de modifier les données de ce graphique : son classeur ne se trouve pas dans la présentation.',
+	'pptx.chart.dataLockedUnsupportedContent':
+		'Impossible de modifier les données de ce graphique : il comporte du contenu qu’une modification ferait perdre.',
 	'pptx.chart.seriesOptions': 'Options de série',
 	'pptx.chart.dataLabelOptions': 'Options des étiquettes de données',
 	'pptx.chart.labelSeparator': 'Séparateur',

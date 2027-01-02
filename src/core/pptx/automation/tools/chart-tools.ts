@@ -5,6 +5,8 @@ import type {
 	ChartAxisEdit,
 } from '../../index';
 import {
+	CHART_DATA_EDIT_REFUSALS,
+	chartDataEditRefusal,
 	setChartType,
 	addChartSeries,
 	removeChartSeries,
@@ -64,6 +66,11 @@ export function updateChart(
 	}
 
 	const chart = el as ChartPptxElement;
+	// Before the first change: a refused call changes nothing.
+	const refusal = params.categories && chart.chartData && chartDataEditRefusal(chart.chartData);
+	if (refusal) {
+		throw new Error(CHART_DATA_EDIT_REFUSALS[refusal]);
+	}
 	if (params.chartType) {
 		setChartType(chart, params.chartType as Parameters<typeof setChartType>[1]);
 		applyParetoChartTypeAlias(chart, params.chartType);

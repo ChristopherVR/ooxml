@@ -180,6 +180,7 @@ function differingPaths(reference: unknown, value: unknown, path: string): strin
 function withoutBookkeeping(data: PptxChartData): PptxChartData {
 	delete data.savedRevision;
 	delete data.embeddedWorkbookData;
+	delete data.dataEditRefusal;
 	delete data.dataLabelTextEditable;
 	delete data.dataLabelSourceShape;
 	if (data.externalData?.embeddedWorkbookData) {

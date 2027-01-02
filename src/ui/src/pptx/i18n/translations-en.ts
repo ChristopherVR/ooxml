@@ -772,6 +772,12 @@ export const translationsEn: Record<string, string> = {
 	'pptx.chart.seriesValues': 'Series values',
 	'pptx.chart.seriesValueCell': '{{name}} value {{number}}',
 	'pptx.chart.dataSheetInvalidNumber': 'Enter a number',
+	'pptx.chart.dataLockedLinkedWorkbook':
+		'The data of this chart is in a linked workbook. Edit it there.',
+	'pptx.chart.dataLockedMissingWorkbook':
+		'The data of this chart cannot be edited: its workbook is not in the presentation.',
+	'pptx.chart.dataLockedUnsupportedContent':
+		'The data of this chart cannot be edited: the chart has content that an edit would lose.',
 	'pptx.chart.seriesOptions': 'Series options',
 	'pptx.chart.dataLabelOptions': 'Data label options',
 	'pptx.chart.labelSeparator': 'Separator',

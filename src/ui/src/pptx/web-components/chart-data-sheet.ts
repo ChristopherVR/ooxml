@@ -1,7 +1,7 @@
 import { defineElement } from '../../registry';
 import type { ChartDataSheetEdit } from 'ooxml-core/chart';
-import { chartDataApplySheetEdits, chartDataToSheet } from 'ooxml-core/pptx';
-import type { PptxChartData } from 'ooxml-core/pptx';
+import { chartDataApplySheetEdits, chartDataEditRefusal, chartDataToSheet } from 'ooxml-core/pptx';
+import type { PptxChartData, PptxChartDataEditRefusal } from 'ooxml-core/pptx';
 import { defineChartDataSheet } from '../../chart/data-sheet';
 import type { OfficeChartDataSheetLabels, OfficeUiChartDataSheet } from '../../chart/data-sheet';
 import { base, bridged } from './office-aliases';
@@ -61,6 +61,13 @@ export function chartDataSheetLabels(t: Translate): OfficeChartDataSheetLabels {
 
 const identity: Translate = (key) => key;
 
+/** Why the data of a chart cannot be edited, as text of the pptx dictionary. */
+const REFUSAL_KEYS: Readonly<Record<PptxChartDataEditRefusal, string>> = {
+	linkedWorkbook: 'pptx.chart.dataLockedLinkedWorkbook',
+	missingWorkbook: 'pptx.chart.dataLockedMissingWorkbook',
+	unsupportedContent: 'pptx.chart.dataLockedUnsupportedContent',
+};
+
 /**
  * `pptx-ui-chart-data-sheet`: the shared chart data sheet fed a pptx chart. A binding sets
  * `state` and commits the `pptx-chart-data-change` detail's `chartData` through its own update
@@ -86,7 +93,10 @@ export function definePptxChartDataSheet(registry: CustomElementRegistry): void 
 			this.hidden = !chartData;
 			this.labels = chartDataSheetLabels(value.translate ?? identity);
 			this.locale = value.locale ?? '';
-			this.disabled = !value.canEdit;
+			const refusal = chartData && chartDataEditRefusal(chartData);
+			this.disabled = !value.canEdit || !!refusal;
+			this.note =
+				value.canEdit && refusal ? (value.translate ?? identity)(REFUSAL_KEYS[refusal]) : '';
 			const mark = value.highlight;
 			this.highlight = mark
 				? {

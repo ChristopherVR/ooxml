@@ -21,6 +21,7 @@
  *
  * @module render/chart-ext-editor-actions
  */
+import { chartDataEditRefusal } from 'ooxml-core/pptx';
 import type { PptxChartData, PptxChartFilteredSeries, PptxChartSeries } from 'ooxml-core/pptx';
 
 import { movedChartSeries, pickedChartSeries } from './chart-format/chart-series-selection';
@@ -37,6 +38,7 @@ import type { ChartQuickFilterSeriesDescriptor } from './chart-quick-actions';
  * the middle of the Chart Filters list.
  */
 export function hideChartSeries(data: PptxChartData, seriesIndex: number): PptxChartData | null {
+	if (chartDataEditRefusal(data)) return null;
 	if (data.series.length <= 1 || seriesIndex < 0 || seriesIndex >= data.series.length) {
 		return null;
 	}
@@ -89,7 +91,7 @@ export function restoreFilteredSeries(
 	filteredIndex: number,
 ): PptxChartData | null {
 	const filtered = data.filteredSeries?.[filteredIndex];
-	if (!filtered) {
+	if (!filtered || chartDataEditRefusal(data)) {
 		return null;
 	}
 	const name = filtered.name ?? data.filteredSeriesTitle ?? `Series ${data.series.length + 1}`;

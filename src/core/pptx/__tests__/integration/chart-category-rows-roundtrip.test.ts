@@ -94,7 +94,7 @@ const EDITS: [string, (data: PptxChartData) => PptxChartData, string[]][] = [
 		(d) => chartGridSetCategoryLabel(d, 0, 'X')!,
 		['X Q1 2025 1', ...ALL.slice(1)],
 	],
-	['an added category', chartGridAddCategory, [...ALL, 'Cat 5 Q2 2026 0']],
+	['an added category', (d) => chartGridAddCategory(d)!, [...ALL, 'Cat 5 Q2 2026 0']],
 	['the first row of two parents removed', remove(0), ALL.slice(1)],
 	['the first row of one parent removed', remove(2), [ALL[0]!, ALL[1]!, ALL[3]!]],
 	['the last row and its parent removed', remove(3), ALL.slice(0, 3)],

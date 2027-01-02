@@ -100,7 +100,7 @@ it('refuses external data edits atomically while allowing a layout-only change',
 	after.series[0]!.values[0] = 4;
 	await expect(
 		saveChartExPackageThroughNeutral(zip, part, xml, before, after, session()),
-	).rejects.toThrow('local embedded');
+	).rejects.toThrow('in a linked workbook');
 	expect(await zip.file('ppt/embeddings/data.xlsx')!.async('uint8array')).toEqual(book);
 	const layout = { ...structuredClone(before), chartType: 'treemap' as const };
 	expect(
@@ -108,7 +108,7 @@ it('refuses external data edits atomically while allowing a layout-only change',
 	).toContain('layoutId="treemap"');
 });
 
-it('reports original gallery orphan sources to the PowerPoint caller', async () => {
+it('saves edited values of a gallery chart without a workbook as literal data', async () => {
 	const handler = new PptxHandler();
 	const bytes = readFileSync(
 		path.join(import.meta.dirname, '../../__tests__/fixtures/e2e/chart-gallery.pptx'),
@@ -126,7 +126,15 @@ it('reports original gallery orphan sources to the PowerPoint caller', async () 
 	) as ChartPptxElement;
 	element.chartData!.series[0]!.values[0] = 123;
 	slide.isDirty = true;
-	await expect(handler.save(data.slides)).rejects.toThrow('no embedded workbook');
+	const reopened = await new PptxHandler().load(
+		new Uint8Array(await handler.save(data.slides)).buffer,
+	);
+	const saved = reopened.slides
+		.flatMap(({ elements }) => elements as ChartPptxElement[])
+		.find(({ chartData }) => chartData?.chartType === 'waterfall')!.chartData!;
+	expect(saved.series[0]!.values).toEqual(element.chartData!.series[0]!.values);
+	expect(saved.series[0]!.values[0]).toBe(123);
+	expect(saved.categories).toEqual(element.chartData!.categories);
 });
 
 describe('saveChartExPartThroughNeutral', () => {

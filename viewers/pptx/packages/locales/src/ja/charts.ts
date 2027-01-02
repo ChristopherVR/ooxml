@@ -95,6 +95,12 @@ export const translations = {
 	'pptx.chart.seriesValues': '系列の値',
 	'pptx.chart.seriesValueCell': '{{name}} の値 {{number}}',
 	'pptx.chart.dataSheetInvalidNumber': '数値を入力してください',
+	'pptx.chart.dataLockedLinkedWorkbook':
+		'このグラフのデータはリンクされたブックにあります。そのブックで編集してください。',
+	'pptx.chart.dataLockedMissingWorkbook':
+		'このグラフのデータは編集できません。グラフのブックがプレゼンテーションに含まれていません。',
+	'pptx.chart.dataLockedUnsupportedContent':
+		'このグラフのデータは編集できません。編集すると失われる内容がグラフに含まれています。',
 	'pptx.chart.seriesOptions': '系列のオプション',
 	'pptx.chart.dataLabelOptions': 'データ ラベルのオプション',
 	'pptx.chart.labelSeparator': '区切り文字',

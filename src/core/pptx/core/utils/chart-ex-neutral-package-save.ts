@@ -3,22 +3,37 @@ import type JSZip from 'jszip';
 import {
 	appendChartExWorkbookData,
 	chartExDataChanged,
+	chartExEditsAsLiterals,
 	chartExSpaceWorkbookWrites,
 	parseChartExSpace,
 	writeChartExSpaceOverSource,
 	writeChartWorkbookUpdates,
 	type ChartWorkbookWrite,
 } from '../../../chart';
-import {
-	parseRelationships,
-	relationshipsPartFor,
-	resolvePartPath,
-} from '../../../opc/relationships';
 import type { PptxChartData } from '../types';
+import { ChartDataEditRefusedError } from './chart-data-edit-refusal';
 import { planChartExNeutralSave } from './chart-ex-neutral-save';
+import { chartExWorkbookPart } from './chart-ex-workbook-part';
 import { followWorkbookWrite, placeChartData, type ChartDataSheets } from './chart-workbook-sheets';
 /** A refused ChartEx save must reach the host instead of silently exporting the old chart. */
-export class ChartExSaveRefusedError extends Error {}
+export class ChartExSaveRefusedError extends Error {
+	constructor(
+		readonly reason: string,
+		/** The chart as the reader knows it, and its part. */
+		readonly chart: string,
+		readonly partPath: string,
+	) {
+		super(
+			`${chart} cannot be saved as edited. ${reason} Undo the last edits of it, then save again.`,
+		);
+		this.name = 'ChartExSaveRefusedError';
+	}
+}
+/** `The sunburst chart "Sales"`, as a message names a chart. */
+function chartName({ title, chartType }: PptxChartData): string {
+	const text = title?.replace(/\s+/gu, ' ').trim();
+	return `The ${chartType} chart${text ? ` "${text.slice(0, 80)}"` : ' without a title'}`;
+}
 /** Undefined means the view edit is not claimed. Claimed data failures throw before either part changes. */
 export async function saveChartExPackageThroughNeutral(
 	zip: JSZip,
@@ -31,7 +46,8 @@ export async function saveChartExPackageThroughNeutral(
 	try {
 		return await saveChartExPackage(zip, part, xml, before, after, sheets);
 	} catch (error) {
-		throw new ChartExSaveRefusedError(error instanceof Error ? error.message : String(error));
+		const reason = error instanceof Error ? error.message : String(error);
+		throw new ChartExSaveRefusedError(reason, chartName(before), part);
 	}
 }
 async function saveChartExPackage(
@@ -54,13 +70,10 @@ async function saveChartExPackage(
 	if (chartExDataChanged(original, space)) {
 		const relId = original.chartData.externalData?.relId;
 		if (relId) {
-			const rels = parseRelationships(await zip.file(relationshipsPartFor(part))?.async('string'));
-			const rel = rels.get(relId);
-			if (!rel || rel.mode === 'External' || !rel.type.endsWith('/package'))
-				throw new Error('ChartEx data editing requires a local embedded workbook.');
-			const target = resolvePartPath(part, rel.target);
-			const bytes = await zip.file(target)?.async('uint8array');
-			if (!bytes) throw new Error('The ChartEx embedded workbook is missing.');
+			const source = await chartExWorkbookPart(zip, part, relId);
+			if ('refusal' in source) throw new ChartDataEditRefusedError(source.refusal);
+			const target = source.part;
+			const bytes = await zip.file(target)!.async('uint8array');
 
 			let prior: ChartWorkbookWrite[] | undefined, next: ChartWorkbookWrite[] | undefined;
 			try {
@@ -101,9 +114,8 @@ async function saveChartExPackage(
 				};
 			}
 		} else {
-			// A literal chart has no workbook to synchronize. References without a relationship are unsafe.
-			if (chartExSpaceWorkbookWrites(original).length || chartExSpaceWorkbookWrites(space).length)
-				throw new Error('ChartEx cell references have no embedded workbook.');
+			// Without a workbook there are no cells to follow: a changed cell reference becomes its data.
+			space = chartExEditsAsLiterals(original, space);
 		}
 	}
 	const result = writeChartExSpaceOverSource(xml, space);

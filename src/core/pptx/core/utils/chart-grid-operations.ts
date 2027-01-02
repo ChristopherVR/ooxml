@@ -11,13 +11,15 @@
  *
  * Guarded edits return `null` when the edit must not happen, so a caller can
  * write `const next = chartGridRemoveSeries(data, index); if (next) commit(next);` without
- * re-implementing the guards.
+ * re-implementing the guards. Every edit does when the chart's data could not be
+ * saved afterwards (`chartDataEditRefusal`).
  *
  * @module utils/chart-grid-operations
  */
 import { categoryLevelsWithLabel } from '../../../chart/category-levels';
 import { nextChartCategoryName, nextChartSeriesName } from '../../../chart/data-sheet';
 import type { PptxChartData } from '../types/chart';
+import { chartDataEditRefusal } from './chart-data-edit-refusal';
 import {
 	chartDataAddCategory,
 	chartDataAddSeries,
@@ -28,7 +30,8 @@ import {
 } from './chart-data-utils';
 
 /** Append a zero-filled series named `Series N` (matches PowerPoint's naming). */
-export function chartGridAddSeries(data: PptxChartData): PptxChartData {
+export function chartGridAddSeries(data: PptxChartData): PptxChartData | null {
+	if (chartDataEditRefusal(data)) return null;
 	return chartDataAddSeries(data, {
 		name: nextChartSeriesName(data.series.length),
 		values: Array.from({ length: chartDataRowCount(data) }, () => 0),
@@ -45,6 +48,7 @@ export function chartGridRemoveSeries(
 	data: PptxChartData,
 	seriesIndex: number,
 ): PptxChartData | null {
+	if (chartDataEditRefusal(data)) return null;
 	if (
 		data.series.length <= 1 ||
 		!Number.isInteger(seriesIndex) ||
@@ -57,7 +61,8 @@ export function chartGridRemoveSeries(
 }
 
 /** Append a row named `Cat N` after all of the chart's data, with a zero in every series. */
-export function chartGridAddCategory(data: PptxChartData): PptxChartData {
+export function chartGridAddCategory(data: PptxChartData): PptxChartData | null {
+	if (chartDataEditRefusal(data)) return null;
 	return chartDataAddCategory(data, nextChartCategoryName(chartDataRowCount(data)));
 }
 
@@ -76,6 +81,7 @@ export function chartGridRemoveCategory(
 	categoryIndex: number,
 	followDataPoint = true,
 ): PptxChartData | null {
+	if (chartDataEditRefusal(data)) return null;
 	const rows = chartDataRowCount(data);
 	if (rows <= 1 || !Number.isInteger(categoryIndex) || categoryIndex < 0 || categoryIndex >= rows) {
 		return null;
@@ -89,6 +95,7 @@ export function chartGridSetCategoryLabel(
 	categoryIndex: number,
 	label: string,
 ): PptxChartData | null {
+	if (chartDataEditRefusal(data)) return null;
 	if (
 		!Number.isInteger(categoryIndex) ||
 		categoryIndex < 0 ||
@@ -120,6 +127,7 @@ export function chartGridSetCellValue(
 	categoryIndex: number,
 	raw: string,
 ): PptxChartData | null {
+	if (chartDataEditRefusal(data)) return null;
 	const value = Number.parseFloat(raw);
 	if (!Number.isFinite(value)) {
 		return null;

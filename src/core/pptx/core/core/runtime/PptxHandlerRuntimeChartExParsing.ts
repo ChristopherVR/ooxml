@@ -12,9 +12,11 @@
 import type { XmlElement } from '../../../../xml/index';
 import { XmlObject } from '../../types';
 import type { PptxChartData } from '../../types';
-import { parseChartExSpace } from '../../../../chart';
+import type { PptxChartDataEditRefusal } from '../../types/chart';
+import { parseChartExSpace, type ChartExSpace } from '../../../../chart';
 import { CHART_POINTS_LIMITED } from '../../../../chart/point-limit';
 import { chartExFromNeutral, chartExTypeFromNeutral } from '../../utils/chart-ex-from-neutral';
+import { chartExWorkbookPart } from '../../utils/chart-ex-workbook-part';
 import { readChartExStyleBridge } from '../../utils/chart-ex-style-bridge';
 import { parseCxChartSeries } from '../../utils/chart-cx-parser';
 import { parseChartLayouts } from '../../utils/chart-layout';
@@ -128,17 +130,16 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		sourceXml?: string | XmlElement,
 	): Promise<PptxChartData | undefined> {
 		let model;
+		let unsupported = false;
 		try {
 			const parsed = sourceXml
 				? parseChartExSpace(sourceXml, { pointBudget: this.chartPointBudget })
 				: undefined;
-			if (
-				parsed &&
-				parsed.issues.every((issue) => issue.code === CHART_POINTS_LIMITED) &&
-				parsed.chartExSpace.plotArea.series.length
-			)
+			unsupported = !!parsed?.issues.some((issue) => issue.code !== CHART_POINTS_LIMITED);
+			if (parsed && !unsupported && parsed.chartExSpace.plotArea.series.length)
 				model = parsed.chartExSpace;
 		} catch {
+			unsupported = true;
 			/* Keep the tolerant compatibility path for malformed legacy parts. */
 		}
 		const result = model
@@ -183,6 +184,9 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 		// Parse plotVisOnly (c:plotVisOnly): defaults to true when absent
 		const plotVisibleOnly = this.parsePlotVisOnly(chartRoot);
 		const facts = await this.readChartPartFacts(chartSpace, chartRoot, chartPartPath);
+		const dataEditRefusal = unsupported
+			? 'unsupportedContent'
+			: await this.chartExDataEditRefusal(model, chartPartPath);
 		const chartSpaceFlags = parseChartSpaceFlags(chartSpace, this.xmlLookupService);
 		const view3D = this.parseView3D(chartRoot);
 		const chartChrome = this.parseChartChrome(chartRoot);
@@ -196,6 +200,7 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			title: cxTitleText,
 			titleTextEditable: false,
 			dataLabelTextEditable: false,
+			...(dataEditRefusal ? { dataEditRefusal } : {}),
 			style: chartStyle,
 			chartPartPath,
 			chartRelationshipId,
@@ -212,5 +217,20 @@ export class PptxHandlerRuntime extends PptxHandlerRuntimeBase {
 			// axes, ...) wins over this function's generic resolution above.
 			...(cxOverride ?? {}),
 		};
+	}
+
+	/** Why edits of the chart's data could not be saved to its workbook, when they could not. */
+	private async chartExDataEditRefusal(
+		model: ChartExSpace | undefined,
+		chartPartPath: string,
+	): Promise<PptxChartDataEditRefusal | undefined> {
+		const relId = model?.chartData.externalData?.relId;
+		if (!relId) return undefined;
+		try {
+			const workbook = await chartExWorkbookPart(this.zip, chartPartPath, relId);
+			return 'refusal' in workbook ? workbook.refusal : undefined;
+		} catch {
+			return 'missingWorkbook';
+		}
 	}
 }

@@ -23,7 +23,7 @@ function makeData(): PptxChartData {
 
 describe('addChartSeries', () => {
 	it('appends a zero-filled series named after its position', () => {
-		const next = addChartSeries(makeData());
+		const next = addChartSeries(makeData())!;
 		expect(next.series).toHaveLength(3);
 		expect(next.series[2].name).toBe('Series 3');
 		expect(next.series[2].values).toStrictEqual([0, 0]);
@@ -48,7 +48,7 @@ describe('removeChartSeries', () => {
 
 describe('addChartCategory', () => {
 	it('appends a category and pads every series', () => {
-		const next = addChartCategory(makeData());
+		const next = addChartCategory(makeData())!;
 		expect(next.categories).toStrictEqual(['Q1', 'Q2', 'Cat 3']);
 		expect(next.series[0].values).toHaveLength(3);
 		expect(next.series[1].values).toHaveLength(3);

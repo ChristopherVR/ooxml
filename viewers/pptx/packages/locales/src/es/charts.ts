@@ -95,6 +95,12 @@ export const translations = {
 	'pptx.chart.seriesValues': 'Valores de la serie',
 	'pptx.chart.seriesValueCell': '{{name}} valor {{number}}',
 	'pptx.chart.dataSheetInvalidNumber': 'Escriba un número',
+	'pptx.chart.dataLockedLinkedWorkbook':
+		'Los datos de este gráfico están en un libro vinculado. Edítelos allí.',
+	'pptx.chart.dataLockedMissingWorkbook':
+		'No se pueden editar los datos de este gráfico: su libro no está en la presentación.',
+	'pptx.chart.dataLockedUnsupportedContent':
+		'No se pueden editar los datos de este gráfico: el gráfico tiene contenido que se perdería al editarlo.',
 	'pptx.chart.seriesOptions': 'Opciones de serie',
 	'pptx.chart.dataLabelOptions': 'Opciones de etiquetas de datos',
 	'pptx.chart.labelSeparator': 'Separador',

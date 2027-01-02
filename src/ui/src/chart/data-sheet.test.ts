@@ -149,6 +149,20 @@ describe('office-ui-chart-data-sheet', () => {
 		expect(seen).toHaveLength(0);
 	});
 
+	it('says why the data cannot be edited, and describes the table with it', async () => {
+		const sheet = mount();
+		await sheet.updateComplete;
+		expect(sheet.shadowRoot!.querySelector('.note')).toBeNull();
+		expect(sheet.shadowRoot!.querySelector('table')!.hasAttribute('aria-describedby')).toBe(false);
+		sheet.disabled = true;
+		sheet.note = 'The data is in another file.';
+		await sheet.updateComplete;
+		const described = sheet.shadowRoot!.querySelector('table')!.getAttribute('aria-describedby')!;
+		expect(sheet.shadowRoot!.getElementById(described)!.textContent).toBe(
+			'The data is in another file.',
+		);
+	});
+
 	it('takes translated labels', () => {
 		const sheet = mount();
 		sheet.labels = { heading: 'Daten', valueCell: '{name} Wert {number}' };

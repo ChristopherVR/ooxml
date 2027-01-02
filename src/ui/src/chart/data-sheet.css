@@ -16,6 +16,10 @@
 	align-items: center;
 	gap: var(--office-space-1-5);
 }
+.note {
+	color: var(--office-foreground);
+	overflow-wrap: anywhere;
+}
 .heading {
 	font-weight: var(--office-font-weight-bold);
 }

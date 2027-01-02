@@ -69,6 +69,21 @@ describe('pptx-ui-chart-data-sheet', () => {
 		expect(seen[0]!.chartData.categories).toEqual(['Q2']);
 	});
 
+	it.each([
+		['linkedWorkbook', 'pptx.chart.dataLockedLinkedWorkbook'],
+		['missingWorkbook', 'pptx.chart.dataLockedMissingWorkbook'],
+		['unsupportedContent', 'pptx.chart.dataLockedUnsupportedContent'],
+	] as const)('locks data that could not be saved and says why: %s', async (reason, key) => {
+		const locked = { ...chartData, chartPartPath: 'ppt/x.xml', dataEditRefusal: reason };
+		const { sheet, seen } = mount({ chartData: locked });
+		await sheet.updateComplete;
+		expect(cell(sheet, 1, 1).disabled).toBe(true);
+		expect(sheet.shadowRoot!.querySelector('[data-action]')).toBeNull();
+		expect(sheet.shadowRoot!.querySelector('.note')!.textContent).toBe(key);
+		type(cell(sheet, 1, 1), '9');
+		expect(seen).toEqual([]);
+	});
+
 	it('is hidden without chart data and read-only without edit rights', () => {
 		const { sheet, seen } = mount({ canEdit: false });
 		expect(cell(sheet, 1, 1).disabled).toBe(true);

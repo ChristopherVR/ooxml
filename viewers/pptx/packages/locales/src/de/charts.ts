@@ -96,6 +96,12 @@ export const translations = {
 	'pptx.chart.seriesValues': 'Datenreihenwerte',
 	'pptx.chart.seriesValueCell': '{{name}} Wert {{number}}',
 	'pptx.chart.dataSheetInvalidNumber': 'Geben Sie eine Zahl ein',
+	'pptx.chart.dataLockedLinkedWorkbook':
+		'Die Daten dieses Diagramms befinden sich in einer verknüpften Arbeitsmappe. Bearbeiten Sie sie dort.',
+	'pptx.chart.dataLockedMissingWorkbook':
+		'Die Daten dieses Diagramms können nicht bearbeitet werden: Die zugehörige Arbeitsmappe ist nicht in der Präsentation enthalten.',
+	'pptx.chart.dataLockedUnsupportedContent':
+		'Die Daten dieses Diagramms können nicht bearbeitet werden: Das Diagramm enthält Inhalte, die bei einer Bearbeitung verloren gingen.',
 	'pptx.chart.seriesOptions': 'Datenreihenoptionen',
 	'pptx.chart.dataLabelOptions': 'Datenbeschriftungsoptionen',
 	'pptx.chart.labelSeparator': 'Trennzeichen',

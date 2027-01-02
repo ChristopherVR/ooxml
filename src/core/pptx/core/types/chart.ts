@@ -1130,6 +1130,12 @@ export interface PptxChartStyle {
 }
 
 /**
+ * Why the data of a chart cannot be edited: its workbook is linked (in another file), is not in the
+ * presentation, or the chart part has content that a rewrite would lose.
+ */
+export type PptxChartDataEditRefusal = 'linkedWorkbook' | 'missingWorkbook' | 'unsupportedContent';
+
+/**
  * External data source reference for a chart (c:externalData).
  *
  * Charts can reference an external Excel workbook via a relationship ID
@@ -1316,6 +1322,11 @@ export interface PptxChartData {
 	titleRuns?: PptxChartTitleRun[] | undefined;
 	/** Whether parsed title text can be replaced without changing its source or paragraph structure. */
 	titleTextEditable?: boolean;
+	/**
+	 * Why edits of the data (values, categories, series) are refused: the save could not write them
+	 * to the cells the chart refers to. Set at load; read it with `chartDataEditRefusal`.
+	 */
+	dataEditRefusal?: PptxChartDataEditRefusal;
 	/** Label sources passed atomic embedded-workbook preflight at load. */
 	dataLabelTextEditable?: boolean;
 	/** Source dimensions captured by label preflight, invalidated by structural edits. */

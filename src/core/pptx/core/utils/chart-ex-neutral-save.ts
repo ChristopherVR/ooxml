@@ -157,6 +157,9 @@ export function planChartExNeutralSave(
 		probe.structureEdits?.every(({ kind }) => kind === 'add-category' || kind === 'remove-category')
 	)
 		delete probe.structureEdits;
+	// A fact of the file, not an edit; data from a shared room may come without it.
+	if (before.dataEditRefusal) probe.dataEditRefusal = before.dataEditRefusal;
+	else delete probe.dataEditRefusal;
 	const edits: ChartExEdit[] = [];
 	planTitle(before, probe, edits);
 	planLegend(before, probe, edits);

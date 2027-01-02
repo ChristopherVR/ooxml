@@ -48,6 +48,7 @@ const CARRIED = [
 	'colorStyleOriginalMethod',
 	'chartStyleDefinition',
 	'titleTextEditable',
+	'dataEditRefusal',
 	'dataLabelTextEditable',
 	'dataLabelSourceShape',
 	'dataLabelTextOnly',

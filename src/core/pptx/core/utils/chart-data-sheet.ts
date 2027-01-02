@@ -12,6 +12,7 @@
  */
 import type { ChartDataSheet, ChartDataSheetEdit } from '../../../chart/data-sheet';
 import type { PptxChartData } from '../types/chart';
+import { chartDataEditRefusal } from './chart-data-edit-refusal';
 import { chartDataRowCount } from './chart-data-utils';
 import {
 	chartGridAddCategory,
@@ -65,6 +66,7 @@ export function chartDataApplySheetEdit(
 	edit: ChartDataSheetEdit,
 	followDataPoint = true,
 ): PptxChartData | null {
+	if (chartDataEditRefusal(data)) return null;
 	switch (edit.kind) {
 		case 'value':
 			if (edit.category < 0 || edit.category >= chartDataRowCount(data)) {

@@ -71,9 +71,11 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       chart drops none of them (`src/ui/src/pptx/render/chart-category-labels.ts`). A parent that
       the file ends with an explicitly empty label runs on in our PowerPoint editor, while our Excel
       and Word stop it there. In the PowerPoint editor, removing a category of a ChartEx chart (sunburst, treemap,
-      waterfall) leaves the fill of its points and the subtotals at their old positions, and a deck
-      cannot be saved after an edit of the values or categories of such a chart whose cell references
-      have no embedded workbook (a linked one, for example) until the edit is undone. The
+      waterfall) leaves the fill of its points and the subtotals at their old positions. The data of
+      such a chart cannot be edited when its workbook is linked or missing (the data sheet says so).
+      A deck still cannot be saved, until the edit is undone, after an edit of the data of such a
+      chart whose embedded workbook holds other values than the chart shows, or after a change of its
+      title or look when its part has elements that we do not read. The
       worksheet does not reproduce combinations with horizontal bars, radar, pie or doughnut plots
       faithfully: Office's placement of those plots needs a measurement
       (`src/core/xlsx/pivot/chart-binding.ts`, `src/core/chart/render/summary-from-space.ts`).

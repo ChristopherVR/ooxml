@@ -95,6 +95,12 @@ export const translations = {
 	'pptx.chart.seriesValues': '계열 값',
 	'pptx.chart.seriesValueCell': '{{name}} 값 {{number}}',
 	'pptx.chart.dataSheetInvalidNumber': '숫자를 입력하세요',
+	'pptx.chart.dataLockedLinkedWorkbook':
+		'이 차트의 데이터는 연결된 통합 문서에 있습니다. 해당 통합 문서에서 편집하세요.',
+	'pptx.chart.dataLockedMissingWorkbook':
+		'이 차트의 데이터를 편집할 수 없습니다. 차트의 통합 문서가 프레젠테이션에 없습니다.',
+	'pptx.chart.dataLockedUnsupportedContent':
+		'이 차트의 데이터를 편집할 수 없습니다. 편집하면 손실되는 내용이 차트에 있습니다.',
 	'pptx.chart.seriesOptions': '계열 옵션',
 	'pptx.chart.dataLabelOptions': '데이터 레이블 옵션',
 	'pptx.chart.labelSeparator': '구분 기호',

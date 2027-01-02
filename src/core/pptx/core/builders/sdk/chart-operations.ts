@@ -6,10 +6,14 @@
  * manipulation is required. The save pipeline serializes `chartData`
  * back to OpenXML automatically.
  *
+ * Operations on the data throw `ChartDataEditRefusedError`, and change nothing, for a chart whose
+ * data could not be saved (`chartDataEditRefusal`).
+ *
  * @module sdk/chart-operations
  */
 
 import { assertChartModelLabelPosition } from '../../utils/chart-label-positions';
+import { assertChartDataEditable } from '../../utils/chart-data-edit-refusal';
 import {
 	chartDataAddCategory,
 	chartDataRemoveCategory,
@@ -138,6 +142,7 @@ export function addChartSeries(
 	series: { name: string; values: number[]; color?: string | undefined },
 ): void {
 	ensureChartData(element);
+	assertChartDataEditable(element.chartData);
 	element.chartData.series.push({
 		name: series.name,
 		values: series.values,
@@ -160,6 +165,7 @@ export function addChartSeries(
  */
 export function removeChartSeries(element: ChartPptxElement, seriesIndex: number): void {
 	validateSeriesIndex(element, seriesIndex);
+	assertChartDataEditable(element.chartData!);
 	element.chartData!.series.splice(seriesIndex, 1);
 	recordChartStructureEdit(element.chartData!, { kind: 'remove-series', series: seriesIndex });
 }
@@ -177,6 +183,7 @@ export function removeChartSeries(element: ChartPptxElement, seriesIndex: number
  */
 export function setChartCategories(element: ChartPptxElement, categories: string[]): void {
 	ensureChartData(element);
+	assertChartDataEditable(element.chartData);
 	const { categoryLevels } = element.chartData;
 	element.chartData.categories = categories;
 	if (categoryLevels)
@@ -204,6 +211,7 @@ export function updateChartSeriesValues(
 	values: number[],
 ): void {
 	validateSeriesIndex(element, seriesIndex);
+	assertChartDataEditable(element.chartData!);
 	at(element.chartData!.series, seriesIndex).values = values;
 }
 
@@ -619,6 +627,7 @@ export function updateChartDataPoint(
 			`Point index ${pointIndex} is out of range. Series "${series.name}" has ${series.values.length} data points (indices 0\u2013${series.values.length - 1}).`,
 		);
 	}
+	assertChartDataEditable(element.chartData!);
 	series.values[pointIndex] = value;
 }
 

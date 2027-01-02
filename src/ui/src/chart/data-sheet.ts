@@ -38,7 +38,7 @@ const EMPTY: ChartDataSheet = { categories: [], series: [] };
  * fills cells from the focused one, adding the series and categories it needs. Values are read and
  * shown in `locale`'s number convention (the browser's when unset, as Office follows the system's); a value that is not a number is refused and the cell
  * restored. The host sets `data` (`{ categories, series: [{ name, values }] }`), `labels`
- * (translated), `highlight` and `disabled`, and maps `office-chart-data-change`
+ * (translated), `highlight`, `disabled` and `note` (why the data cannot be edited), and maps `office-chart-data-change`
  * `{ edits, data }` onto its own chart model; the sheet shows the edited data at once and takes
  * whatever `data` the host sets next.
  */
@@ -48,11 +48,13 @@ export class OfficeUiChartDataSheet extends OfficeElement {
 		data: { attribute: false },
 		highlight: { attribute: false },
 		disabled: { type: Boolean, reflect: true },
+		note: { type: String },
 		locale: { type: String },
 	};
 	declare data: ChartDataSheet;
 	declare highlight: OfficeChartDataSheetHighlight | null;
 	declare disabled: boolean;
+	declare note: string;
 	declare locale: string;
 
 	private text: OfficeChartDataSheetLabels = ENGLISH;
@@ -65,6 +67,7 @@ export class OfficeUiChartDataSheet extends OfficeElement {
 		this.data = EMPTY;
 		this.highlight = null;
 		this.disabled = false;
+		this.note = '';
 		this.locale = '';
 	}
 
@@ -237,8 +240,9 @@ export class OfficeUiChartDataSheet extends OfficeElement {
 				}</div
 			><div class="summary"
 				>${fill(t.summary, { series: series.length, categories: categories.length })}</div
-			><div class="scroll"
-				><table role="grid" aria-label=${t.heading}
+			>${this.note ? html`<div class="note" id="note">${this.note}</div>` : nothing}<div
+				class="scroll"
+				><table role="grid" aria-label=${t.heading} aria-describedby=${this.note ? 'note' : nothing}
 					><thead
 						><tr
 							><th class="corner" aria-label=${t.categories}></th>${series.map(
