@@ -6063,7 +6063,8 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `notes-place.ts`). Notes changed by someone else meanwhile still get the answer, and Escape
       closes the dialog before the Notes Page and gives the caret back. The plain field shows
       `[Equation]` with a line that says what it stands for. It goes as a whole when a character of
-      it is deleted, and comes back with undo, redo, cut and paste in that field; text typed or
+      it is deleted, and comes back with undo, redo, cut and paste in that field, also after letters
+      were typed in several places (played in Chromium, Firefox and WebKit); text typed or
       composed beside or into it goes after it, and the same words typed are text
       (`editor/render/plain-notes-edit.ts`, `render/notes/plain-notes-field.ts`). A host that hides
       the equation dialog gets neither the dialog nor the line that names its keys. The equation
@@ -6071,6 +6072,30 @@ An item here works within the scope it describes. It is not a claim of Office pa
       `notes-equation-edit.test.ts`, `notes-place.test.ts`, `plain-notes-field.test.ts`,
       `notes-segments.test.ts`, `notes-formatting-roundtrip.test.ts`, `match-equations.test.ts`, a
       test of the dialog in each binding and `e2e/pptx/notes-equations.spec.ts`.
+
+- [x] **P2** Equations that are new or changed in PowerPoint open in PowerPoint 16. They are written
+      from a copy with the names, the order and the prefix Office Math has (`m:val`; before, a matrix
+      made PowerPoint refuse the file, and sums and brackets were wrong), by the writer Word uses
+      (`src/core/math/omml-to-xml.ts`, `ommlToFileTree`). Runs, bars and brackets have the size and
+      colour of the equation they replace or of the text they are in (`math/drawing-format.ts`). One
+      whose dialog was answered without a change stays as the file has it. The picture of a changed
+      equation that a file keeps for older readers goes, and notes that PowerPoint saved with an
+      equation, which has them in an `mc:AlternateContent`, are read and written. Evidence:
+      `omml-to-xml.test.ts`, `drawing-format.test.ts`, `new-equation-markup.test.ts`,
+      `edited-equation-fallback.test.ts`, `notes-equation-edit.test.ts`; and a deck with 79 equations
+      from LaTeX and MathML on slides, more in a text box, table cells and the notes, and changed
+      equations of two files (one saved by PowerPoint), opened in PowerPoint 16 without a repair,
+      each as a maths zone, and looked at in its exported pictures: matrices, cases, sums and
+      products with limits, brackets, binomials, accents, braces, strikes, phantoms, roots, scripts
+      and aligned lines.
+
+- [x] **P2** One person in a shared PowerPoint room can no longer stop the owner's write-back with a
+      wrong description of a layout the owner's file has at that path, nor bring a layout, master or
+      theme without the structure PowerPoint asks for into the file of another person
+      (`collaboration-layouts-save.ts`, `core/carried/layout-structure.ts`): the save goes on, with a
+      notice. Evidence: `collaboration-layouts-writeback.test.ts`, `layout-structure.test.ts` (with
+      every layout, master and theme of the test decks), `place-layout.test.ts` and the security
+      corpus (`cases/pptx-collaboration.ts`).
 
 - [x] **P3** MathML on the clipboard is pasted as an equation in PowerPoint: in a text box being
       edited, on the slide and in the notes, from `text/html`, `application/mathml+xml` or a text

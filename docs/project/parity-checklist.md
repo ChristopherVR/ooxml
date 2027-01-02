@@ -1653,6 +1653,17 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       them for an undo. Other saves leave them out (`save-picture-media.ts`, including orphaned
       caption tracks of a deleted video).
 
+- [ ] **P2** What somebody who may write to a shared PowerPoint room can still do to the others. The
+      markup of a slide's shape that comes from the room is saved as it is (`rawXml`), so markup that
+      is against the schema makes a file PowerPoint does not open; of layouts, masters and themes the
+      structure is checked (`core/carried/layout-structure.ts`), without extensions, animations,
+      transitions, tables, charts, diagrams and the names of preset shapes, colours and effects.
+      One who changes what the room says of a layout can lead the slides on it to another layout of
+      the same room, without a notice. One who sends 64 Mi characters of layouts uses up what an open
+      deck takes from its rooms: later ones are left out, with a notice, until the file is opened
+      again. One who names a layout that the owner's file has none of holds up the owner's write-back
+      until the slide gets another one.
+
 - [ ] **P2** In a shared PowerPoint deck, a layout that came from the room is missing from the
       layout gallery and the master views until the file is saved and opened again. A joiner
       without the file saves their copy of a slide on the layout of the same name in their own file,
@@ -1660,9 +1671,10 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       be sent (an ActiveX control, an embedded object, over 12 MiB, or more than 64 Mi characters of
       layouts in all) or when only a client of an earlier release brought the slide. In that last
       case an owner without the file writes the slide back for everybody on that other layout (also
-      with a notice); in the others the write-back is refused. Somebody who opens a file again whose
-      master was edited outside the session, or when the session knew eight forms of that layout
-      already, gets the layout a second time. Somebody who joins after a layout was duplicated, used
+      with a notice), as does one who opened another presentation with a layout at the same path; an
+      owner whose file has none at that path is refused the write-back. Somebody who opens a file
+      again whose master was edited outside the session, or when the session knew eight forms of that
+      layout already, gets the layout a second time. Somebody who joins after a layout was duplicated, used
       and then edited can get the unedited one for both. People on an earlier release see a slide
       without the artwork of its layout when anybody but the page that started the session gave it
       that layout. Charts, tables and groups on notes pages are not in the shared
@@ -1850,6 +1862,8 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       are missing, New Slide, slide layouts, the menus of held ribbon groups, recording and the
       deck-wide inspector cards stay unavailable, with a notice on the ribbon; a command of a dialog
       (Slide Size, Header & Footer, Set Up Slide Show) opens its dialog at the end instead of at once.
+      A deck-wide command that waits for somebody to stop typing, after the last slide came, shows no
+      progress line.
       An incomplete deck still has no downloadable copy when the package itself cannot be read back.
 
 - [ ] **P1** Headless SVG export still leaves open: exact WordArt outlines (envelope glyphs are
@@ -2141,15 +2155,15 @@ Teams has its own list in [teams-parity.md](../teams/dev/parity.md).
       shared session an equation a co-author sent is saved without what is not part of an equation
       (`src/core/math/plain-equation.ts`); the room keeps it whole. The plain notes field finds an
       equation again for 100 steps of its undo, and for what was copied in that field last; an
-      `[Equation]` copied there and pasted elsewhere is text.
+      `[Equation]` copied there and pasted elsewhere is text. In LaTeX a script after the body of a
+      sum is put on the whole sum (`\sum_{i=0}^{n} i^2` is saved as the square of the sum,
+      `math/latex-omml-structures.ts`), the columns of `cases` stand without a gap between them, and
+      `\widehat` is written as text; Word has the same three.
 
-- [ ] **P2** A new or changed equation is saved as `a14:m` in the paragraph, and the root of its
-      part (slide, layout, master or notes) says `mc:Ignorable="a14"`
-      (`src/core/pptx/core/utils/text-math-markup.ts`). That is what [MS-ODRAWXML] and the rules of
-      Markup Compatibility allow, but PowerPoint itself puts the whole shape into an
-      `mc:AlternateContent` with another shape as its fallback, which is not written: an application
-      that does not know `a14` shows the text without the equation. Such a file was not opened in
-      PowerPoint yet. Equations that a file came with are written as they were.
+- [ ] **P3** A new or changed equation is saved as `a14:m` in the paragraph, in a part that says
+      `mc:Ignorable="a14"` (PowerPoint 16 opens it, see the completed list). PowerPoint itself puts
+      the whole shape into an `mc:AlternateContent` with a picture of it as the fallback, which is
+      not written: an application that does not know `a14` shows the text without the equation.
 
 - [ ] **P3** MathML pasted from a web page is an equation in the slide, a text box and the notes.
       Open: the text editor of a slide closes over an equation, pasted or not, and the text beside
