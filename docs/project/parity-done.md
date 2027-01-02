@@ -751,7 +751,8 @@ An item here works within the scope it describes. It is not a claim of Office pa
       table once it knows the width, so spans and page breaks are those of tables. The HTML export
       keeps the same track lists. Limits: line names, `dense`, `subgrid`, `order` and `calc()` are not
       read, an item over another is printed under it, and counts are bounded (50 columns, 1000 named
-      rows, 5000 items). Compared with the CSS specification, not with Outlook or a browser.
+      rows or 50 with `grid-auto-flow: column`, 5000 items). Compared with the CSS specification,
+      not with Outlook or a browser.
       Evidence: `src/core/email/pdf-layout-grid.test.ts`, `src/core/email/html-export.test.ts`.
 - [x] **P2** E-mail to PDF draws the patterns and masks of inline `<svg>` drawings: patterns as
       repeating vector tiles for fills and strokes (`patternUnits`, `patternContentUnits`, `viewBox`,

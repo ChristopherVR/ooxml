@@ -135,7 +135,8 @@ export function gridBlock(
 	const cells: EmailTableCell[] = [];
 	let loose: HtmlNode[] = [];
 	const addLoose = () => {
-		if (loose.some((part) => typeof part !== 'string' || part.trim()))
+		// Line breaks are part of the text around them, and nothing without any.
+		if (loose.some((part) => typeof part === 'string' && part.trim()))
 			cells.push({
 				blocks: blocksOf(loose, text, context),
 				colSpan: 1,
@@ -148,11 +149,10 @@ export function gridBlock(
 	context.tables++;
 	try {
 		for (const [index, child] of node.children.entries()) {
-			if (typeof child === 'string') {
+			if (typeof child === 'string' || child.name === 'br') {
 				loose.push(child);
 				continue;
 			}
-			if (child.name === 'br') continue;
 			addLoose();
 			if (cells.length >= MAX_GRID_ITEMS || context.cells >= EMAIL_TABLE_LIMITS.maxCells) {
 				rest = blocksOf(node.children.slice(index), text, context);

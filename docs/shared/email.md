@@ -144,9 +144,9 @@ An HTML body is laid out the way a browser prints it, in outline:
   `grid-auto-flow: column`, down columns. Items take the alignment flex items do, and
   `justify-content` places columns that do not fill the line. A grid without columns is a stack of
   blocks. A row moves to the next page as one piece, as a table row does. An item set over another
-  is printed under it, so no text is hidden. At most 50 columns, 1000 named rows and 5000 items are
-  set in cells; the rest follows as blocks. Not read: the names of lines, `dense`, `subgrid`,
-  `order`, lengths that need the window (`vw`, `calc()`: such a track is sized by its content) and
+  is printed under it, so no text is hidden. At most 50 columns, 1000 named rows (50 with
+  `grid-auto-flow: column`, which then goes on in a next column) and 5000 items are set in cells;
+  the rest follows as blocks. Not read: the names of lines, `dense`, `subgrid`, `order`, lengths that need the window (`vw`, `calc()`: such a track is sized by its content) and
   `justify-items` for an item without a width, which fills its column.
 - **Columns of inline blocks.** Boxes side by side with `display: inline-block` or `inline-table`
   (the columns of a mail that stack on a phone) are laid out in lines like a wrapping flex row, with
@@ -263,8 +263,8 @@ available, reported as `picture-budget`. The content of `<noscript>` is kept. Th
 event handlers, forms, frames, objects, embeds, media, `base` or `meta` elements; links only to
 `http:`, `https:`, `mailto:`, `tel:` and in-page anchors; styles without `url()`, `expression()`,
 `@import`, escapes, unbalanced quotes or `!important` (a grid's track list keeps `repeat()` and
-`minmax()`, but not a repetition of 1000 or more), and without what moves a box out of its
-place (`position`, `inset`, transforms, `zoom`, `z-index`, filters, negative margins); `id`s
+`minmax()`, but not a repetition of 1000 or more, one counted by a function, or more than 1000
+tracks in all), and without what moves a box out of its place (`position`, `inset`, transforms, `zoom`, `z-index`, filters, negative margins); `id`s
 dropped. `<style>` rules with simple selectors are kept, sanitised and scoped to the body element.
 The body sits in its own box (`position:relative`, `overflow:auto`, `contain:paint`,
 `isolation:isolate`, set with `!important`), so it cannot paint over the header above it. A Content Security Policy (`default-src 'none'`, inline

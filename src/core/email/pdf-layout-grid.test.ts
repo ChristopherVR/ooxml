@@ -159,6 +159,30 @@ describe('exportEmailPdf: grids', () => {
 	});
 });
 
+describe('text beside the items of a grid', () => {
+	it('keeps its line breaks, which are no item on their own', async () => {
+		const { page } = await printHtml(
+			grid(
+				'grid-template-columns:1fr',
+				'Dear team,<br>the meeting is off<br><p>Regards</p><br> <br>',
+			),
+			{ header: false },
+		);
+		expect(page.spans.map(({ text }) => text)).toEqual([
+			'Dear team,',
+			'the meeting is off',
+			'Regards',
+		]);
+		const [first, second] = page.spans;
+		expect(second!.y).toBeGreaterThan(first!.y);
+		const beside = await boxes(
+			grid('grid-template-columns:1fr 1fr', item(0) + '<br>' + item(1)),
+			2,
+		);
+		expect(beside[0]![1]).toBe(beside[1]![1]);
+	});
+});
+
 describe('grid bounds', () => {
 	it('bounds counts, lines and spans as they are read', () => {
 		expect(gridTracks('repeat(1000000, 1fr)', 12, 50)!.tracks).toHaveLength(50);

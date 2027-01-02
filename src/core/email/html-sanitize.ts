@@ -27,9 +27,10 @@ const ATTRIBUTES = new Set(
 	).split(' '),
 );
 const FUNCTIONS = new Set(['rgb', 'rgba', 'hsl', 'hsla', 'calc']);
-/** The functions of grid track lists, and repetitions no mail body needs. */
+/** The functions of grid track lists. */
 const GRID_FUNCTIONS = new Set([...FUNCTIONS, 'repeat', 'minmax', 'fit-content', 'min']);
-const MANY_TRACKS = /repeat\(\s{0,8}\d{4,}/i;
+/** No grid of a mail body has more tracks; a browser would lay out millions. */
+const MAX_TRACKS = 1000;
 const MAX_DEPTH = 64;
 
 export const BODY_CLASS = 'ooxml-email-body';
@@ -63,6 +64,23 @@ function safeValue(value: string, functions = FUNCTIONS): boolean {
 	return true;
 }
 
+/** Whether a grid value repeats its tracks a plain number of times and names at most `MAX_TRACKS`. */
+function fewTracks(value: string): boolean {
+	/** The tracks named since each open parenthesis, and how often those are repeated. */
+	const open = [{ tracks: 0, times: 1 }];
+	for (const [part, name, count] of value.matchAll(
+		/(repeat\s*)?\(\s*(?:(\d{1,3}|auto-fill|auto-fit)\s*,)?|\)|[^\s()]+?(?=repeat\s*\(|[\s()]|$)/gi,
+	)) {
+		if (name && !count) return false;
+		if (part === ')') {
+			const { tracks, times } = open.length > 1 ? open.pop()! : { tracks: 0, times: 1 };
+			open.at(-1)!.tracks += tracks * times;
+		} else if (part.includes('(')) open.push({ tracks: 0, times: Number(count) || 1 });
+		else open.at(-1)!.tracks++;
+	}
+	return open.every(({ tracks, times }) => tracks * times <= MAX_TRACKS);
+}
+
 /**
  * Properties that take a box out of its place, so the body could paint over the trusted header
  * above it: positioning, transforms, stacking and filters.
@@ -81,7 +99,7 @@ export function sanitizeStyle(style: string): string {
 		const value = raw.replace(/(?<!\s)\s*!\s*important\s*$/i, '');
 		if (!/^-?[a-z][a-z-]{0,40}$/.test(name) || MOVING.test(name)) continue;
 		const grid = name.startsWith('grid');
-		if (!safeValue(value, grid ? GRID_FUNCTIONS : FUNCTIONS) || (grid && MANY_TRACKS.test(value)))
+		if (!safeValue(value, grid ? GRID_FUNCTIONS : FUNCTIONS) || (grid && !fewTracks(value)))
 			continue;
 		if (negativeMargin(name, value)) continue;
 		out.push(`${name}:${value}`);

@@ -158,6 +158,19 @@ describe('exportEmailHtml', () => {
 		);
 		expect(html).toContain(`<div style="${style}">x</div>`);
 		expect(html).toContain('<div style="color:red">y</div>');
+		for (const tracks of [
+			'repeat(+9999999,1px)',
+			'repeat(calc(9999999),1px)',
+			'repeat (9999999,1px)',
+			'[a]repeat(9999999,1px)',
+			`repeat(999,${'1px '.repeat(100)})`,
+			'repeat(600,1px) repeat(600,1px)',
+		])
+			expect(await body(`<p style="grid-template-columns:${tracks};color:red">z</p>`)).toContain(
+				'<p style="color:red">z</p>',
+			);
+		for (const tracks of ['repeat(12,minmax(0,1fr)) 20px', '[a] repeat( auto-fill , 9px ) [b]'])
+			expect(await body(`<p style="grid-template-columns:${tracks}">z</p>`)).toContain(tracks);
 	});
 
 	it('compacts link targets and refuses values with an open quote', async () => {
