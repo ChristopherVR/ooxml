@@ -4,7 +4,9 @@ import { editVsdx } from './edit';
 import { analyzeVisioMasterFormula } from './formula-master';
 import { assertVisioMasterIndependence } from './edit-master-scope';
 import { VisioPackage } from './package';
+import { savedCells } from './followed-edit-test-fixtures';
 import { parseVsdx } from './parser';
+import { attribute } from './sheet';
 import { cell, fixture, rectangle, section, row, shape } from './test-fixtures';
 
 const dimensions = cell('PinX', 2) + cell('PinY', 3) + cell('Width', 2) + cell('Height', 1);
@@ -252,19 +254,23 @@ describe('independent active master locality review', () => {
 			master(cell('LocPinX', 1, 'INDIRECT(&quot;Sheet.1!PinX&quot;)')),
 			instance(),
 		],
-		[
-			'a part of the instance',
-			master(),
-			instance(
-				`<Shapes>${shape('3', cell('PinX', 1, 'Sheet.1!PinX'), 'MasterShape="11"')}</Shapes>`,
-			),
-		],
 	])('still proves an instance when %s names the moved sheet', async (_name, template, local) => {
 		const group = template.replace(
 			'</Shape>',
 			`<Shapes>${shape('11', dimensions)}</Shapes></Shape>`,
 		);
 		await refused(editVsdx(await source(group, local), [move]));
+	});
+	it('works out a part of an instance that names the moved sheet', async () => {
+		const group = master().replace(
+			'</Shape>',
+			`<Shapes>${shape('11', dimensions)}</Shapes></Shape>`,
+		);
+		const part = shape('3', cell('PinX', 2, 'Sheet.1!PinX'), 'MasterShape="11"');
+		const { bytes } = await editVsdx(await source(group, instance(`<Shapes>${part}</Shapes>`)), [
+			move,
+		]);
+		expect(attribute((await savedCells(bytes, '0')).get('3|PinX'), 'V')).toBe('4');
 	});
 	it('does not hide a selected line-style dependency behind a later category cell collision', async () => {
 		const document =

@@ -205,7 +205,6 @@ describe('a plain edit of a cell that holds a formula', () => {
 	it.each([
 		['PinX', 'BOUND(3,0,FALSE,0,6)', move],
 		['PinX', 'BOUND(3 IN,0,FALSE,0 IN,User.Missing)', move],
-		['PinX', 'GUARD(BOUND(3 IN,0,FALSE,0 IN,6 IN))', move],
 		['PinX', 'BOUND(3 IN,0,FALSE,SETATREF(User.X),6 IN)', move],
 		['Width', 'BOUND(2,0,FALSE,0,3)', resize],
 		['Height', 'BOUND(Width*0.5,0,FALSE,0,3)', resize],
@@ -349,6 +348,7 @@ describe('a plain edit of a cell that holds a formula', () => {
 	});
 	it.each([
 		['with an expression', 'GUARD(SETATREF(User.To,SETATREFEXPR()))', user('To', 3)],
+		['that is a limit instead', 'GUARD(BOUND(3 IN,0,FALSE,0 IN,6 IN))', user('To', 3)],
 		[
 			'at the end of a chain',
 			'SETATREF(User.To)',
@@ -384,9 +384,12 @@ describe('a plain edit of a cell that holds a formula', () => {
 			user('To', 3),
 		],
 	])('refuses to redirect a value to %s', async (_, formula, rows) => {
-		await refused(await page(shape('1', sheet({ PinX: formula }, rows)), shape('2', sheet())), [
-			move,
-		]);
+		await refused(
+			await page(shape('1', sheet({ PinX: formula }, rows)), shape('2', sheet())),
+			[move],
+			// A guarded pin stays where it is, unless what it reads cannot be found.
+			expect.stringMatching(/^EDIT_(PROTECTED_CELL|UNSUPPORTED_DEPENDENCY)$/),
+		);
 	});
 	it('replaces an argument past quotes, nested calls and other calls', () => {
 		expect(replaceFirstArgument('BOUND(MAX(1,2),0,BOUND(1,0))', 'BOUND', '5IN', true)).toBe(
